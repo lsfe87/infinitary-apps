@@ -47,6 +47,8 @@ export async function placementState(detail: () => Promise<TaskDetail>): Promise
  * The crew's model is a real routing choice, as a person's is: an isolated
  * Grok key whose catalog entry the router picks, served by the mock
  * provider (retrieval-routing.spec.ts seeds its lookup model the same way).
+ *
+ * @journey-area src/core/pi/accountVault.ts
  */
 export function seedGrokCrew(userDataDir: string): Pick<LaunchOptions, "env" | "modelsJson"> {
   const model = starterFor("xai", "medium");
@@ -98,7 +100,11 @@ export function seedGrokCrew(userDataDir: string): Pick<LaunchOptions, "env" | "
   };
 }
 
-/** A project that lives on a host, set to Automatic, as every such project is by default. */
+/**
+ * A project that lives on a host, set to Automatic, as every such project is by default.
+ *
+ * @journey-area src/core/placed/
+ */
 export function seedAutomaticProject(userDataDir: string, throughVersion?: number): void {
   const { repoDir } = seedRepo(userDataDir);
   const db = openDatabase(userDataDir, throughVersion);

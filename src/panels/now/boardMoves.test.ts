@@ -303,8 +303,10 @@ describe("a tile's ⋯ menu", () => {
         startNow: { computer: "Kun's Mac mini", short: "warning" },
       },
     });
-    const entry = boardMenuOf(waits, "queued", NO_CARD).find(({ label }) => label === "Start now");
-    expect(entry).toMatchObject({ target: "working", disabled: false });
+    const entry = boardMenuOf(waits, "queued", NO_CARD).find(
+      (each) => "id" in each && each.id === "start",
+    );
+    expect(entry).toMatchObject({ label: "Start now", target: "working", disabled: false });
     expect(move(waits, "working")).toEqual({
       kind: "ask",
       op: "start-anyway",

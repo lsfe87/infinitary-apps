@@ -16,7 +16,7 @@
  * it is what the check reads.
  */
 import { execFileSync } from "node:child_process";
-import { m } from "@shared/i18n/current";
+import * as m from "@shared/i18n/messages.generated";
 import { AUTOMATIC_COMPUTER, type PlacementWait } from "@shared/placement";
 import { expect, it, vi } from "vitest";
 import {
