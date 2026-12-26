@@ -255,7 +255,7 @@ private fun Running(capture: CardCapture, on: CardCapture.On) = Beside(
                 Picker(PhoneMessages.`capturePickMicrophone`(), PhoneIcons.microphone, "capture-pick-microphone", on.microphones, on.hears) { capture.pick("microphone", it) }
             if (on.microphone == CardCapture.Microphone.Offered)
                 PhoneButton(PhoneMessages.`captureTurnOnMicrophone`(), tag = "capture-microphone", onClick = capture::turnOnMicrophone)
-            PhoneButton(PhoneMessages.`captureStop`(), tag = "capture-stop", onClick = capture::stop)
+            PhoneButton(PhoneMessages.`captureStop`(), tag = "capture-stop-button", onClick = capture::stop)
         }
     },
 )

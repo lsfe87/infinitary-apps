@@ -183,7 +183,7 @@ class CardsCaptureJourney : CardBodyJourney() {
     private companion object {
         val ALLOW = By.res("capture-allow")
         val NOT_NOW = By.res("capture-not-now")
-        val STOP = By.res("capture-stop")
+        val STOP = By.res("capture-stop-button")
         /** Past the look at what covers the card, four times a second, which would have ended the capture by now. */
         const val LOOKED_AGAIN_MS = 1_000L
         const val PRESS_IS_OVER_MS = 6_000L

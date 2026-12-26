@@ -43,7 +43,7 @@ extension PhoneJourney {
         for fact in ["start: audio live, video live", "camera permission: granted", "canvas: drawn", "sound starts: running", "recorder: recorded", "devices: audioinput named, videoinput named", "checks: done"] {
             captureSays(fact)
         }
-        try await appearances("capture-on", showing: app.buttons["capture-stop"])
+        try await appearances("capture-on", showing: app.buttons["capture-stop-button"])
 
         // Out of sight the row's place is taken by the chip. An iPad shows this card whole, so its row never leaves.
         app.scrollViews["card-scroll"].swipeUp()
@@ -63,7 +63,7 @@ extension PhoneJourney {
         let changed = NSPredicate { _, _ in camera.exists && camera.value as? String == "Mock video device 2" }
         XCTAssertEqual(waitForPhonePredicate(changed, object: nil, timeout: 10), .completed, "The other camera never came on: \(app.debugDescription)")
         captureOn("Camera and microphone on")
-        tapOnPhone(app.buttons["capture-stop"])
+        tapOnPhone(app.buttons["capture-stop-button"])
         captureIsOver()
 
         // Allowed once by iOS, the card still asks each time; another tab, a sheet, the app left and a revision each end it.
@@ -96,7 +96,7 @@ extension PhoneJourney {
         captureOn("Camera on. Microphone off")
         tapOnPhone(app.buttons["capture-microphone"])
         captureOn("Camera and microphone on")
-        tapOnPhone(app.buttons["capture-stop"])
+        tapOnPhone(app.buttons["capture-stop-button"])
 
         // The card's own code sends nothing it heard; a press on its button does.
         showCard(try XCTUnwrap(cards["sender"] as? String))
@@ -118,7 +118,7 @@ extension PhoneJourney {
         }
         XCTAssertEqual(kept, "tide", "The computer keeps what was typed")
         try await dismissKeyboardForProbe()
-        tapOnPhone(app.buttons["capture-stop"])
+        tapOnPhone(app.buttons["capture-stop-button"])
 
         showCard(try XCTUnwrap(cards["player"] as? String))
         captureSays("sound before a press: held")
@@ -149,7 +149,7 @@ extension PhoneJourney {
     private func captureStart() {
         capturePress("Start camera and microphone")
         XCTAssertTrue(app.staticTexts["This card asks to use your camera and microphone"].waitForPresence(timeout: 10), app.debugDescription)
-        XCTAssertFalse(app.buttons["capture-stop"].exists, "Nothing is on before Allow")
+        XCTAssertFalse(app.buttons["capture-stop-button"].exists, "Nothing is on before Allow")
     }
 
     private func captureAgain() {
@@ -163,7 +163,7 @@ extension PhoneJourney {
     }
 
     private func captureIsOver(told: Bool = true) {
-        XCTAssertTrue(app.buttons["capture-stop"].waitForAbsence(timeout: 10), "The row still says it is on: \(app.debugDescription)")
+        XCTAssertTrue(app.buttons["capture-stop-button"].waitForAbsence(timeout: 10), "The row still says it is on: \(app.debugDescription)")
         XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "capture-chip").firstMatch.exists, app.debugDescription)
         if told { captureSays("video ended") }
     }

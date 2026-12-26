@@ -150,7 +150,7 @@ struct CardCaptureRow: View {
                     .buttonStyle(PhoneChoiceStyle(.secondary)).accessibilityIdentifier("capture-microphone")
             }
             Button(PhoneMessages.captureStop()) { capture.stop() }
-                .buttonStyle(PhoneChoiceStyle(.secondary)).accessibilityIdentifier("capture-stop")
+                .buttonStyle(PhoneChoiceStyle(.secondary)).accessibilityIdentifier("capture-stop-button")
         })
     }
 
