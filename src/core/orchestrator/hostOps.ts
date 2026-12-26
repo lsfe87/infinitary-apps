@@ -42,6 +42,7 @@ import { inSeatCommands, seatTool } from "../axi/appToolWords";
 import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import { FIRSTMATE_TASK_CLOSE_WORDS } from "../tasks/firstmateTasks";
+import { startQueueWait } from "../tasks/startQueueWait";
 import { liveGate } from "../tasks/taskHolds";
 import { TaskService } from "../tasks/taskService";
 import { QUEUED_GO_LINE } from "../tasks/taskStarts";
@@ -625,6 +626,8 @@ export class HostOps {
       }
       case "start-task":
         return this.startOnRequest(taskId, TASK_CARD_VIA, panel);
+      case "start-anyway":
+        return this.startAnyway(taskId, panel);
       case "continue-task":
         return this.continueStuckTask(taskId, TASK_CARD_VIA, panel);
       case "stop-task":
@@ -1339,13 +1342,43 @@ export class HostOps {
       this.core.options.broadcastEvent({ type: "firstmate_note", text: already, taskId });
       return already;
     }
-    this.starting.add(taskId);
-    void this.core.starts
-      .startQueuedNow(taskId, {
+    this.runStart(taskId, () =>
+      this.core.starts.startQueuedNow(taskId, {
         audience: "captain",
         ...(from ? { from } : {}),
         ...(panel ? { panel } : {}),
-      })
+      }),
+    );
+    return undefined;
+  }
+
+  /**
+   * The captain's Start now on a task that waits for a computer with room
+   * (docs/task-board.md, "Start now on a task that waits for room"). The
+   * wait is read again here: a press on a wait that has since changed
+   * starts nothing, since what it asked no longer holds.
+   */
+  private startAnyway(taskId: string, panel?: string): string | undefined {
+    const { tasks } = this.core.options;
+    const record = tasks.get(taskId);
+    if (!record) return queueMissingRefusal(taskId);
+    const refused = this.startRefusal(record, "captain");
+    if (refused) return refused;
+    if (this.starting.has(taskId) || !startQueueWait(tasks, record)?.startNow)
+      return m.taskMoveNoRoomWait();
+    this.runStart(taskId, () =>
+      this.core.starts.startAnyway(record, {
+        from: TASK_CARD_VIA,
+        ...(panel ? { panel } : {}),
+      }),
+    );
+    return undefined;
+  }
+
+  /** Runs an accepted start, marked starting before its first await; one that began no crewmate says why in the feed. */
+  private runStart(taskId: string, start: () => Promise<string>): void {
+    this.starting.add(taskId);
+    void start()
       .finally(() => {
         this.starting.delete(taskId);
       })
@@ -1359,7 +1392,6 @@ export class HostOps {
         this.core.options.broadcastEvent({ type: "firstmate_note", text: result, taskId });
       })
       .catch((caught: unknown) => this.reportCardEffectFailure(taskId, caught));
-    return undefined;
   }
 
   /**

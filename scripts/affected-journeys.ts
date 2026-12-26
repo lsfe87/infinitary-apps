@@ -390,7 +390,7 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
       "src/core/placed/computerResourceFeed.ts",
       "src/main/host/resourceMemory.ts",
     ],
-    specs: ["automatic-placement.spec.ts"],
+    specs: ["automatic-placement.spec.ts", "start-anyway.spec.ts"],
   },
   {
     // These journeys meet the first-run screen or its join step on their way

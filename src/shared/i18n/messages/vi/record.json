@@ -864,6 +864,7 @@
   "recordSourceGone": "Nguồn lịch sử này không còn khả dụng.",
   "recordStart": "Bắt đầu",
   "recordStartAgain": "Bắt đầu lại",
+  "recordStartNow": "Bắt đầu ngay",
   "recordStarted": "{who} đã bắt đầu.",
   "recordStartedCrewmate": "Một thủy thủ đã bắt đầu.",
   "recordStartedCrewmateOn": "Một thủy thủ đã bắt đầu trên {model}.",

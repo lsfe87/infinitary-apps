@@ -4,6 +4,7 @@ import {
   PLACEMENT_FACTS_SINCE,
   type PlacementWait,
   placementPickedWait,
+  type RoomShort,
 } from "@shared/placement";
 import type { ResourceMemory } from "@shared/resources";
 import type { WorkHours } from "@shared/workHours";
@@ -145,7 +146,9 @@ function endTurn(w: PlacementWorld, id: string): void {
   w.running.delete(id);
 }
 
-const WAITS = { wait: ONE_TASK_ROOM_WAIT };
+/** The wait names the Mac Start now would take, which this file's rule does not decide (INF-18586). */
+const startNow = (short: RoomShort) => ({ computer: "Kun's MacBook Pro", short });
+const WAITS = { wait: { ...ONE_TASK_ROOM_WAIT, start_now: startNow("warning") } };
 
 describe("AutomaticPlacement on a Mac short on memory", () => {
   beforeEach(() => {
@@ -324,11 +327,42 @@ describe("AutomaticPlacement on a Mac short on memory", () => {
       });
       expect(await w.start(w.task("totals", "Fix the ledger totals"))).toEqual(WAITS);
       expect(await critical.start(critical.task("footer", "Fix the ledger footer"))).toEqual({
-        wait: placementPickedWait(null, false, undefined),
+        wait: { ...placementPickedWait(null, false, undefined), start_now: startNow("critical") },
       });
     } finally {
       w.dispose();
       critical.dispose();
+    }
+  });
+
+  // Intent: INF-18586's goal, "It starts on the computer with the most room among those
+  // refused only for room, critical included", and "every other refusal holds".
+  it("starts a waiting task anyway on the computer its wait names, and keeps it waiting when that computer goes", async () => {
+    const w = shortWorld({ home: CRITICAL });
+    const gone = shortWorld({
+      home: CRITICAL,
+      hours: () => ({
+        zone: "America/Los_Angeles",
+        windows: [{ days: [0, 1, 2, 3, 4, 5, 6], from: 180, to: 480 }],
+      }),
+    });
+    const anyway = (on: PlacementWorld, id: string) => {
+      const task = on.task(id, "Fix the ledger footer");
+      return on.placement.choose(task, ledger, task.title, { kind: "fix" }, { anyway: true });
+    };
+    try {
+      const waiting = await w.start(w.task("waits", "Fix the ledger totals"));
+      expect(waiting).toMatchObject({ wait: { kind: "room", start_now: startNow("critical") } });
+      expect(await anyway(w, "footer")).toMatchObject({ computerId: null });
+      expect(w.tasks.get("footer")?.placement?.snapshot).toMatchObject({ anyway: true });
+      expect(w.tasks.get("footer")?.placement?.snapshot.oneTask).toBeUndefined();
+
+      const closed = await anyway(gone, "footer");
+      expect(closed).toMatchObject({ wait: {} });
+      expect(closed && "wait" in closed && closed.wait.start_now).toBeUndefined();
+    } finally {
+      w.dispose();
+      gone.dispose();
     }
   });
 });

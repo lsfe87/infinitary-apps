@@ -934,6 +934,7 @@
   "recordSourceGone": "Esta fuente histórica ya no está disponible.",
   "recordStart": "Iniciar",
   "recordStartAgain": "Volver a iniciar",
+  "recordStartNow": "Iniciar ahora",
   "recordStarted": "{who} empezó.",
   "recordStartedCrewmate": "Un tripulante empezó.",
   "recordStartedCrewmateOn": "Un tripulante empezó con {model}.",

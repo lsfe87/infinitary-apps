@@ -204,13 +204,17 @@ export { HOST_OPS };
  * The host ops the task record's footer and the task board run, on one
  * task. `drop-task` is the footer's own, and `queue-task` and
  * `unqueue-task` the board's (src/shared/taskQueue.ts): none is a card host
- * effect.
+ * effect. `start-anyway` is the captain's Start now on a task that waits for
+ * a computer with room, a move of its own so that no first Start, card
+ * button or older app passes that wait (docs/task-board.md, "Start now on a
+ * task that waits for room").
  */
 export const TASK_LIFECYCLE_OPS = [
   "answer-done",
   "dismiss-question",
   "start-task",
   "start-again",
+  "start-anyway",
   "stop-task",
   "continue-task",
   "drop-task",

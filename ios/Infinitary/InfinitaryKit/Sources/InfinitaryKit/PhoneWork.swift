@@ -83,7 +83,19 @@ public struct PhoneTask: Decodable, Identifiable, Sendable {
     /// Absent while a start attempt stands, as the host leaves it out then (`taskProtocol.ts`); the start intent's fold
     /// clears it the same way.
     public internal(set) var queueWait: QueueWait?
-    public struct QueueWait: Decodable, Sendable { public let line: String; public let since: Double? }
+    public struct QueueWait: Decodable, Sendable {
+        public let line: String
+        public let since: Double?
+        /// Where Start now would start a task that waits for a computer with room; absent on every other wait, and from
+        /// a computer whose app does not offer it.
+        public let startNow: RoomStart?
+    }
+    /// The computer Start now starts on, and what it is short of (the Mac's `roomStartSchema`).
+    public struct RoomStart: Decodable, Equatable, Sendable {
+        public enum Short: String, Decodable, Sendable { case critical, warning, memory, processor }
+        public let computer: String
+        public let short: Short
+    }
     public internal(set) var startAttempt: StartAttempt?
     public let requiredAction: RequiredAction?
     public internal(set) var activity: String?
@@ -760,7 +772,7 @@ extension PhoneTask.Closing: Decodable {
 }
 
 extension PhoneTask.QueueWait {
-    private enum Keys: String, CodingKey { case line, since, said, starts }
+    private enum Keys: String, CodingKey { case line, since, said, starts, startNow }
 
     /// A wait the Mac saved with its fact reads in the phone's language, with when it began (the Mac's `queueWaitOf`);
     /// an older wait, or one this catalog cannot word, keeps the line the Mac wrote. A wait for a set time says that
@@ -774,7 +786,9 @@ extension PhoneTask.QueueWait {
             let time = PhoneFormats.monthDayTime(Date(timeIntervalSince1970: starts / 1000))
             self.init(line: PhoneMessages.taskQueueWaitStarts(time: time), since: since)
         } else {
-            self.init(line: Self.worded(line, said: fact ?? nil, since: since), since: since)
+            self.init(line: Self.worded(line, said: fact ?? nil, since: since), since: since,
+                      // A shortage a newer Mac names, which this phone cannot ask about, offers no Start now.
+                      startNow: (try? wait.decodeIfPresent(PhoneTask.RoomStart.self, forKey: .startNow)) ?? nil)
         }
     }
 

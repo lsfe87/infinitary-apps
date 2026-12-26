@@ -39,6 +39,7 @@ export function taskMovesOf(task: TaskMovesInput): TaskMoves | undefined {
       "dismiss-question": no("This is not a question."),
       "start-task": captainOwns,
       "start-again": captainOwns,
+      "start-anyway": captainOwns,
       "stop-task": captainOwns,
       "continue-task": captainOwns,
       "drop-task": no("Ask your first mate to cancel this action with a reason."),
@@ -140,6 +141,7 @@ export function taskMovesOf(task: TaskMovesInput): TaskMoves | undefined {
       bar?.next === "start-again"
         ? OK
         : no("Only dropped work without a replacement or parts starts again."),
+    "start-anyway": bar?.next === "start-anyway" ? OK : no(m.taskMoveNoRoomWait()),
     "stop-task": stop,
     "continue-task": resume,
     "drop-task": drop,

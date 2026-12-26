@@ -31,8 +31,9 @@ import { LOCAL_MACHINE_ID } from "../session/session";
 import { INBOX_ATTEMPT_MAX, INBOX_PENDING_LIMIT, type InboxRow } from "../storage/inboxStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import { alreadyAllowed } from "../tasks/alreadyAllowed";
-import { crewFilingStateOf, hasStartQueueWait, queueWaitOf } from "../tasks/queueWait";
+import { hasStartQueueWait } from "../tasks/queueWait";
 import { servedHoldWords } from "../tasks/servedHold";
+import { startQueueWait } from "../tasks/startQueueWait";
 import { liveGate } from "../tasks/taskHolds";
 import { TaskService } from "../tasks/taskService";
 import { crewTally } from "../tasks/workPresentation";
@@ -1016,19 +1017,7 @@ export class CrewFacts {
       const queueWait =
         starting || !hasStartQueueWait(record)
           ? undefined
-          : inLanguage(SOURCE_LANGUAGE, () =>
-              queueWaitOf(
-                record,
-                start?.queueWaits ?? [],
-                this.core.options.tasks.graph.linksTo(record.id),
-                this.core.options.tasks.graph.children(record.id),
-                this.core.options.tasks.graph.awaitsFirstmateGo(record),
-                this.core.options.tasks.graph.awaitingTag(record),
-                crewFilingStateOf(record, this.core.options.tasks.crewFilingOrigin(record.id), () =>
-                  this.core.options.tasks.starts.stoppedByCaptain(record),
-                ),
-              ),
-            );
+          : inLanguage(SOURCE_LANGUAGE, () => startQueueWait(this.core.options.tasks, record));
       // A stop its crew declared (#357) names who, why and until, and what a start rests on.
       const stop = this.core.options.tasks.starts.crewStopOf(record);
       const dependency = start?.blockers.length ? blockedText(start.blockers) : undefined;

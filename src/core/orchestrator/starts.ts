@@ -3,6 +3,7 @@ import type { AttachmentRef } from "@shared/attachments";
 import { isClientIssueReason } from "@shared/claudeClient";
 import { preparedPublicationRemote } from "@shared/contributions";
 import { COMPUTER, HERE } from "@shared/deviceNames";
+import { overridePasses } from "@shared/holds";
 import { type Said, said, saidLine, saidPart } from "@shared/i18n/said";
 import { levelModel, levelModels, levelName } from "@shared/levelWords";
 import { placementNamedModelWait, UNCOMPARED_WAIT } from "@shared/placement";
@@ -158,6 +159,11 @@ export function downgradeLine(
 /** How one queued row is dispatched (`CrewStarts.dispatchQueuedTask`). */
 export type DispatchOptions = {
   ignoreAsk?: boolean;
+  /**
+   * The captain's Start now on a task that waits for room: this one attempt
+   * passes the `room-wait` hold, and no later one does.
+   */
+  anyway?: true;
   /**
    * `behind` is a start the first mate's tool answered before it ran
    * (`CrewStarts.startBehind`); `spawned` marks the start of a task it
@@ -1348,7 +1354,14 @@ export class CrewStarts {
               repo,
               this.queuedBrief(record, shape),
               shape,
-              { ignoreAsk, images, captainStart: this.captainStarts.has(taskId) },
+              {
+                ignoreAsk,
+                images,
+                captainStart: this.captainStarts.has(taskId),
+                anyway:
+                  options.anyway === true ||
+                  overridePasses(record.delivery, "room-wait", record.delivery?.headSha),
+              },
             )
           : undefined;
       const selected = choice && "computerId" in choice ? choice : undefined;
@@ -1664,6 +1677,11 @@ export class CrewStarts {
     options?: Parameters<RequestedStarts["startQueuedNow"]>[1],
   ): Promise<string> {
     return this.requested.startQueuedNow(taskRef, options);
+  }
+
+  /** The captain's Start now on a task that waits for room (`requestedStarts.ts`). */
+  startAnyway(...args: Parameters<RequestedStarts["startAnyway"]>): Promise<string> {
+    return this.requested.startAnyway(...args);
   }
 
   /** Dropped work started again as a fresh record (`requestedStarts.ts`). */

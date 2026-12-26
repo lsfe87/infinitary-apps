@@ -23,8 +23,8 @@ object PhoneRecord {
 
     /** The next slot, at the bar's trailing edge. */
     enum class Next(val raw: String) {
-        start("start"), tryAgain("try-again"), starting("starting"), startAgain("start-again"), `continue`("continue"),
-        showCard("show-card"), answerDone("answer-done");
+        start("start"), tryAgain("try-again"), starting("starting"), startAgain("start-again"),
+        startAnyway("start-anyway"), `continue`("continue"), showCard("show-card"), answerDone("answer-done");
 
         val label: String get() = PhoneRecordWords.next[raw] ?: raw
 
@@ -33,6 +33,7 @@ object PhoneRecord {
             get() = when (this) {
                 start, tryAgain -> "start-task"
                 startAgain -> "start-again"
+                startAnyway -> "start-anyway"
                 `continue` -> "continue-task"
                 answerDone -> "answer-done"
                 starting, showCard -> null
@@ -101,12 +102,22 @@ object PhoneRecord {
             mark == "starting" -> Next.starting
             !work -> null
             startable -> if (task.startNotice != null) Next.tryAgain else Next.start
+            // Queued work that waits only for a computer with room starts there anyway, asked once (`startAnywayAsk`).
+            task.status == "open" && task.startPolicy == "when-ready" && !parent && task.queueWait?.startNow != null -> Next.startAnyway
             // A held turn crashed the app twice: Continue would replay it, as the Mac's `recordBarOf` says.
             mark == "interrupted" && task.workPosture?.crashHeld != true -> Next.`continue`
             else -> null
         }
         return Bar(if (mark == "starting") null else end, next,
             next == Next.starting || ((next == Next.start || next == Next.tryAgain) && blocked))
+    }
+
+    /** What Start now asks once on a task that waits for room (`startAnywayAsk`). */
+    fun startAnywayAsk(start: PhoneTask.RoomStart): String = when (start.short) {
+        PhoneTask.RoomStart.Short.critical -> PhoneMessages.taskStartAnywayCritical(computer = start.computer)
+        PhoneTask.RoomStart.Short.warning -> PhoneMessages.taskStartAnywayWarning(computer = start.computer)
+        PhoneTask.RoomStart.Short.memory -> PhoneMessages.taskStartAnywayMemory(computer = start.computer)
+        PhoneTask.RoomStart.Short.processor -> PhoneMessages.taskStartAnywayProcessor(computer = start.computer)
     }
 
     // MARK: The top row

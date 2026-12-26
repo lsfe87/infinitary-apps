@@ -39,6 +39,8 @@ struct PhoneTaskRecord: View {
     @State private var readProblem: String?
     /// Drop task asks once, in the bar, before it drops.
     @State private var dropping = false
+    /// The start Start now asked about: another computer or shortage, or none, puts the ask away.
+    @State private var askedStart: PhoneTask.RoomStart?
     @State private var sent = 0
     @State private var wordsOpen = false
     @State private var moreOpen = false
@@ -598,6 +600,20 @@ struct PhoneTaskRecord: View {
                     choice(PhoneRecordWords.dropTask, id: "drop-confirm", kind: .danger) { drop(end) }
                 }
             }
+        } else if bar.next == .startAnyway, let start = askedStart, start == task.queueWait?.startNow {
+            VStack(alignment: .leading, spacing: PhoneTheme.space2) {
+                Text(PhoneRecord.startAnywayAsk(start)).font(PhoneFont.callout).foregroundStyle(PhoneTheme.secondary)
+                    .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("start-anyway-question")
+                PhoneChoiceRow {
+                    Button(PhoneRecordWords.dropCancel) { askedStart = nil }.buttonStyle(PhoneChoiceStyle(.secondary))
+                        .disabled(busy).keyboardShortcut(.cancelAction).accessibilityIdentifier("start-anyway-cancel")
+                        .layoutValue(key: PhoneChoiceRow.Leading.self, value: true)
+                    choice(PhoneRecord.Next.startAnyway.label, id: "start-anyway-confirm", kind: .primary) {
+                        askedStart = nil
+                        change(.start(task: task.id, move: "start-anyway"), .run, args: [task.id, "start-anyway"], from: "start-anyway")
+                    }
+                }
+            }
         } else {
             if let notice = PhoneRecord.startNotice(task) {
                 Text(notice).font(PhoneFont.callout).foregroundStyle(PhoneTheme.warning)
@@ -632,6 +648,8 @@ struct PhoneTaskRecord: View {
             }.accessibilityHint(PhoneCardWords.doneRest(task.key))
         case .startAgain:
             choice(label, id: "start-again", kind: .primary) { run("start-again") }.disabled(blocked)
+        case .startAnyway:
+            choice(label, id: "start-anyway", kind: .primary) { askedStart = task.queueWait?.startNow }
         case .start, .tryAgain, .continue:
             let move = next.move ?? "start-task"
             choice(label, id: move, kind: .primary) {

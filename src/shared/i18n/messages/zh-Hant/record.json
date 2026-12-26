@@ -864,6 +864,7 @@
   "recordSourceGone": "這個歷史來源已經無法取得。",
   "recordStart": "開始",
   "recordStartAgain": "重新開始",
+  "recordStartNow": "立即開始",
   "recordStarted": "{who} 已開始。",
   "recordStartedCrewmate": "一位船員已開始。",
   "recordStartedCrewmateOn": "一位船員已使用 {model} 開始。",

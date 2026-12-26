@@ -934,6 +934,7 @@
   "recordSourceGone": "Cette source historique n’est plus disponible.",
   "recordStart": "Démarrer",
   "recordStartAgain": "Redémarrer",
+  "recordStartNow": "Démarrer maintenant",
   "recordStarted": "{who} a démarré.",
   "recordStartedCrewmate": "Un équipier a démarré.",
   "recordStartedCrewmateOn": "Un équipier a démarré avec {model}.",

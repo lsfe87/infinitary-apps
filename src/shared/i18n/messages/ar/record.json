@@ -1039,6 +1039,7 @@
   "recordSourceGone": "لم يعد هذا المصدر التاريخي متاحًا.",
   "recordStart": "بدء",
   "recordStartAgain": "بدء من جديد",
+  "recordStartNow": "البدء الآن",
   "recordStarted": "بدأ {who}.",
   "recordStartedCrewmate": "بدأ فرد من الطاقم.",
   "recordStartedCrewmateOn": "بدأ فرد من الطاقم باستخدام {model}.",

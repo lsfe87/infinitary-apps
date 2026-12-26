@@ -969,6 +969,7 @@
   "recordSourceGone": "Tento dřívější zdroj už není k dispozici.",
   "recordStart": "Spustit",
   "recordStartAgain": "Spustit znovu",
+  "recordStartNow": "Spustit hned",
   "recordStarted": "Člen posádky {who} začal pracovat.",
   "recordStartedCrewmate": "Člen posádky začal pracovat.",
   "recordStartedCrewmateOn": "Člen posádky začal pracovat na modelu {model}.",

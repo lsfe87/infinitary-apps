@@ -864,6 +864,7 @@
   "recordSourceGone": "この過去の出典はもう利用できません。",
   "recordStart": "開始",
   "recordStartAgain": "もう一度開始",
+  "recordStartNow": "今すぐ開始",
   "recordStarted": "{who} が開始しました。",
   "recordStartedCrewmate": "乗組員が開始しました。",
   "recordStartedCrewmateOn": "乗組員が {model} で開始しました。",

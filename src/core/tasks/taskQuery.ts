@@ -24,10 +24,10 @@ import { atOneMoment, inTurns, type TurnOptions } from "../turnParts";
 import type { TagReader } from "../workspace/tagReader";
 import { type AgentTimelineReader, agentTimeline, agentTimelineParts } from "./agentTimeline";
 import { alreadyAllowed } from "./alreadyAllowed";
-import { crewFilingStateOf, queueWaitOf } from "./queueWait";
 import { askHoldsReaderWords } from "./readerAskLines";
 import type { ReportEntry } from "./reportEntry";
 import { servedHoldWords } from "./servedHold";
+import { startQueueWait } from "./startQueueWait";
 import { stepWayBack } from "./stepWaits";
 import { askingDecision, gateFacts, liveGate } from "./taskHolds";
 import { TaskService } from "./taskService";
@@ -1025,19 +1025,7 @@ function toRow(
   const gate = liveGate(record);
   const waiting =
     (record.status === "open" && record.kind === "work" && !tasks.starts.startAttemptOf(record.id)
-      ? inLanguage(SOURCE_LANGUAGE, () =>
-          queueWaitOf(
-            record,
-            tasks.graph.requestedStartHolds(record, "tool").queueWaits,
-            tasks.graph.linksTo(record.id),
-            children,
-            tasks.graph.awaitsFirstmateGo(record),
-            tasks.graph.awaitingTag(record),
-            crewFilingStateOf(record, tasks.crewFilingOrigin(record.id), () =>
-              tasks.starts.stoppedByCaptain(record),
-            ),
-          ),
-        )?.line
+      ? inLanguage(SOURCE_LANGUAGE, () => startQueueWait(tasks, record))?.line
       : undefined) ??
     (gate
       ? gateFacts(gate).decision !== null

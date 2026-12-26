@@ -969,6 +969,7 @@
   "recordSourceGone": "Этот исторический источник больше недоступен.",
   "recordStart": "Запустить",
   "recordStartAgain": "Запустить снова",
+  "recordStartNow": "Запустить сейчас",
   "recordStarted": "{who} начал работу.",
   "recordStartedCrewmate": "Член экипажа начал работу.",
   "recordStartedCrewmateOn": "Член экипажа начал работу на модели {model}.",

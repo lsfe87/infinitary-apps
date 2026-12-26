@@ -1047,6 +1047,12 @@ try {
         startNotice: { reason: "This Mac has no subscription that can take this task now.", retries: true },
         queueWait: { line: "Could not start. This Mac has no subscription that can take this task now. · since 4:20 PM", since: now - 40 * min },
         waits: [wait("w-7", "backlog", "Waiting for Start")] }, null],
+      // Each shortage Start now can name: the bar offers it, and asks once in the shortage's own words.
+      ...(["warning", "critical", "memory", "processor"] as const).map((short): [string, Record<string, unknown>, null] => [
+        `queued, waiting for room: ${short}`, { ...unstarted, startPolicy: "when-ready",
+          queueWait: { line: "Waiting for a computer with room", since: now - 6 * min, startNow: { computer: "Harbour Mac", short } } }, null]),
+      ["queued, waiting for something other than room", { ...unstarted, startPolicy: "when-ready",
+        queueWait: { line: "Waiting for a computer with a sign-in", since: now - 6 * min } }, null],
       ["back in the backlog, waiting on a task", { activity: "idle", workPosture: { state: "idle", reason: "dependency" }, backlogSince: now - 15 * min,
         startPolicy: "on-request", blockedBy: ["INF-3010"] }, null],
       ["its browser in your hands", { activity: "idle", workPosture: { state: "idle", reason: "inactive" },
@@ -1181,6 +1187,12 @@ try {
         workPosture: { state: "idle", reason: "dependency" }, backlogSince: now - 15 * min, blockedBy: ["INF-3101"] })],
       ["queued", row(3110, "Count the buoys", { startPolicy: "when-ready" })],
       ["queued, waiting on a task", row(3111, "Light the buoys", { startPolicy: "when-ready", ...flags(true, false), blockedBy: ["INF-3110"] })],
+      // Each shortage Start now can name, since the phone words the question itself.
+      ...(["warning", "critical", "memory", "processor"] as const).map((short, at): [string, PanelTaskRow] => [
+        `queued, waiting for room: ${short}`, row(3130 + at, "Weigh the anchor", { startPolicy: "when-ready",
+          queueWait: { line: "Waiting for a computer with room", since: now - 6 * min, startNow: { computer: "Harbour Mac", short } } })]),
+      ["queued, waiting for something other than room", row(3134, "Weigh the kedge", { startPolicy: "when-ready",
+        queueWait: { line: "Waiting for a computer with a sign-in", since: now - 6 * min } })],
       ["queued, starting", row(3112, "Ring the bell", { startPolicy: "when-ready", startAttempt: { phase: "preparing", since: now - 5_000 } })],
       // INF-8452: a task handed to the first mate lists under Working with nothing to start or queue.
       ["handed to the first mate", row(3128, "Draft the harbour notice", { startPolicy: "on-request", assignee: "firstmate", firstmate: "handed" })],

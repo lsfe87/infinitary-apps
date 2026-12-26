@@ -864,6 +864,7 @@
   "recordSourceGone": "이 이전 출처는 더 이상 볼 수 없어요.",
   "recordStart": "시작",
   "recordStartAgain": "다시 시작",
+  "recordStartNow": "지금 시작",
   "recordStarted": "{who}이(가) 시작했어요.",
   "recordStartedCrewmate": "선원이 시작했어요.",
   "recordStartedCrewmateOn": "선원이 {model}(으)로 시작했어요.",

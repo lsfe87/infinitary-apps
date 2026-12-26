@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "start-now-waits-for-room",
+      "kind": "feature",
+      "area": "tasks",
+      "title": "Start a task that is waiting for room",
+      "body": "A queued task that waits because no computer has enough memory or processors free now offers Start now in its menu, on its record and on your phone. It asks once and names the computer and how short it is. You can also tell your first mate to start it anyway.",
+      "picture": "PENDING",
+      "docsSite": [
+        "troubleshooting"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

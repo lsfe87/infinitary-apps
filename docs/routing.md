@@ -427,6 +427,31 @@ and a refused row carries `oneTaskTaken` when only the task at work or starting 
 which the wait's words read (`docs/helper/one-task-short-on-memory.md`).
 `src/core/routing/placementEngine.oneTask.test.ts` checks the rule on recorded readings over every pair of computer states it lists, with every pick and a continued task's computer.
 
+### Starting a task that waits for room
+
+A task waits for room when Automatic finds no computer with enough memory and processors free.
+One start of it can pass that wait: `evaluatePlacement` with `anyway`, whose decision carries `anyway` and what the computer is short of.
+
+- **Who passes it.**
+  The captain's Start now on a task whose current wait is for room (`docs/task-board.md`, "Start now on a task that waits for room"),
+  or the first mate's `override` of the soft hold `room-wait` until the task ends, citing the captain's words (`docs/delivery-rigor.md`).
+  The first mate's `start_now` alone, the ready sweep, a relayed start with no override and the captain's first Start from the backlog all wait for room,
+  so starting many tasks at once never floods a computer.
+  A press covers the one start it asks for; the override covers the task's starts until it ends.
+- **Where it starts.**
+  The ordinary rules choose first, so a computer with room, or a Mac that can take its one task, still wins.
+  Otherwise the computer with the most room among those refused only for room takes it, critical memory pressure included; one macOS reads as critical comes after the rest.
+  A decision model's wait pick starts on the computer it picked, when that one is refused only for room.
+- **What it never passes.**
+  Every other refusal holds: the sign-in, model, system, tools, project access, work hours, a bound computer, a computer out of reach, and a reading that is missing or old.
+  A computer refused for one of those as well as for room is no candidate.
+  The heavy-run line (`docs/heavy-runs.md`) still holds what the started crewmate runs.
+
+A saved wait for room carries `start_now`, the computer such a start would take and what it is short of (`critical`, `warning`, `memory` or `processor`),
+absent when no computer is refused for room alone.
+`queueWaitOf` serves it as `queueWait.startNow`, which every surface's Start now reads.
+`src/core/routing/placementEngine.anyway.test.ts` checks what the start passes, and `src/core/orchestrator/starts.anyway.integration.test.ts` who may pass it.
+
 ## Placed work in the ranking
 
 `PlacedWorkScores` (`src/core/routing/placedWork.ts`, INF-443 piece 3) adjusts the spend-priority score for work already placed, without changing the allowance reading.

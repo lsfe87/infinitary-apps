@@ -1632,6 +1632,12 @@ A Backlog row's Start, a pinned task's too when it would list in Backlog, is the
 Each move names what it does, or stays dim with the Mac's reason it cannot run, and the computer checks it again when it runs.
 As on the Mac, Pin, Unpin, Back to backlog and a Backlog row's Start run at once, Queue it runs at once or asks once when the task could start at once, and Start now and Drop task ask once.
 A never-started task's Drop task asks in the record's words, from the effects its record lists when it is pressed; Start, Start now and Continue show the task starting at the tap, as the record's Start does.
+Start now on a queued task that waits for room,
+in the row's moves and as the record bar's primary button,
+is `start-anyway` (docs/task-board.md,
+"Start now on a task that waits for room"):
+it asks once in the Mac's words,
+and a served shortage this app does not know offers no Start now.
 A row the Mac's board has no menu for, Done and Dropped among them, offers Open record, then Pin or Unpin, as the Mac's row does whatever the task's state.
 A refused move says why in the change notice, or on the list's own line on an iPhone on its side.
 A swipe toward the leading edge on a Backlog row shows the Mac's row Start (`rowStartOf`) at the trailing edge: Start, or Try again after a start that failed.

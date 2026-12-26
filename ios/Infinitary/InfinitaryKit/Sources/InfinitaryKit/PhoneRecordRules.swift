@@ -13,7 +13,7 @@ public enum PhoneRecord {
     public enum End: String, Sendable { case dropTask = "drop-task", stopTask = "stop-task", dismissQuestion = "dismiss-question" }
     /// The next slot, at the bar's trailing edge.
     public enum Next: String, Sendable {
-        case start, tryAgain = "try-again", starting, startAgain = "start-again", `continue`, showCard = "show-card"
+        case start, tryAgain = "try-again", starting, startAgain = "start-again", startAnyway = "start-anyway", `continue`, showCard = "show-card"
         case answerDone = "answer-done"
         public var label: String { PhoneRecordWords.next[rawValue] ?? rawValue }
         /// The host's move the button runs; Starting runs none and Show the card is its own.
@@ -21,6 +21,7 @@ public enum PhoneRecord {
             switch self {
             case .start, .tryAgain: "start-task"
             case .startAgain: "start-again"
+            case .startAnyway: "start-anyway"
             case .continue: "continue-task"
             case .answerDone: "answer-done"
             case .starting, .showCard: nil
@@ -81,10 +82,22 @@ public enum PhoneRecord {
             : mark == "starting" ? .starting
             : !work ? nil
             : startable ? (task.startNotice != nil ? .tryAgain : .start)
+            // Queued work that waits only for a computer with room starts there anyway, asked once (`startAnywayAsk`).
+            : task.status == "open" && task.startPolicy == "when-ready" && !parent && task.queueWait?.startNow != nil ? .startAnyway
             // A held turn crashed the app twice: Continue would replay it, as the Mac's `recordBarOf` says.
             : mark == "interrupted" && task.workPosture?.crashHeld != true ? .continue : nil
         return Bar(end: mark == "starting" ? nil : end, next: next,
                    blocked: next == .starting || ((next == .start || next == .tryAgain) && blocked))
+    }
+
+    /// What Start now asks once on a task that waits for room (`startAnywayAsk`).
+    public static func startAnywayAsk(_ start: PhoneTask.RoomStart) -> String {
+        switch start.short {
+        case .critical: PhoneMessages.taskStartAnywayCritical(computer: start.computer)
+        case .warning: PhoneMessages.taskStartAnywayWarning(computer: start.computer)
+        case .memory: PhoneMessages.taskStartAnywayMemory(computer: start.computer)
+        case .processor: PhoneMessages.taskStartAnywayProcessor(computer: start.computer)
+        }
     }
 
     // MARK: The top row

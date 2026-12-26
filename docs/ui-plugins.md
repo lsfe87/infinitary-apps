@@ -433,6 +433,7 @@ The design skill's `TaskRecord` owns the layout and the attention box's words.
 | Backlog or Queued with live blockers, or a dropped dependency edge | Drop task | Start, disabled; the attention box names what it waits on |
 | Backlog or Queued with parts of its own | Drop task. Open parts refuse the drop. | empty: the attention box says what its open parts wait on, or on a queued parent or a program its queue line, Waiting for its parts |
 | Queued: when-ready work, held for a later start or not | Drop task | empty: no Start now |
+| Queued: when-ready work that waits for a computer with room, one of them refused for room alone | Drop task | Start now (primary), which asks once, naming the computer and what it is short of |
 | Working or Idle | Drop task | empty: nothing needs the captain |
 | Interrupted | Drop task | Continue (primary) |
 | Waiting on you: a ready decision card | Drop task | Show the card (primary) |

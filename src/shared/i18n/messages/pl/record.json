@@ -969,6 +969,7 @@
   "recordSourceGone": "To historyczne źródło nie jest już dostępne.",
   "recordStart": "Uruchom",
   "recordStartAgain": "Uruchom ponownie",
+  "recordStartNow": "Uruchom teraz",
   "recordStarted": "{who} rozpoczął pracę.",
   "recordStartedCrewmate": "Członek załogi rozpoczął pracę.",
   "recordStartedCrewmateOn": "Członek załogi rozpoczął pracę na modelu {model}.",

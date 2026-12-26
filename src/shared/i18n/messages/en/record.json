@@ -899,6 +899,7 @@
   "recordSourceGone": "This historical source is no longer available.",
   "recordStart": "Start",
   "recordStartAgain": "Start again",
+  "recordStartNow": "Start now",
   "recordStarted": "{who} started.",
   "recordStartedCrewmate": "A crewmate started.",
   "recordStartedCrewmateOn": "A crewmate started on {model}.",

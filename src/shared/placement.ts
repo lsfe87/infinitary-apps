@@ -243,6 +243,11 @@ export const placementSnapshotSchema = z.object({
    * memory"); absent when it had room.
    */
   oneTask: z.literal(true).optional(),
+  /**
+   * No computer had room, and the captain's word started it on this one
+   * (docs/routing.md, "Starting a task that waits for room"); absent otherwise.
+   */
+  anyway: z.literal(true).optional(),
   demand: demandSchema,
   model: modelSchema,
   acceptedFallback: z.boolean(),
@@ -303,7 +308,7 @@ export type CommittedPlacement = z.infer<typeof committedPlacementSchema>;
 
 type PlacementReasonOf = Pick<
   PlacementSnapshot,
-  "computerId" | "computerName" | "basis" | "picked" | "oneTask"
+  "computerId" | "computerName" | "basis" | "picked" | "oneTask" | "anyway"
 >;
 
 /**
@@ -317,6 +322,7 @@ export function placementReasonSaid(snapshot: PlacementReasonOf): Said {
   const computer = snapshot.computerId === null ? PLACE_SAID.this : snapshot.computerName;
   if (snapshot.picked?.direction)
     return said("placeDirectedChose", { computer, direction: snapshot.picked.direction });
+  if (snapshot.anyway) return said("placeChoseAnyway", { computer });
   if (snapshot.picked)
     return snapshot.picked.source
       ? said("placePickedChoseBy", { computer, model: snapshot.picked.source })
@@ -509,6 +515,18 @@ export function placementHoursWait(
 export const placementWaitKindSchema = z.enum(["model", "room", "other"]);
 export type PlacementWaitKind = z.infer<typeof placementWaitKindSchema>;
 /** The latest Automatic wait: what it waits for, and the words that say why. */
+/** What a computer refused only for room is short of: the Mac's memory level where macOS says one, else memory or processors. */
+export const roomShortSchema = z.enum(["critical", "warning", "memory", "processor"]);
+export type RoomShort = z.infer<typeof roomShortSchema>;
+
+/**
+ * Where Start now would start a task that waits for room, on the task's
+ * wait: the computer by its own name, since the ask that reads it can show
+ * on any computer or phone, and what that computer is short of.
+ */
+export const roomStartSchema = z.object({ computer: z.string(), short: roomShortSchema });
+export type RoomStart = z.infer<typeof roomStartSchema>;
+
 export const placementWaitSchema = z.object({
   kind: placementWaitKindSchema,
   words: z.string(),
@@ -521,6 +539,8 @@ export const placementWaitSchema = z.object({
   said: saidPartSchema.optional(),
   /** When this kind of placement wait began; unchanged by fresh resource readings. */
   since: z.number().optional(),
+  /** Where the captain's word starts it past the room wait; only a room wait carries one. */
+  start_now: roomStartSchema.optional(),
 });
 export type PlacementWait = z.infer<typeof placementWaitSchema>;
 

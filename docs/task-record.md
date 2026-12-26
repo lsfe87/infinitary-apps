@@ -1803,6 +1803,9 @@ A tag-moment task with nothing merged, with work merged in more than one project
 ## A task waiting to start
 
 Every open work row waiting to start carries `queueWait`, derived by `src/core/tasks/queueWait.ts` from its prerequisites, parts, gate, start policy and recorded placement wait.
+A wait for room also carries `startNow`,
+the computer Start now would start it on and what that computer is short of (`docs/task-board.md`,
+"Start now on a task that waits for room").
 The desktop Tasks panel shows its dated line in Queued,
 and under any row whose start failed,
 so a Backlog row says why (`rowWaitLine`);
