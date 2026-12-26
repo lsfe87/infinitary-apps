@@ -227,28 +227,38 @@ describe("AutomaticPlacement on a Mac short on memory", () => {
   });
 
   it.each([
-    ["that takes new work", {}],
-    ["whose Can take work is off", { abilities: { control: { on: true }, work: { on: false } } }],
-  ])("starts beside a task at work on another physical Mac %s", async (_name, switches) => {
-    const w = shortWorld({
-      miniInReach: true,
-      miniView: { ...macMini, system: "macos", ...switches },
-    });
-    try {
-      seedTask(w.tasks, {
-        id: "named",
-        title: "Sent to the Mac mini",
-        deviceId: macMini.id,
-        status: "running",
+    // Both Macs read the same, and this one keeps room for the footer, so Start now names the mini.
+    ["that takes new work", {}, "Mac mini"],
+    [
+      "whose Can take work is off",
+      { abilities: { control: { on: true }, work: { on: false } } },
+      "Kun's MacBook Pro",
+    ],
+  ])(
+    "starts beside a task at work on another physical Mac %s",
+    async (_name, switches, roomiest) => {
+      const w = shortWorld({
+        miniInReach: true,
+        miniView: { ...macMini, system: "macos", ...switches },
       });
-      expect(await w.start(w.task("footer", "Fix the ledger footer"))).toMatchObject({
-        computerId: null,
-      });
-      expect(await w.start(w.task("totals", "Fix the ledger totals"))).toEqual(WAITS);
-    } finally {
-      w.dispose();
-    }
-  });
+      try {
+        seedTask(w.tasks, {
+          id: "named",
+          title: "Sent to the Mac mini",
+          deviceId: macMini.id,
+          status: "running",
+        });
+        expect(await w.start(w.task("footer", "Fix the ledger footer"))).toMatchObject({
+          computerId: null,
+        });
+        expect(await w.start(w.task("totals", "Fix the ledger totals"))).toEqual({
+          wait: { ...WAITS.wait, start_now: { computer: roomiest, short: "warning" } },
+        });
+      } finally {
+        w.dispose();
+      }
+    },
+  );
 
   it("counts a start on the runtime default until that start has run", async () => {
     const { choice: _none, ...unrouted } = opus.result;
