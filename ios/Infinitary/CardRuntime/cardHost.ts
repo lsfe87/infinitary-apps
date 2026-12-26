@@ -241,8 +241,9 @@ window.addEventListener("message", (event: MessageEvent) => {
   if (message.type === "ready") {
     if (!message.document || message.document === documentID || retired.has(message.document)) return;
     // The body's own code can reload its frame, as a Restart button does: the new document is the one that answers from
-    // here on, as the Mac's frame controller takes it, so the old one's reads end and the captain's picks so far fill it.
-    if (documentID) reborn(documentID);
+    // here on, as the Mac's frame controller takes it, so the old one's reads and capture end and the captain's
+    // picks so far fill it.
+    if (documentID) { capture.documentGone(); reborn(documentID); }
     documentID = message.document;
     reuseReads = message.reuseReads === true;
     // INF-1338: the body can answer a ping from here on, so the native watchdog starts counting its own answers.

@@ -49,6 +49,8 @@ export type CardCapture = {
   held: (message: FrameMessage, asked: boolean) => Promise<boolean> | null;
   /** The card is drawn again: `offers` when its code may ask, `used` when an earlier page of it had a capture. */
   drawn: (given: { offers: boolean; used: boolean }) => void;
+  /** The body's code loaded its frame again: the document that had the devices is gone. */
+  documentGone: () => void;
   order: (order: CaptureOrder) => Promise<void>;
 };
 
@@ -133,6 +135,7 @@ export function cardCapture(host: Host): CardCapture {
       offers = given.offers && open() !== undefined;
       used ||= given.used;
     },
+    documentGone: () => door?.documentGone(),
     async order(order) {
       switch (order.do) {
         case "allow": return desk?.allow();

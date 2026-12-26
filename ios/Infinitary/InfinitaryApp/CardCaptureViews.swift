@@ -177,7 +177,7 @@ struct CardCaptureRow: View {
                     .buttonStyle(PhoneChoiceStyle(.secondary)).accessibilityIdentifier("capture-close")
                 if shut == .off, let url = URL(string: UIApplication.openSettingsURLString) {
                     Button(PhoneMessages.phoneCallOpenSettings()) { openURL(url) }
-                        .buttonStyle(PhoneChoiceStyle(.secondary)).accessibilityIdentifier("capture-settings")
+                        .buttonStyle(PhoneChoiceStyle(.primary)).accessibilityIdentifier("capture-settings")
                 }
             }
         }

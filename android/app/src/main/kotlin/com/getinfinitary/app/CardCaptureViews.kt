@@ -215,7 +215,7 @@ internal fun CardCaptureRow(capture: CardCapture, facing: Boolean) {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
                         Buttons {
                             PhoneButton(PhoneMessages.`captureClose`(), tag = "capture-close", onClick = capture::notNow)
-                            if (shut == CardCapture.Shut.Off) PhoneButton(PhoneMessages.`phoneCallOpenSettings`(), tag = "capture-settings") {
+                            if (shut == CardCapture.Shut.Off) PhoneButton(PhoneMessages.`phoneCallOpenSettings`(), primary = true, tag = "capture-settings") {
                                 context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
                             }
                         }

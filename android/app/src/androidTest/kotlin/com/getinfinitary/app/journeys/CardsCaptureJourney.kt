@@ -1,6 +1,7 @@
 package com.getinfinitary.app.journeys
 
 import android.media.AudioManager
+import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import com.getinfinitary.kit.PhoneMessages
@@ -18,9 +19,10 @@ import org.junit.runner.RunWith
  * run unchanged (tests/helpers/phoneCapture.ts), over the emulator's own drawn camera and its microphone, which hears
  * nothing. A real camera or microphone and the device's lock are left to a person with a device.
  * Completion: nothing opens before Allow and Android's own question; the card draws the pictures and records the sound;
- * Stop, a ringing phone, the page behind the app, another tab and a revised card each end it, and nothing but a press
- * starts it again; a call takes the microphone and leaves the camera; what a card heard leaves only from a press; and a
- * card's own Play plays.
+ * the row's menu changes the camera and the capture goes on; Stop, a ringing phone, the page behind the app, another tab,
+ * a sheet and a revised card each end it, and nothing but a press starts it again; a call takes the microphone and leaves
+ * the camera; what a card heard leaves only from a press, and words typed on the on-screen keyboard are one; and a card's
+ * own Play plays.
  */
 @RunWith(AndroidJUnit4::class)
 class CardsCaptureJourney : CardBodyJourney() {
@@ -50,14 +52,28 @@ class CardsCaptureJourney : CardBodyJourney() {
             says(fact)
         CardNodes.toTop(device)
         picture("capture-on")
+
+        // The row's menu stands over the card and ends nothing, and another camera takes the first one's place.
+        tap(By.res("capture-pick-camera"))
+        tap(By.res("capture-pick-camera-1"))
+        assertTrue("The menu stayed open\n${dump()}", waitForGone(By.res("capture-pick-camera-1")))
+        SystemClock.sleep(LOOKED_AGAIN_MS)
+        on(PhoneMessages.`captureOnBoth`())
+        requireVisible(STOP, "Stop, still on after another camera")
         tap(STOP)
         over()
 
-        // Allowed once by Android, the card still asks each time; another tab, a ringing phone, the app left and a revision
-        // each end it.
+        // Allowed once by Android, the card still asks each time; another tab, a sheet, a ringing phone, the app left and a
+        // revision each end it.
         again()
         tab("tasks")
         tab("home")
+        over()
+        again()
+        tap(By.res("settings-button"))
+        requireVisible(By.res("settings-sheet"), "Settings over the card")
+        back()
+        assertTrue("Settings stayed open\n${dump()}", waitForGone(By.res("settings-sheet")))
         over()
         again()
         ring(true)
@@ -91,6 +107,7 @@ class CardsCaptureJourney : CardBodyJourney() {
         tap(ALLOW)
         says("alone refused")
         assertEquals("What the card heard left with no press", 0, calls())
+        typeOnTheKeyboard()
         tap(STOP)
 
         showCard(player)
@@ -109,6 +126,24 @@ class CardsCaptureJourney : CardBodyJourney() {
     /** The phone's sound as it stands while a call rings, which the phone's own app sets the same way. */
     private fun ring(rings: Boolean) {
         instrumentation.targetContext.getSystemService(AudioManager::class.java).mode = if (rings) AudioManager.MODE_RINGTONE else AudioManager.MODE_NORMAL
+    }
+
+    /**
+     * Types with taps on the drawn keyboard, whose words reach the page through its input connection and no key; a tap in
+     * the page stands for five seconds, so these come after it and are kept only as presses of their own.
+     */
+    private fun typeOnTheKeyboard() {
+        val field = { CardNodes.topmost(instrumentation).firstOrNull { it.id == "tune" && !it.bounds.isEmpty } }
+        val bounds = CardNodes.readUntil(15_000) { CardNodes.reveal(device) { field()?.bounds } }
+            ?: throw AssertionError("The card never drew its field\n${CardNodes.tree(instrumentation)}")
+        device.tapWhenStill(bounds.centerX(), bounds.centerY())
+        assertTrue("The keyboard never came up\n${dump()}", CardNodes.waitUntil(WAIT_MS) { CardNodes.keyboard(instrumentation) != null })
+        SystemClock.sleep(PRESS_IS_OVER_MS)
+        val keys = CardNodes.keyboard(instrumentation)!!
+        repeat(3) { device.click(keys.centerX(), keys.top + keys.height() * 2 / 5) }
+        eventually("The computer never kept what was typed", 10_000) { home("capture-cards", method = "GET").getString("tune").isNotEmpty() }
+        back()
+        assertTrue("The keyboard stayed up\n${dump()}", CardNodes.waitUntil(WAIT_MS) { CardNodes.keyboard(instrumentation) == null })
     }
 
     private fun calls(): Int = home("capture-cards", method = "GET").getJSONArray("calls").length()
@@ -149,6 +184,9 @@ class CardsCaptureJourney : CardBodyJourney() {
         val ALLOW = By.res("capture-allow")
         val NOT_NOW = By.res("capture-not-now")
         val STOP = By.res("capture-stop")
+        /** Past the look at what covers the card, four times a second, which would have ended the capture by now. */
+        const val LOOKED_AGAIN_MS = 1_000L
+        const val PRESS_IS_OVER_MS = 6_000L
         const val SYSTEM_ALLOW = "com.android.permissioncontroller:id/permission_allow_foreground_only_button"
     }
 }

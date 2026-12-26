@@ -33,6 +33,7 @@ import SwiftUI
 
     private let card: String
     @ObservationIgnored private weak var view: WKWebView?
+    @ObservationIgnored private var cut: () -> Void = {}
     /// The card is the shown one, open, on screen and at rest, as its pane says.
     @ObservationIgnored private var paneFront = false
     @ObservationIgnored private var front = false
@@ -64,8 +65,9 @@ import SwiftUI
     }
     #endif
 
-    func attach(_ view: WKWebView) {
-        self.view = view
+    /// `cut` takes the body's page away at once, for one that does not answer.
+    func attach(_ view: WKWebView, cut: @escaping () -> Void) {
+        self.view = view; self.cut = cut
         // A phone call or another app that takes a device mutes WebKit's capture before any other word reaches the app.
         watching = [
             view.observe(\.cameraCaptureState) { [weak self] view, _ in
@@ -123,9 +125,10 @@ import SwiftUI
     func pane(front: Bool) { paneFront = front; look() }
 
     /// Whether the card is in front with nothing over it. A sheet or a full screen over the card has no word of its own
-    /// to the card under it, so this is read again while the card asks or captures.
+    /// to the card under it, so this is read again while the card asks or captures, and until what covers it goes.
     func look() {
         let now = paneFront && view?.window != nil && !covered
+        defer { keepLooking() }
         guard now != front else { return }
         front = now
         if !now, on != nil { closeDevices() }
@@ -133,11 +136,17 @@ import SwiftUI
         PhoneCaptures.shared.fronted(self, now)
     }
     private var covered: Bool {
-        guard let over = view?.window?.rootViewController?.presentedViewController, !over.isBeingDismissed else { return false }
-        // A question or a small menu leaves the card and its row in sight.
-        return !(over is UIAlertController) && over.modalPresentationStyle != .popover
+        guard let over = view?.window?.rootViewController?.presentedViewController, !over.isBeingDismissed, !(over is UIAlertController) else { return false }
+        // A question or a small menu leaves the card and its row in sight. UIKit presents a menu as a form sheet that has no
+        // sheet controller, which every real sheet has.
+        return switch over.modalPresentationStyle {
+        case .popover: false
+        case .automatic, .pageSheet, .formSheet: over.sheetPresentationController != nil
+        default: true
+        }
     }
-    private func keepLooking(_ needed: Bool) {
+    private func keepLooking() {
+        let needed = asking != nil || on != nil || (paneFront && !front && PhoneCaptures.shared.awake)
         guard needed != (looking != nil) else { return }
         looking?.cancel(); looking = nil
         guard needed else { return }
@@ -153,13 +162,27 @@ import SwiftUI
     func awake(_ awake: Bool) {
         if !awake { closeDevices() }
         tell(["do": "awake", "awake": awake])
+        look()
     }
 
-    /// A call with the first mate takes the microphone; returns once the page has let it go.
+    /// How long an ending waits for the page before the page goes whole.
+    private static let endsWithin = Duration.seconds(2)
+    /// A call with the first mate takes the microphone; returns once a page that has it let it go. A body whose script
+    /// loops keeps its page from answering, so that page goes whole.
     func call(_ on: Bool) async {
-        _ = try? await view?.callAsyncJavaScript("await window.phoneCard?.capture(order)", arguments: ["order": ["do": "call", "on": on]],
-                                                 in: nil, contentWorld: .page)
-        if on, let view, view.microphoneCaptureState != .none { await view.setMicrophoneCaptureState(.none) }
+        guard on, allowed?.kinds.microphone == true, let view else { tell(["do": "call", "on": on]); return }
+        let closed = await withCheckedContinuation { (done: CheckedContinuation<Bool, Never>) in
+            var waiting: CheckedContinuation<Bool, Never>? = done
+            let settle = { @MainActor (closed: Bool) in waiting?.resume(returning: closed); waiting = nil }
+            Task {
+                _ = try? await view.callAsyncJavaScript("await window.phoneCard?.capture(order)", arguments: ["order": ["do": "call", "on": true]],
+                                                        in: nil, contentWorld: .page)
+                if view.microphoneCaptureState != .none { await view.setMicrophoneCaptureState(.none) }
+                settle(true)
+            }
+            Task { try? await Task.sleep(for: Self.endsWithin); settle(false) }
+        }
+        if !closed { closeDevices(); cut() }
     }
 
     // MARK: what the page asks
@@ -229,7 +252,7 @@ import SwiftUI
                     camera: runs["picked"]["camera"].text ?? "", hears: runs["picked"]["microphone"].text ?? "")
         }
         shut = switch view["shut"]["why"].text { case "off": .off; case "managed": .managed; default: nil }
-        keepLooking(asking != nil || on != nil)
+        keepLooking()
         PhoneCaptures.shared.changed(self)
     }
 

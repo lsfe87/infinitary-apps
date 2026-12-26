@@ -164,9 +164,9 @@ import SwiftUI
         self.colorTheme = colorTheme
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
-        // Sound waits for a press; a muted video plays without one, as in a browser, which a capture's own picture needs.
-        // A body that may capture keeps the rule in `CardSoundHold`, which lets a capture start sound and WebKit does not.
-        configuration.mediaTypesRequiringUserActionForPlayback = capture == nil ? .audio : []
+        // A body that may capture plays a muted video with no press, which the capture's own picture needs, and holds its
+        // sound for one in `CardSoundHold`, which lets a capture start sound, as WebKit's own rule does not.
+        configuration.mediaTypesRequiringUserActionForPlayback = capture == nil ? .all : []
         configuration.allowsInlineMediaPlayback = true
         let assets = CardAssets(session: session)
         self.assets = assets
@@ -210,7 +210,7 @@ import SwiftUI
         // INF-1337: the card's own scroller or swipe moves this whole view with the finger, which the page cannot tell.
         view.addGestureRecognizer(PressMoveWatch(moved: { [weak self] in self?.pressMoved() }, tapped: { [weak self] in self?.capture?.tapped() }))
         self.view = view
-        capture?.attach(view)
+        capture?.attach(view) { [weak self] in self?.fail() }
         applyReach()
         // Agent HTML is assigned to an opaque iframe's srcdoc, never interpolated into this parent.
         // Its own hash policy narrows this parent's inline permission. Neither realm can use the network.

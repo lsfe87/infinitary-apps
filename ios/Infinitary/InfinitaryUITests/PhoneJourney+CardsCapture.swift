@@ -8,9 +8,10 @@ extension PhoneJourney {
     /// run unchanged (tests/helpers/phoneCapture.ts), over WebKit's own stand-in camera and microphone, since a simulator has
     /// no camera and hears the microphone of the computer it runs on. A real camera or microphone, a phone call that
     /// arrives and the device's lock are left to a person with a device.
-    /// Completion: nothing opens before Allow and iOS's own question; the card draws the pictures and records the sound; Stop,
-    /// the page behind the app, another tab and a revised card each end it, and nothing but a press starts it again; a call
-    /// takes the microphone and leaves the camera; what a card heard leaves only from a press; and a card's own Play plays.
+    /// Completion: nothing opens before Allow and iOS's own question; the card draws the pictures and records the sound; the
+    /// row's menu changes the camera and the capture goes on; Stop, the page behind the app, another tab, a sheet and a
+    /// revised card each end it, and nothing but a press starts it again; a call takes the microphone and leaves the camera;
+    /// what a card heard leaves only from a press, and words typed on the keyboard are one; and a card's own Play plays.
     func testCardCapture() async throws {
         app.resetAuthorizationStatus(for: .camera)
         app.resetAuthorizationStatus(for: .microphone)
@@ -50,13 +51,30 @@ extension PhoneJourney {
         if UIDevice.current.userInterfaceIdiom == .phone { XCTAssertTrue(chip.waitForPresence(timeout: 10), app.debugDescription) }
         picture("capture-chip")
         app.scrollViews["card-scroll"].swipeDown()
+
+        // The row's menu stands over the card and ends nothing, and another camera takes the first one's place.
+        let camera = app.buttons["capture-pick-camera"]
+        let first = try XCTUnwrap(camera.value as? String)
+        tapOnPhone(camera)
+        let other = app.buttons["Mock video device 2"].firstMatch
+        XCTAssertTrue(other.waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertNotEqual(first, other.label, "The menu picks a camera that is not on")
+        tapOnPhone(other)
+        let changed = NSPredicate { _, _ in camera.exists && camera.value as? String == "Mock video device 2" }
+        XCTAssertEqual(waitForPhonePredicate(changed, object: nil, timeout: 10), .completed, "The other camera never came on: \(app.debugDescription)")
+        captureOn("Camera and microphone on")
         tapOnPhone(app.buttons["capture-stop"])
         captureIsOver()
 
-        // Allowed once by iOS, the card still asks each time; another tab, the app left and a revision each end it.
+        // Allowed once by iOS, the card still asks each time; another tab, a sheet, the app left and a revision each end it.
         captureAgain()
         tab("Tasks")
         tab("Home")
+        captureIsOver()
+        captureAgain()
+        tapOnPhone(app.buttons["phone-settings"])
+        XCTAssertTrue(app.buttons["close-phone-settings"].waitForPresence(timeout: 10), app.debugDescription)
+        closeComputerDetails()
         captureIsOver()
         captureAgain()
         XCUIDevice.shared.press(.home)
@@ -87,6 +105,19 @@ extension PhoneJourney {
         captureSays("alone refused")
         var calls = try await home("capture-cards", method: "GET")["calls"] as? [Any]
         XCTAssertEqual(calls?.count, 0, "What the card heard left with no press")
+        // A tap stands for five seconds, so words typed after them are kept only as presses of their own.
+        let tune = app.webViews.textFields["Name the tune"].firstMatch
+        reveal(tune)
+        focusForPhoneTyping(tune, in: app)
+        try await Task.sleep(for: .seconds(6))
+        tune.typeText("tide")
+        var kept = ""
+        for _ in 0..<20 where kept != "tide" {
+            kept = try await home("capture-cards", method: "GET")["tune"] as? String ?? ""
+            if kept != "tide" { try await Task.sleep(for: .milliseconds(500)) }
+        }
+        XCTAssertEqual(kept, "tide", "The computer keeps what was typed")
+        try await dismissKeyboardForProbe()
         tapOnPhone(app.buttons["capture-stop"])
 
         showCard(try XCTUnwrap(cards["player"] as? String))

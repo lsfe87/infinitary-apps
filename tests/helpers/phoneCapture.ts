@@ -8,6 +8,7 @@ const PAGE = readFileSync(new URL("../e2e/scenarios/capture-page.html", import.m
 const SENDER = `<p>Hum a note, then send it.</p>
 <p><button id="open" type="button">Start listening</button>
 <button id="choose" type="button">Send what it heard</button></p>
+<p><label>Name the tune <input id="tune" name="tune" type="text"></label></p>
 <pre id="told" role="status">Nothing sent</pre>
 <script>
   const told = document.getElementById("told");
@@ -114,8 +115,17 @@ export function phoneCapture(core: Core, cardRequests: { channel: string; args: 
         case "GET capture-cards":
           return {
             open: core.services.supervisor.cards.snapshot().map((card) => card.title),
-            // Opening a card tells the computer it was seen; the rest is what left it.
-            calls: cardRequests.filter(({ channel }) => !channel.startsWith("inf:cards:seen")),
+            // Opening a card tells the computer it was seen and a draft is `tune`'s; the rest is what left it.
+            calls: cardRequests.filter(
+              ({ channel }) =>
+                channel !== "inf:cards:draft" && !channel.startsWith("inf:cards:seen"),
+            ),
+            // The words typed in the sender's field, as the computer keeps them for the captain's other devices.
+            tune:
+              core.services.cardDrafts
+                .read()
+                .flatMap(({ answers }) => answers)
+                .find(({ name }) => name === "tune")?.values[0] ?? "",
           };
         default:
           return undefined;

@@ -12,7 +12,8 @@ import { OPEN_BOTH, StandInTrack, settled } from "./captureTestKit";
  * (docs/live-prototype-security.md, "Camera and microphone"):
  *
  * 1. A card receives pictures or sound only while it is open and after a
- *    press on Allow for that card.
+ *    press on Allow for that card. After Not now nothing asks or opens until
+ *    the card is opened again.
  * 2. Leaving the app, locking the phone, an arriving phone call, a sheet over
  *    the card, a revision and Stop each turn both devices off, in any order,
  *    and only a press starts them again. A call with the first mate turns the
@@ -65,6 +66,8 @@ class Phone {
   mayOpen = false;
   mayHear = false;
   captured = false;
+  /** The person pressed Not now, and the card has not come to the front since. */
+  refused = false;
   /** Whether the page last said the body may start sound with no press. */
   soundFree = false;
   private captures = 0;
@@ -204,6 +207,8 @@ class Phone {
         this.order({ do: "allow" });
         return;
       case "press Not now":
+        this.refused = true;
+        this.over();
         this.order({ do: "not-now" });
         return;
       case "press Stop":
@@ -243,6 +248,7 @@ class Phone {
         return;
       case "the sheet goes":
         this.front = true;
+        this.refused = false;
         this.order({ do: "front", front: true });
         return;
       case "the app leaves the screen":
@@ -270,6 +276,8 @@ class Phone {
       expect(this.view.on, `${order}: the row says so`).not.toBeNull();
       expect(this.soundFree, `${order}: a capture cannot start sound`).toBe(true);
     }
+    if (this.refused)
+      expect(this.view.asking, `${order}: the card asks again after Not now`).toBeNull();
     if (!this.mayOpen)
       expect(this.soundFree, `${order}: sound may start with no press`).toBe(false);
     if (!this.mayHear) expect(sound, `${order}: a microphone is open with no press`).toBe(0);
@@ -295,6 +303,7 @@ class Phone {
         this.mayOpen,
         this.mayHear,
         this.captured,
+        this.refused,
         this.soundFree,
       ],
       this.asked.length,

@@ -153,12 +153,14 @@ class CardCapture(private val card: String, private val body: CardBody) {
 
     /**
      * Whether the card is in front with nothing over it. A sheet or a full screen over the card has no word of its own to
-     * the card under it, so this is read again while the card asks or captures.
+     * the card under it, so this is read again while the card asks or captures, and until what covers it goes.
      */
     fun look() {
         val now = !gone && paneFront && body.isAttachedToWindow && !PhoneCaptures.covered && !underSheet()
-        if (now == front) return
+        val changed = now != front
         front = now
+        keepLooking()
+        if (!changed) return
         scope.launch { if (now) tell("front", "front" to JsonPrimitive(true)) else ends("front", "front" to JsonPrimitive(false)) }
     }
 
@@ -171,7 +173,8 @@ class CardCapture(private val card: String, private val body: CardBody) {
         }
     }
 
-    private fun keepLooking(needed: Boolean) {
+    private fun keepLooking() {
+        val needed = asking != null || on != null || (paneFront && !front && PhoneCaptures.awake)
         if (needed == (looking != null)) return
         looking?.cancel(); looking = null
         if (!needed || gone) return
@@ -193,6 +196,7 @@ class CardCapture(private val card: String, private val body: CardBody) {
     fun awake(awake: Boolean) {
         val field = "awake" to JsonPrimitive(awake)
         scope.launch { if (awake) tell("awake", field) else ends("awake", field) }
+        look()
     }
 
     /** A call with the first mate takes the microphone; returns once the page has let it go. */
@@ -265,7 +269,7 @@ class CardCapture(private val card: String, private val body: CardBody) {
         shut = when (view["shut"]["why"].text) { "off" -> Shut.Off; "managed" -> Shut.Managed; else -> null }
         if (on?.open?.microphone != true) level = 0.0
         if (on == null) soundMayStart(false)
-        keepLooking(asking != null || on != null)
+        keepLooking()
         PhoneCaptures.changed(this)
     }
 

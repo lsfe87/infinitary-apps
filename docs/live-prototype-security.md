@@ -435,10 +435,9 @@ Electron's default autoplay policy lets every frame start all three as it loads.
   Removing the panel (`removePanel`), removing the project or the added runbook that brings it (`PluginInstaller`), or the panels' purge forgets the press, so a new panel under the same name waits for a press of its own.
   The app's own panels, a panel's cards and a draft a crewmate is building keep the press rule on every load.
 - Phones:
-  the iPhone and iPad panel views hold every media type for the person's action (`mediaTypesRequiringUserActionForPlayback = .all`),
-  and their views of a past card, a strip or a cover hold sound alone,
-  so a muted video plays as in a browser.
+  the iPhone and iPad views of a panel, a past card, a strip and a cover hold every media type for the person's action (`mediaTypesRequiringUserActionForPlayback = .all`).
   An open card's body there is held by the app's own script instead (`CardSoundHold`, `CardCapture.swift`),
+  so its muted video plays as in a browser,
   because WebKit sets that rule once, as a view is made, and would then hold a capturing card's sound too:
   before any of the card's code runs, in its frame and every frame it makes,
   the script keeps an `AudioContext`, speech and a media element's own source waiting for a press in that frame,
@@ -551,15 +550,18 @@ and each app's `CardCapture` (`CardCapture.swift`, `CardCapture.kt`) draws the r
   The iPhone's card page has an address of its own, `CardCapture.address`, which is never fetched, because WebKit offers no camera to a page without one.
 - Allow is a control of the app's, not of a page, so no page can press it.
 - A press in the body, which what may leave waits for, is counted in native code, where the page's script cannot reach:
-  a finger lifted on the page, a key, or a screen reader's click.
-  On the iPhone the last two are heard in a world of their own beside the body (`CardPresses`), which tells a person's click from one a script makes WebKit send;
-  on Android from the view itself (`PressWebView`).
+  a finger lifted on the page, a key, words from the on-screen keyboard, or a screen reader's click.
+  On the iPhone all but the finger are heard in a world of their own beside the body (`CardPresses`), which tells a person's click from one a script makes WebKit send;
+  on Android from the view itself (`PressWebView`), whose input connection brings the on-screen keyboard's words with no key.
 - It also ends as the app leaves the screen, the device locks, a phone call arrives, or a sheet, a full screen or another tab covers the card.
-  The system's own permission question ends nothing.
+  The system's own permission question, and a menu over the card such as the row's camera and microphone lists, end nothing.
+  Once the sheet or full screen goes, the card can ask again.
+  A page that loads its own frame again loses its capture with the document that held it.
   Android ends it by the phone's sound mode, which tells an app of a ringing call with no permission.
   An iPhone stops the devices from native code first (`setCameraCaptureState`, `setMicrophoneCaptureState`), since a page on its way to the background may not run again;
   on Android a page that does not answer the end within two seconds is closed whole.
 - A call with the first mate takes the microphone before its own opens, and the row offers it again after (`PhoneCaptures`).
+  The call waits only for a card that has the microphone, two seconds at most, and then closes that card's page whole.
 - Turning the card to its thread or scrolling the row away keeps the capture and draws a chip at the top of the screen with Stop (`CardCaptureChip`).
   The screen stays awake while a card captures.
 - WebKit has no `MediaStreamTrackProcessor` for a page's own pictures, so there `startDrawnFeed` (`src/renderer/src/capture/drawnFeed.ts`) reads them from a video,
@@ -581,6 +583,7 @@ every ending closing it,
 and one user of the microphone - in every order of up to 12 events, going on once from each distinct state they reach,
 `src/main/capture.bounded.test.ts` checks when macOS is asked and what may open after its answer in every order of up to 5 events,
 and `tests/e2e/card-capture.spec.ts` compares one file as a website and as a card and tries what may leave.
+`src/renderer/src/capture/phoneCapture.bounded.test.ts` checks the same rules, and that Not now stands until the card is opened again, on the phones' own card page in every order of up to 15 events.
 
 ## Cards shared as links
 

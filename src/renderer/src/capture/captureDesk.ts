@@ -97,6 +97,8 @@ type Track = {
   kind: CaptureKind;
   constraints: CaptureConstraints;
   real: MediaStreamTrack | null;
+  /** Picked devices still opening for it: an iPhone ends the camera that is open as another one opens. */
+  picking: number;
   feed: CaptureFeed | null;
   port: MessagePort;
 };
@@ -423,10 +425,15 @@ export class CaptureDesk {
       if (track.kind !== kind) continue;
       const { deviceId: _asked, groupId: _group, ...rest } = track.constraints;
       const constraints = { ...rest, deviceId: { exact: deviceId } };
+      track.picking += 1;
       const real = await this.openDevice(capture, kind, constraints);
+      track.picking -= 1;
       if (real === null) return;
-      // The device picked could not open: the one before it stays on.
-      if ("ok" in real) return;
+      // The device picked could not open: the one before it stays on, unless the browser ended it for the pick.
+      if ("ok" in real) {
+        if (track.real?.readyState === "ended") this.trackEnded(capture, track);
+        return;
+      }
       if (!capture.tracks.has(track)) {
         real.stop();
         continue;
@@ -587,6 +594,7 @@ export class CaptureDesk {
         kind,
         constraints: ask[kind] ?? {},
         real: null,
+        picking: 0,
         feed: null,
         port,
       };
@@ -626,7 +634,7 @@ export class CaptureDesk {
     track.real = real;
     // Fired when the device goes, never by this window's own stop.
     real.addEventListener("ended", () => {
-      if (track.real === real) this.trackEnded(capture, track);
+      if (track.real === real && !track.picking) this.trackEnded(capture, track);
     });
     track.feed = this.deps.feed(
       track.kind,
