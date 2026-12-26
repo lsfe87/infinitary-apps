@@ -255,6 +255,7 @@ Khi đang dùng, hàng này cho biết thứ gì đang bật và đã bật bao 
 Khi không nhìn thấy hàng này, thanh trên cùng hiện thông tin đó, với một nút để dừng.
 
 Camera và micro tắt khi bạn chọn **Dừng**, khi bạn đóng thẻ, gác thẻ sang một bên hoặc chuyển sang thẻ khác, khi bạn mở Cài đặt, khi cửa sổ bị ẩn, và khi máy tính của bạn khóa hoặc ngủ.
+Trên iPhone, iPad hoặc điện thoại Android, chúng cũng tắt khi bạn rời ứng dụng, khóa điện thoại hoặc có cuộc gọi điện thoại đến.
 Chúng không bao giờ tự bật lại: lần sau, thẻ lại hỏi.
 Cuộc gọi với thuyền phó của bạn, hoặc đọc chính tả, lấy micro khỏi thẻ, và sau đó hàng này cho bạn bật lại.
 
@@ -266,7 +267,8 @@ Câu hỏi này cũng có thể hiện ra khi bạn cho phép một trang web d�
 Sự đồng ý đó áp dụng cho mọi chương trình Infinitary khởi chạy, nên Infinitary dừng chương trình của thủy thủ mở camera hoặc micro và nêu tên chương trình đó trong Hoạt động của tác vụ.
 Việc này diễn ra ngay sau khi chương trình mở thiết bị, không phải trước đó, và chỉ trên tài khoản quản trị viên.
 
-Thẻ trên điện thoại của bạn, thẻ trong trình duyệt, thẻ đã qua và thẻ được chia sẻ dưới dạng liên kết không dùng được cả hai.
+Lần đầu, điện thoại của bạn cũng hỏi xem Infinitary có được dùng chúng không.
+Thẻ trong trình duyệt, thẻ đã qua và thẻ được chia sẻ dưới dạng liên kết không dùng được cả hai.
 
 ## Chia sẻ thẻ {#sharing-a-card}
 

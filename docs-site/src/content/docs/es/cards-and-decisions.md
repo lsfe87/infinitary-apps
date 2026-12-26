@@ -255,6 +255,7 @@ Mientras está en uso, la fila muestra qué está activado y desde hace cuánto,
 Cuando la fila no está a la vista, lo muestra la barra superior, con un botón que lo detiene.
 
 Se desactiva cuando eliges **Detener**, cuando cierras la tarjeta, la apartas o pasas a otra, cuando abres Configuración, cuando la ventana se oculta y cuando tu computadora se bloquea o entra en reposo.
+En tu iPhone, iPad o teléfono Android también se desactiva cuando sales de la app, bloqueas el teléfono o recibes una llamada telefónica.
 Nunca se vuelve a activar por sí solo: la próxima vez, la tarjeta vuelve a pedirlo.
 Una llamada con tu primer oficial, o el dictado, le quita el micrófono a la tarjeta, y después la fila ofrece activarlo de nuevo.
 
@@ -266,7 +267,8 @@ La misma pregunta puede aparecer cuando permites la cámara a un sitio web en el
 Ese sí vale para todos los programas que inicia Infinitary, así que Infinitary detiene el programa de un tripulante que abre la cámara o el micrófono y lo nombra en la Actividad de la tarea.
 Actúa justo después de que el programa los abre, no antes, y solo en una cuenta de administrador.
 
-Una tarjeta en tu teléfono, una tarjeta en un navegador, una tarjeta anterior y una tarjeta compartida como enlace no pueden usar ninguno de los dos.
+La primera vez, tu teléfono también pregunta si Infinitary puede usarlos.
+Una tarjeta en un navegador, una tarjeta anterior y una tarjeta compartida como enlace no pueden usar ninguno de los dos.
 
 ## Compartir una tarjeta {#sharing-a-card}
 

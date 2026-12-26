@@ -61,6 +61,7 @@ import { raiseAskedCard, raiseAskedOriginCards } from "./phoneAskedCards";
 import { phoneBackgroundWaits } from "./phoneBackgroundWaits";
 import { phoneBigHome } from "./phoneBigHome";
 import { BEFORE_CALLS, callAsks, startPhoneCall } from "./phoneCall";
+import { phoneCapture } from "./phoneCapture";
 import { keepHarbourCardFiles } from "./phoneCardFiles";
 import { phoneCardReadControls } from "./phoneCardReads";
 import { carriedHeard, raiseCarriedCard, showCarriedPast } from "./phoneCarried";
@@ -79,7 +80,12 @@ import { phoneHeavyCards } from "./phoneHeavyCards";
 import { type PhoneHomeControls, phoneHomeKeys } from "./phoneHomeControls";
 import { setPhoneHomeEnv } from "./phoneHomeEnv";
 import { phoneHomeUpdateStandIn } from "./phoneHomeUpdate";
-import { LAUNCH_HOME_NAME, phoneLaunchWorld, prepareLaunchHome } from "./phoneLaunchWorld";
+import {
+  LAUNCH_HOME_NAME,
+  MAP_PART,
+  phoneLaunchWorld,
+  prepareLaunchHome,
+} from "./phoneLaunchWorld";
 import { raiseMoveCard, showMoveCardPast } from "./phoneMoveCard";
 import { phoneMoveReachControls } from "./phoneMoveReach";
 import { phoneNewCards } from "./phoneNewCards";
@@ -118,14 +124,6 @@ import { raiseConversationCard, seedReplyReading, THREAD_WORDS } from "./replyRe
 import { startScriptedClient } from "./scriptedClient";
 import { bundleSqlProcess } from "./sqlProcessBundle";
 
-/** INF-3881: the map part as the Advanced architecture runbook ships it, which a card copies whole. */
-const MAP_PART = readFileSync(
-  new URL(
-    "../../resources/runbooks/architecture/skills/advanced-architecture/parts/map.html",
-    import.meta.url,
-  ),
-  "utf8",
-);
 /** The crewmate's summary on the merge card that came back after the captain saw it (INF-5035). */
 const MERGE_SINCE_SEEN_SUMMARY =
   "I added the evening tide you asked about. The north entrance change is unchanged.";
@@ -303,6 +301,7 @@ export async function startPhoneHome(
   const views = new Set<string>();
   const cardRequests: { channel: string; args: unknown }[] = [];
   const newCards = phoneNewCards(core);
+  const capture = phoneCapture(core, cardRequests);
   /** INF-5445 piece 2: each change the phone sent to a card's draft, as it arrived. */
   const draftChanges: unknown[] = [];
   let draftCardId = "";
@@ -3083,6 +3082,7 @@ export async function startPhoneHome(
           result ??= await bigHome.command(`${request.method} ${command}`, () =>
             controlBody(request),
           );
+          result ??= await capture.command(`${request.method} ${command}`);
           result ??= await newCards.command(
             `${request.method} ${command}`,
             await controlBody(request),

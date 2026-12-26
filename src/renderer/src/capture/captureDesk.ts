@@ -78,6 +78,11 @@ export type CaptureDeps = {
    * up, so nothing the card does next counts as pressed.
    */
   takePress: () => boolean;
+  /**
+   * Lets sound the capturing card starts play with no press, where the browser
+   * would not (Android); then, `started`, that it started.
+   */
+  startSound?: (started: boolean) => Promise<void>;
   changed: (view: CaptureView) => void;
 };
 
@@ -251,6 +256,11 @@ export class CaptureDesk {
   async ask(door: CaptureDoor, ask: CaptureAsk): Promise<CaptureAnswer> {
     if (ask.op === "devices") return { ok: true, devices: await this.devices(door) };
     if (ask.op === "constrain") return this.constrain(door, ask.track, ask.constraints);
+    if (ask.op === "sound") {
+      if (!this.grantedTo(door)) return refusal("NotAllowedError");
+      await this.deps.startSound?.(ask.started === true);
+      return { ok: true, sound: true };
+    }
     const { documents } = door;
     if (!door.shown || door.refused) return refusal("NotAllowedError");
     const kinds = wants(ask);
@@ -560,10 +570,13 @@ export class CaptureDesk {
       else opened.push({ kind, real });
       if (real !== null && !("ok" in real)) capture.unhanded.add(real);
     }
-    for (const { real } of opened) if (real) capture.unhanded.delete(real);
     if (capture.over) refused ??= refusal("AbortError");
     if (refused) {
-      for (const { real } of opened) real?.stop();
+      for (const { real } of opened) {
+        if (!real) continue;
+        real.stop();
+        capture.unhanded.delete(real);
+      }
       port.close();
       this.opened(capture);
       return refused;
@@ -582,6 +595,8 @@ export class CaptureDesk {
       const kept = real && (kind === "camera" || capture.releaseMicrophone) ? real : null;
       if (kept) this.attach(capture, track, kept);
       else real?.stop();
+      // Only now: were its feed to fail, the capture's end would still close it.
+      if (real) capture.unhanded.delete(real);
       return track;
     });
     port.onmessage = (event) => this.heard(capture, port, event.data);

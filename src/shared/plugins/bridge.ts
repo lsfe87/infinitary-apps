@@ -940,6 +940,7 @@ export type HostMessage =
    * `sound`: the host plays a sound clip in the card's strip, so the bridge draws its Listen button.
    * `addresses`: the document is a card's body, whose addresses written as words the bridge links (INF-7045).
    * `capture`: the host answers the web's camera and microphone calls (docs/live-prototype-security.md, "Camera and microphone").
+   * `captureSound`: sound a capturing card starts asks the host first (./frameCaptureScript.ts).
    */
   | {
       fm: typeof FRAME_BRIDGE_VERSION;
@@ -950,6 +951,7 @@ export type HostMessage =
       sound?: true;
       addresses?: true;
       capture?: true;
+      captureSound?: true;
     }
   /**
    * What the document may use of the camera and microphone changed, or the

@@ -255,6 +255,7 @@ While it runs, the row shows what is on and for how long, with **Stop** and, whe
 When the row is out of sight, the top bar shows it, with a button that stops it.
 
 It turns off when you pick **Stop**, when you close the card, put it aside or move to another one, when you open Settings, when the window is hidden, and when your computer locks or sleeps.
+On your iPhone, iPad or Android phone it also turns off when you leave the app, lock your phone or get a phone call.
 It never turns back on by itself: the next time, the card asks again.
 A call with your first mate, or dictation, takes the microphone from the card, and afterwards the row offers to turn it on again.
 
@@ -266,7 +267,8 @@ A website you allow the camera in the [crew's browser](/the-crews-browser/) can 
 That yes covers every program Infinitary starts, so Infinitary stops a crewmate's program that opens the camera or microphone and names it in the task's Activity.
 It acts just after the program opened it, not before, and only on an administrator account.
 
-A card on your phone, a card in a web browser, a past card and a card shared as a link can use neither.
+The first time, your phone also asks whether Infinitary may use them.
+A card in a web browser, a past card and a card shared as a link can use neither.
 
 ## Sharing a card
 

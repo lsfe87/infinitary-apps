@@ -255,6 +255,7 @@ Durante o uso, a linha mostra o que está ligado e há quanto tempo, com **Parar
 Quando a linha não está à vista, a barra superior mostra isso, com um botão que para tudo.
 
 Tudo é desligado quando você escolhe **Parar**, quando fecha o cartão, o deixa de lado ou passa para outro, quando abre os Ajustes, quando a janela fica oculta e quando seu computador é bloqueado ou entra em repouso.
+No seu iPhone, iPad ou celular Android, tudo também é desligado quando você sai do app, bloqueia o celular ou recebe uma ligação telefônica.
 Nada volta a ligar sozinho: na próxima vez, o cartão pede de novo.
 Uma ligação com seu imediato, ou o ditado, tira o microfone do cartão, e depois a linha oferece ligá-lo de novo.
 
@@ -266,7 +267,8 @@ A mesma pergunta pode aparecer quando você permite a câmera a um site no [nave
 Esse sim vale para todos os programas que o Infinitary inicia, então o Infinitary para o programa de um tripulante que abre a câmera ou o microfone e mostra o nome dele na Atividade da tarefa.
 Ele age logo depois que o programa os abre, não antes, e só em uma conta de administrador.
 
-Um cartão no seu celular, um cartão em um navegador, um cartão anterior e um cartão compartilhado como link não podem usar nenhum dos dois.
+Na primeira vez, seu celular também pergunta se o Infinitary pode usá-los.
+Um cartão em um navegador, um cartão anterior e um cartão compartilhado como link não podem usar nenhum dos dois.
 
 ## Compartilhar um cartão {#sharing-a-card}
 

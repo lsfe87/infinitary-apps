@@ -426,6 +426,8 @@ The main process's own commands, the size keys, are never refused by the page.
   from any view,
   and is refused while none has.
   Allow counts only from a key or press in the window, so nothing else that runs a window command can turn a device on.
+- On the iPhone and iPad, Allow, Refuse and Stop the card's camera and microphone are View menu commands with no key.
+  On Android the row's and the chip's buttons are reached with Tab and pressed with Enter or Space.
 - `settings.open`, Open Settings, is the gear's own step; it refuses in Settings.
   The app menu's Settings… item shows its key and tells the page the same command when clicked.
 - `settings.keyboard`, Open Keyboard settings, opens Settings at its Keyboard tab, with the caret in the tab's search; it works from Settings too.

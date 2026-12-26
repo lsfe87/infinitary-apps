@@ -255,6 +255,7 @@ Solange es läuft, zeigt die Zeile, was an ist und wie lange schon, mit **Stoppe
 Ist die Zeile nicht zu sehen, zeigt es die obere Leiste, mit einer Taste zum Stoppen.
 
 Es geht aus, wenn du **Stoppen** wählst, wenn du die Karte schließt, beiseitelegst oder zu einer anderen wechselst, wenn du die Einstellungen öffnest, wenn das Fenster ausgeblendet ist und wenn dein Computer gesperrt wird oder in den Ruhezustand geht.
+Auf deinem iPhone, iPad oder Android-Telefon geht es auch aus, wenn du die App verlässt, das Telefon sperrst oder angerufen wirst.
 Es geht nie von selbst wieder an: Beim nächsten Mal fragt die Karte erneut.
 Ein Anruf mit deinem ersten Offizier oder das Diktat nimmt der Karte das Mikrofon, und danach bietet die Zeile an, es wieder einzuschalten.
 
@@ -266,7 +267,8 @@ Dieselbe Frage kann erscheinen, wenn du einer Website im [Browser der Crew](/de/
 Dieses Ja gilt für jedes Programm, das Infinitary startet. Deshalb beendet Infinitary ein Programm eines Crewmitglieds, das Kamera oder Mikrofon öffnet, und nennt es in der Aktivität der Aufgabe.
 Das geschieht kurz nach dem Öffnen, nicht davor, und nur in einem Administratorkonto.
 
-Eine Karte auf deinem Telefon, eine Karte in einem Browser, eine frühere Karte und eine als Link geteilte Karte können keines von beiden verwenden.
+Beim ersten Mal fragt auch dein Telefon, ob Infinitary sie verwenden darf.
+Eine Karte in einem Browser, eine frühere Karte und eine als Link geteilte Karte können keines von beiden verwenden.
 
 ## Eine Karte teilen {#sharing-a-card}
 

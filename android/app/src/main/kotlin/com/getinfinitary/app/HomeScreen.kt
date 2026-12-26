@@ -611,6 +611,8 @@ internal fun CardPage(
     // A part of the body, such as the map, opened live in its cover where it stood; the body it hands its place back to.
     var expansion by rememberSaveable(stateSaver = CardPlaceSaver) { mutableStateOf<PhoneCardPlace?>(null) }
     val drawnBody = remember { AtomicReference<CardBody?>() }
+    // The drawn body's camera and microphone, whose row stands above it.
+    var capture by remember { mutableStateOf<CardCapture?>(null) }
     // A card shared as a link draws what came in from it beside its options; its input is read again as its count changes.
     val linkRevision by session.cardLinkCounts.collectPart(card.id) { it[card.id]?.revision }
     var linkInput by remember(card.id) { mutableStateOf<JsonElement?>(null) }
@@ -1303,7 +1305,9 @@ internal fun CardPage(
                 else if (stopped) CardStopped(saved = reading["of"].numeric != null, enabled = !busy) { reading = null; retries += 1 }
                 // The key wraps the Box holding the body and the note editor, so a body drawn again replaces the whole Box in the
                 // card's scroll, the layout that measures again once the body is released (`MeasuresAgain`).
-                else if (CardBody.supported) key(bodyKey) { Box(placesBody.fillMaxWidth().heightIn(min = bodyPlace)) { PressPage(
+                else if (CardBody.supported) key(bodyKey) {
+                    capture?.takeIf { it.shows }?.let { CardCaptureRow(it, facing = shown && faceUp) }
+                    Box(placesBody.fillMaxWidth().heightIn(min = bodyPlace)) { PressPage(
                     modifier = Modifier.fillMaxWidth().height(bodyHeight).padding(horizontal = PhoneTheme.space4)
                         .onSizeChanged { bodyWidth = it.width / density }.testTag("card-body")
                         .onGloballyPositioned { placed -> placedIn(placed)?.let { bodyAt = it.top } },
@@ -1350,6 +1354,7 @@ internal fun CardPage(
                         parked?.rebind(events, scope)
                         keeper?.drawing(card.id, body)
                         drawnBody.set(body)
+                        capture = body.capture
                         body
                     },
                     // A card its author ended keeps its offer, so the same body stays and only stops its live reads. A body's
@@ -1362,6 +1367,7 @@ internal fun CardPage(
                     },
                     onRelease = { body ->
                         drawnBody.compareAndSet(body, null)
+                        if (capture === body.capture) capture = null
                         if (keeper?.park(card.id, bodyKey, body, wanted = keeps) != true) { body.detach?.invoke(); body.close() }
                         bodyFocused(null)
                         scrollMeasuresAgain.now()

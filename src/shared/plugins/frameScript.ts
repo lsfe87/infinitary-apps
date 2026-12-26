@@ -489,6 +489,8 @@ ${FRAME_CAPTURE_SCRIPT}  // A window this page is or made, however deep. A sende
     if (!data || data.fm !== VERSION || typeof data.type !== "string") return;
     if (data.type === "initialize") {
       if (data.document !== documentId) return;
+      // Every host says what this document may use before it initializes it.
+      capture.tell();
       var born = document.readyState === "loading"
         ? new Promise(function (resolve) { document.addEventListener("DOMContentLoaded", resolve, { once: true }); })
         : Promise.resolve();
@@ -592,6 +594,7 @@ ${FRAME_CAPTURE_SCRIPT}  // A window this page is or made, however deep. A sende
       caps.expand = data.expand === true;
       caps.sound = data.sound === true;
       caps.capture = data.capture === true;
+      if (data.captureSound === true && capture.asksForSound) capture.asksForSound();
       addresses.on = data.addresses === true;
       if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", tagPictures, { once: true });
       else tagPictures();
