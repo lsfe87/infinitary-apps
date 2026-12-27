@@ -514,7 +514,7 @@ export function placementHoursWait(
  */
 export const placementWaitKindSchema = z.enum(["model", "room", "other"]);
 export type PlacementWaitKind = z.infer<typeof placementWaitKindSchema>;
-/** The latest Automatic wait: what it waits for, and the words that say why. */
+
 /** What a computer refused only for room is short of: the Mac's memory level where macOS says one, else memory or processors. */
 export const roomShortSchema = z.enum(["critical", "warning", "memory", "processor"]);
 export type RoomShort = z.infer<typeof roomShortSchema>;
@@ -527,6 +527,7 @@ export type RoomShort = z.infer<typeof roomShortSchema>;
 export const roomStartSchema = z.object({ computer: z.string(), short: roomShortSchema });
 export type RoomStart = z.infer<typeof roomStartSchema>;
 
+/** The latest Automatic wait: what it waits for, and the words that say why. */
 export const placementWaitSchema = z.object({
   kind: placementWaitKindSchema,
   words: z.string(),
