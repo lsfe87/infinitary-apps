@@ -315,6 +315,12 @@ abstract class Journey {
 
     protected fun tap(selector: BySelector, timeout: Long = WAIT_MS): UiObject2 = tapRedrawn(selector, timeout)
 
+    /** The record's Timeline tab makes the tab strip wider than a 320 dp screen, so it scrolls toward a tab before the tap. */
+    protected fun recordTab(tag: String, toward: Direction) {
+        runCatching { requireVisible(By.res("record-tabs"), "the record's tabs").scroll(toward, 1f) }
+        tap(By.res(tag))
+    }
+
     /**
      * Brings back the top bar and the bottom row where reading a card's words stepped them aside, as a person does with a
      * tap on the card's bar, which shows the card's count while they are aside

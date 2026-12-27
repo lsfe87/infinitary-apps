@@ -446,12 +446,6 @@ class TalkTasksJourney : TalkJourney() {
         requireVisible(By.res("last-turn-you"), "Home's last turn")
     }
 
-    /** The record's Timeline tab makes the tab strip wider than a 320 dp screen, so it scrolls toward a tab before the tap. */
-    private fun recordTab(tag: String, toward: Direction) {
-        runCatching { requireVisible(By.res("record-tabs"), "the record's tabs").scroll(toward, 1f) }
-        tap(By.res(tag))
-    }
-
     companion object {
         /** Longer than the second between the record's own reads, so a hold spans one of them. */
         private const val RECORD_STILL_MS = 1_500L

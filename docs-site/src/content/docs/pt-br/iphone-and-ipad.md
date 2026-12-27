@@ -63,6 +63,7 @@ Com dois projetos ou mais, **Filtro** à direita da barra superior foca o celula
 - **Início** mostra seus cartões, um de cada vez; deslize para ir ao próximo.
   Responda a um cartão no celular como faria no computador.
   **Criticar**, **Aconselhar** e **Revisar com cuidado** também têm sua pequena seta ali: toque nela, ou mantenha o botão pressionado, para escolher o modelo.
+  Quando um cartão pede que você faça login no navegador de uma tarefa, dá para fazer isso no celular também; veja [Do seu celular ou tablet](/pt-br/the-crews-browser/#from-your-phone-or-tablet).
 - **Tarefas** lista suas tarefas nos mesmos grupos do seu computador, como **Aguardando você**, **Trabalhando** e **Na fila**.
   Toque em uma tarefa para abrir o cartão ou o registro dela, onde você pode iniciá-la ou continuá-la.
   No topo, **Seus pedidos** lista cada mensagem sua que iniciou trabalho, a mais recente primeiro, com as tarefas dela embaixo; toque em uma tarefa para abrir o registro, ou na linha de concluídas para vê-las.

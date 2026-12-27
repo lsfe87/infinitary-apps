@@ -140,6 +140,7 @@ import com.getinfinitary.kit.PhoneSecrets
 import com.getinfinitary.kit.PhoneSession
 import com.getinfinitary.kit.PhoneSwipeCardState
 import com.getinfinitary.kit.PhoneSwipeCardVersion
+import com.getinfinitary.kit.PhoneSwipeDecision
 import com.getinfinitary.kit.PhoneSwipeOutcome
 import com.getinfinitary.kit.PhoneShown
 import com.getinfinitary.kit.PhoneTheirs
@@ -971,12 +972,11 @@ internal fun CardPage(
         }
     }
 
-    /**
-     * A footer action's press, built now from the body's answers and the field and sent when called: a tap calls it at
-     * once, and a throw or a menu pick holds it for Undo first, so both send the same request. Null while the button
-     * could not go, saying why where its tap would.
-     */
-    fun prepareChoice(action: JsonElement): CardSend? {
+    /** What a footer action's press sends: what it takes from the field, the field's words and the request itself. */
+    class Choice(val held: CardHeld, val words: String, val args: List<JsonElement>)
+
+    /** Reads a footer action's press now, or null while the button could not go, saying why where its tap would. */
+    fun readChoice(action: JsonElement): Choice? {
         if (!drawNow.ready) return null
         val id = action["id"].text ?: return null
         if (unread()) return null
@@ -984,17 +984,47 @@ internal fun CardPage(
             session.say(PhoneMessages.`phoneCardsAnswerRequiredFirst`(), card.id); return null
         }
         val held = held() ?: return null
-        val words = replyNow()
         // The field's photos and queued notes go in the same press, beside its answers (`choice-attachments`).
         val args = listOf(JsonPrimitive(card.id), JsonPrimitive(id), JsonPrimitive("chrome"),
             PhoneReviewModels.carry(held.value(answers()), PhoneReviewModels.pick(drafts.reviewModels.value[card.id], action, drafts.takesReviewModels.value)), submission())
+        return Choice(held, replyNow(), args)
+    }
+
+    /**
+     * A footer action's press, built now from the body's answers and the field and sent when called: a tap calls it at
+     * once, and a throw or a menu pick holds it for Undo first, so both send the same request.
+     */
+    fun prepareChoice(action: JsonElement): CardSend? {
+        val choice = readChoice(action) ?: return null
         val kind = PhoneIntent.Kind.Choose(card.id, card.lifecycleId, card.offerId)
         return {
             CharacterReactions.pressed(card.id)
             // Critique and Advise leave the stage at once too: the computer sends the card away until that read is in.
-            session.change(kind, PhoneCardRequest.`act`, args, restore = { drafts.type(card.id, words) }, taps = true)
+            session.change(kind, PhoneCardRequest.`act`, choice.args, restore = { drafts.type(card.id, choice.words) }, taps = true)
             drafts.type(card.id, "")
-            letGo(held)
+            letGo(choice.held)
+        }
+    }
+
+    /**
+     * The press takes control on the computer and leaves the card up until Return control, so the card stays, its words
+     * with it, and the page shows over the app.
+     */
+    fun openBrowser(action: JsonElement) {
+        val shows = openers ?: return
+        if (!session.homePacesBrowsers.value) { session.say(PhoneMessages.`phoneBrowserUpdateThere`(`computer` = computer), card.id); return }
+        val choice = readChoice(action) ?: return
+        deck?.flush?.invoke()
+        CharacterReactions.pressed(card.id)
+        perform {
+            val task = session.pressOpenBrowser(choice.args, browserGate(context))
+            if (task != null) shows.browser(PhoneBrowserOpening.of(task, card))
+            else {
+                // Its browser was gone, and the press answered the card instead, words and all.
+                if (replyNow() == choice.words) drafts.type(card.id, "")
+                letGo(choice.held)
+            }
+            null
         }
     }
 
@@ -1044,6 +1074,7 @@ internal fun CardPage(
         if (action["confirmDiscard"].flag) { discard = action; return }
         if (PhoneTheirs.carefulQuestion(card.value, action) != null) { careful = action; return }
         if (PhoneSecrets.onComputer(action, card)) { session.say(PhoneMessages.`phoneCardsDoThisOn`(`computer` = computer), card.id); return }
+        if (PhoneSwipeDecision.opensBrowser(action)) { openBrowser(action); return }
         if (ask != null && PhoneSecretAsk.isKeep(action)) { deck?.flush?.invoke(); keepSecrets(ask); return }
         if (bring != null && PhoneSecretBring.isBring(action)) { deck?.flush?.invoke(); bringSecrets(bring); return }
         prepareChoice(action)?.let(::pressNow)
@@ -1328,10 +1359,9 @@ internal fun CardPage(
                             override fun focus(box: RectF?) { bodyFocused(box) }
                             override suspend fun action(id: String, value: JsonElement): JsonElement {
                                 CharacterReactions.pressed(card.id)
-                                return session.change(
-                                    PhoneIntent.Kind.Choose(card.id, card.lifecycleId, card.offerId), PhoneCardRequest.`act`,
-                                    listOf(JsonPrimitive(card.id), JsonPrimitive(id), JsonPrimitive("frame"), value, submission()),
-                                )
+                                return pressFromBody(
+                                    session, card, id, listOf(JsonPrimitive(card.id), JsonPrimitive(id), JsonPrimitive("frame"), value, submission()), context,
+                                ) { openers?.browser?.invoke(it) }
                             }
                             override fun stopped() { stoppedVersion = version }
                             override fun facts(html: String?) { facts.split(html) }

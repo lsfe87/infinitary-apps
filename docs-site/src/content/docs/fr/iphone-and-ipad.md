@@ -62,6 +62,7 @@ La barre du haut comporte **Accueil**, **Tâches** et **Activité**.
 - **Accueil** affiche vos cartes, une à la fois ; balayez pour passer à la suivante.
   Répondez à une carte sur le téléphone comme sur votre ordinateur.
   **Critiquer**, **Conseiller** et **Revoir minutieusement** y ont aussi leur petite flèche : touchez-la, ou maintenez le bouton appuyé, pour choisir le modèle.
+  Quand une carte vous demande de vous connecter dans le navigateur d’une tâche, vous pouvez aussi le faire sur le téléphone ; voir [Depuis votre téléphone ou votre tablette](/fr/the-crews-browser/#from-your-phone-or-tablet).
 - **Tâches** liste vos tâches dans les mêmes groupes que votre ordinateur, comme **En attente de vous**, **En cours** et **En attente**.
   Touchez une tâche pour ouvrir sa carte ou sa fiche, où vous pouvez la démarrer ou la poursuivre.
   En haut, **Vos demandes** liste chacun de vos messages qui a lancé du travail, le plus récent d’abord, avec ses tâches en dessous ; touchez une tâche pour ouvrir sa fiche, ou la ligne des tâches terminées pour les voir.

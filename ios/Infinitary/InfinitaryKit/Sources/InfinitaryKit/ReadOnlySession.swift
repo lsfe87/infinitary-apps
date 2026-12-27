@@ -183,8 +183,6 @@ import Observation
     @ObservationIgnored private var homeSaysCalls = false
     /// The home keeps where a call's voice plays in its trace (`call-output`).
     @ObservationIgnored var homeTakesCallOutput = false
-    /// Whether the message box offers a call now.
-    public var offersCall: Bool { homeOffersCalls && canChange && !isSample }
     /// Whether the revert icon and Edit may stand beside the newest message now.
     public var canTakeBack: Bool { homeTakesBack && canChange }
     /// How the computer's own crew animation groups the crew (`crew-grouping`, docs/ios.md, "Grouping the crew"), as
@@ -322,6 +320,7 @@ import Observation
     public private(set) var homeTakesPushes = false
     /// The computer takes a report of a model's words (`output-report`; docs/sharing.md, "A report of a model's words").
     public private(set) var homeTakesReports = false
+    let browsers = PhoneBrowserPages()
     /// The computer shares cards as links (`card-links`; docs/card-links.md, "Sharing from the app").
     public internal(set) var homeSharesCards = false
     /// The computer counts what came in from a card's links (`card-link-input`).
@@ -1068,7 +1067,7 @@ import Observation
                         PhoneContract.homeMoveReachPhone,
                         PhoneContract.liveVoiceSources, PhoneContract.callVoiceMoves, PhoneContract.callVoiceHeldPresses,
                         PhoneContract.callVoiceCardIds,
-                        PhoneContract.callBetweenParts, PhoneContract.callTurns]]
+                        PhoneContract.callBetweenParts, PhoneContract.callTurns, PhoneContract.browserDialogs]]
         if let epoch { hello["cursor"] = ["epoch": epoch, "seq": sequence] }
         // Its own version, as Settings shows it, which the computer's Devices lists.
         if let version = PhoneAppVersion.forHello(Bundle.main.infoDictionary) { hello["appVersion"] = version }
@@ -1264,6 +1263,7 @@ import Observation
             homeWorksOutOwnThemes = homeChanges.contains(PhoneContract.ownThemesWorked)
             homeTakesPushes = homeChanges.contains(PhoneContract.phonePush)
             homeTakesReports = homeChanges.contains(PhoneContract.outputReport)
+            browsers.paced = homeChanges.contains(PhoneContract.browserPictures)
             learnCardLinkDoors(homeChanges)
             homeTakesWithdrawals = homeChanges.contains(PhoneContract.phonePushWithdraw)
             homeTakesPhoneTailscale = homeChanges.contains(PhoneContract.phoneTailscale)
@@ -1482,6 +1482,7 @@ import Observation
                let value = try? PhoneJSON.read(payload), let (id, live) = PhoneCallLive.read(value) {
                 call.heard(id, live)
             }
+            if let picture = decoded.browserPicture { browsers.shown(picture.taskID)?.heard(picture) }
             // INF-5445 piece 2: another screen changed a card's draft. A frame missed while away is read at the next welcome.
             if frame["channel"] as? String == "inf:cards:draft", let payload = frame["payload"],
                let value = try? PhoneJSON.read(payload), let draft = PhoneCardDraft(value) {

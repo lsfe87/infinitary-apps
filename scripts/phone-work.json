@@ -269,6 +269,16 @@
       "launches": 1
     }
   },
+  "browser": {
+    "iphone": {
+      "reads": 1384,
+      "launches": 1
+    },
+    "ipad": {
+      "reads": 555,
+      "launches": 1
+    }
+  },
   "move-reach": {
     "ipad": {
       "reads": 478,
