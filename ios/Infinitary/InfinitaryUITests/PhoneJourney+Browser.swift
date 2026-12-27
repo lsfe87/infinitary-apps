@@ -295,6 +295,9 @@ extension PhoneJourney {
     /// The test site's own colors (tests/helpers/phoneBrowser.ts).
     private var siteBackground: UInt32 { 0xf4f7f9 }
     private var siteButton: UInt32 { 0x14507a }
+    /// The same button on the app switcher's card, which iOS draws with its color shifted. Over 100,000 of its pixels show
+    /// on an iPhone's card that holds the page; the edges of the app's own blue buttons blend to under 50.
+    private var siteButtonInSwitcher: UInt32 { 0x00527e }
 
     /// The drawn picture has the page's own room: the site's background reaches all four of the glass's edges, where a
     /// picture of another shape leaves bands of the app's. A page that scrolls has its bar on the right and its words above
@@ -324,7 +327,7 @@ extension PhoneJourney {
         XCTAssertTrue(card.waitForPresence(timeout: 20), springboard.debugDescription)
         waitForSteadyTarget(card)
         picture(name)
-        XCTAssertEqual(shown(siteButton, in: springboard.frame).count, 0, "The app switcher shows the page")
+        XCTAssertLessThan(shown(siteButtonInSwitcher, in: springboard.frame).count, 200, "The app switcher shows the page")
         app.activate()
         reach("Live", timeout: 30)
         let watched = try await readPhoneUntil(20, read: { try await self.browserState() }, until: { $0["photographed"] as? Int == 1 })
