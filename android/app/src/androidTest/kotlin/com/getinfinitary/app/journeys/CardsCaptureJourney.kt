@@ -72,6 +72,7 @@ class CardsCaptureJourney : CardBodyJourney() {
         tab("home")
         over()
         again()
+        chromeBack()
         tap(By.res("settings-button"))
         requireVisible(By.res("settings-sheet"), "Settings over the card")
         back()
@@ -94,6 +95,7 @@ class CardsCaptureJourney : CardBodyJourney() {
         // A call has the microphone while it lasts, and only a press gives it back.
         again()
         home("call-voice-picked")
+        chromeBack()
         tap(By.res("call-start"))
         on(PhoneMessages.`captureCallBoth`())
         picture("capture-call")
