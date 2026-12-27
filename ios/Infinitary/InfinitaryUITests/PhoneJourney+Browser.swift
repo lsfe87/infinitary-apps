@@ -225,6 +225,11 @@ extension PhoneJourney {
         tapOnPhone(app.buttons["card-task-key"])
         let tab = app.buttons["record-tab-browser"]
         XCTAssertTrue(tab.waitForPresence(timeout: 10), app.debugDescription)
+        // On an iPhone the tab stands past the strip's end, where it has no drawing to hold still: a tap sent there while
+        // the record was still sliding in was dropped. So a tab in sight holds still first, and the strip is slid to its end.
+        let near = app.buttons["record-tab-cards"]
+        waitForSteadyTarget(near)
+        if !app.frame.contains(tab.frame) { near.swipeLeft() }
         tapOnPhone(tab)
         XCTAssertTrue(app.buttons["browser-tab-page"].waitForPresence(timeout: 20), app.debugDescription)
         _ = waitForRedraw(app.buttons["browser-tab-page"], from: nil)
