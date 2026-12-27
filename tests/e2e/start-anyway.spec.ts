@@ -15,7 +15,7 @@ import {
   seedGrokCrew,
 } from "./shortOnMemory";
 import { MAC_ONLY_TAG } from "./tags";
-import { boardConfirm, boardFocusOn, boardMenu, boardTile } from "./taskBoard";
+import { boardConfirm, boardFocusOn, boardMenu, boardTile, focusedTileKey } from "./taskBoard";
 import { pressKey, pressWindowKey } from "./windowKeys";
 
 /**
@@ -76,6 +76,11 @@ test("the captain starts a task that waits for room from its menu with the keybo
     const { ask } = await waitsForRoom(second, "warning");
 
     await pressWindowKey(app.app, "b", ["meta"]);
+    // The board retries its opening focus until its page can take it, on the
+    // tile that was first when it drew: the first task's, until that one is
+    // Working. A tile focused before then loses focus to the retry.
+    await expect(boardTile(page, first.key)).toHaveAttribute("data-board-lane", "working");
+    await expect.poll(() => focusedTileKey(page)).not.toBeNull();
     const menu = boardMenu(page, second.key);
     await pressKey(boardTile(page, second.key), "Space");
     await focusedOn(page, menu.entry("open"));
