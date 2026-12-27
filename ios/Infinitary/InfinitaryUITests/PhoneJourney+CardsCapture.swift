@@ -68,6 +68,9 @@ extension PhoneJourney {
 
         // Allowed once by iOS, the card still asks each time; another tab, a sheet, the app left and a revision each end it.
         captureAgain()
+        // The bars that return push the row down with them: held in place, its words went under the card's head.
+        chromeBackOnPhone(in: app)
+        captureOn("Camera and microphone on")
         tab("Tasks")
         tab("Home")
         captureIsOver()
@@ -121,8 +124,8 @@ extension PhoneJourney {
         XCTAssertEqual(kept, "tide", "The computer keeps what was typed")
         // A menu's Paste, like the keyboard's dictation, writes with no key and no finger on the page.
         UIPasteboard.general.string = "wave"
-        // WebKit opens its menu for a press held on the words; a tap past their end leaves the caret there and opens none.
-        tune.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5)).press(forDuration: 1.2)
+        // WebKit opens its menu for a press held past the word; one held on the word, or a tap, opens none.
+        tune.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1.2)
         let paste = app.menuItems["Paste"]
         XCTAssertTrue(paste.waitForPresence(timeout: 10), app.debugDescription)
         try await Task.sleep(for: .seconds(6))
@@ -176,7 +179,7 @@ extension PhoneJourney {
     private func captureOn(_ words: String) {
         let said = app.staticTexts[words]
         XCTAssertTrue(said.waitForPresence(timeout: 20), "The row never said \(words): \(app.debugDescription)")
-        // The bars that return once iOS's question closes once scrolled the words out of sight above the card's edge.
+        // Drawn under the card's head, the words still read as present.
         XCTAssertEqual(waitForPhonePredicate(NSPredicate { _, _ in said.isHittable }, object: nil, timeout: 10), .completed,
                        "The row's words are out of sight: \(app.debugDescription)")
     }

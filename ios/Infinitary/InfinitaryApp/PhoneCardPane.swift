@@ -685,7 +685,7 @@ struct PhoneCardPane: View {
                     // a hold then carried the words on to their end, past the field.
                     guard tucked, replyFocus != .face, !showsBack || backScroll.offset < backScroll.end - 1 else { return }
                     // A bar that returns pushes a capture's row down with it: held, the words went up under the bar's room and
-                    // took the row's words, light and time out of sight, as after iOS's own permission question.
+                    // took the row's words, light and time out of sight, as after a tap on the card's head.
                     if shift.by > 0, let capture = host.capture, capture.shows, capture.rowSeen { return }
                     messageContext.chromeSettles()
                     (showsBack ? backHold : frontHold).hold(by: shift.by, for: messageContext.chromeSeconds(hiding: shift.by < 0) + 0.1) {
