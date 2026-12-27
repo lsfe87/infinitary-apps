@@ -215,9 +215,15 @@ it.each([
     await updateTask.execute("start", { task: task.id, start_now: true });
     await vi.waitFor(() => expect(tasks.starts.startAttemptOf(task.id)).toBeFalsy());
   };
+  const waits = () =>
+    expect(tasks.get(task.id)).toMatchObject({
+      status: "open",
+      placement: null,
+      shape: { placement_wait: { start_now: { short: "critical" } } },
+    });
   try {
     await start();
-    expect(tasks.get(task.id)).toMatchObject({ status: "queued", placement: null });
+    waits();
 
     await updateTask.execute("words", {
       task: task.id,
@@ -230,7 +236,7 @@ it.each([
         computerId: null,
         anyway: true,
       });
-    else expect(tasks.get(task.id)).toMatchObject({ status: "queued", placement: null });
+    else waits();
   } finally {
     short.dispose();
     await supervisor.disposeAll();
