@@ -65,7 +65,8 @@
     const recorder = new MediaRecorder(source);
     let size = 0;
     recorder.ondataavailable = (event) => { size += event.data.size; };
-    recorder.start(200);
+    // One piece, at the end: WebKit gives an empty recording when it is stopped as a timed piece falls due.
+    recorder.start();
     await wait(1200);
     await new Promise((resolve) => { recorder.onstop = resolve; recorder.stop(); });
     return size > 1000 ? "recorded" : "empty";
