@@ -418,6 +418,8 @@ import Observation
     @ObservationIgnored private var leaveStarted: Date?
     @ObservationIgnored private(set) var generation = 0
     @ObservationIgnored private var calls: [Int: (Bool, CheckedContinuation<Data, Error>)] = [:]
+    /// The last ask handed to this connection's socket.
+    @ObservationIgnored private var sending: Task<Void, Never>?
     @ObservationIgnored var notified: [String: Bool] = [:]
     @ObservationIgnored var awaited = Set<String>()
     @ObservationIgnored var primed = false
@@ -511,7 +513,10 @@ import Observation
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Data, Error>) in
                 if !changes, Task.isCancelled { continuation.resume(throwing: CancellationError()); return }
                 calls[id] = (changes, continuation); if waits { waitingSince[id] = Date() }
-                Task {
+                // The socket's own send leaves the main actor, so two started together may swap: a tap's finger-up
+                // then reaches a task's browser before its finger-down, and the page sees no click.
+                sending = Task { [before = sending] in
+                    await before?.value
                     do { try await socket.send(.string(text)) }
                     catch { self.failCall(id) }
                 }
@@ -625,7 +630,7 @@ import Observation
         continuation.resume(throwing: changes ? PhoneError.unconfirmed : PhoneError.unavailable)
     }
     /// The connection ended: no answer still owed arrives, and the home ended the phone's call with it.
-    private func failCalls() { call.dropped(); for id in Array(calls.keys) { failCall(id) } }
+    private func failCalls() { sending = nil; call.dropped(); for id in Array(calls.keys) { failCall(id) } }
     private func abandonRead(_ id: Int) {
         waitingSince.removeValue(forKey: id)
         calls.removeValue(forKey: id)?.1.resume(throwing: CancellationError())

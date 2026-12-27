@@ -385,6 +385,60 @@ import Testing
         }
     }
 
+    /// A first mate's computer whose connection is slow over a tap's finger-down; the sample home answers the rest.
+    private final class SlowDown: PhoneSocket, @unchecked Sendable {
+        private let home = PhoneSampleHome(), socket: PhoneSampleSocket, lock = NSLock()
+        private var kinds: [String] = [], free = false
+        init() { socket = home.connect() }
+        var heard: [String] { lock.withLock { kinds } }
+        func letDownThrough() { lock.withLock { free = true } }
+
+        func send(_ message: URLSessionWebSocketTask.Message) async throws {
+            guard case .string(let text) = message,
+                  let frame = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any] else { return }
+            if frame["t"] as? String == "hello" {
+                say(["t": "welcome", "epoch": "taps", "seq": 0, "catchUp": "reload", "access": "full",
+                     "protocolVersion": PhoneContract.version, "changes": []])
+            } else if frame["channel"] as? String == PhoneRequest.browserInput.rawValue {
+                let kind = ((frame["args"] as? [Any])?.last as? [String: Any])?["type"] as? String ?? ""
+                while kind == "down", !lock.withLock({ free }) { try await Task.sleep(for: .milliseconds(1)) }
+                lock.withLock { kinds.append(kind) }
+                say(["t": "result", "id": frame["id"] ?? 0, "ok": true, "value": ["ok": true]])
+            } else { try await socket.send(message) }
+        }
+        private func say(_ frame: [String: Any]) {
+            socket.deliver(String(decoding: (try? JSONSerialization.data(withJSONObject: frame)) ?? Data(), as: UTF8.self))
+        }
+        func receive() async throws -> URLSessionWebSocketTask.Message { try await socket.receive() }
+        func sendPing(pongReceiveHandler: @escaping @Sendable (Error?) -> Void) { socket.sendPing(pongReceiveHandler: pongReceiveHandler) }
+        func cancel(with closeCode: URLSessionWebSocketTask.CloseCode, reason: Data?) { socket.cancel(with: closeCode, reason: reason) }
+        var closeCode: URLSessionWebSocketTask.CloseCode { .invalid }
+    }
+
+    /// Outside request #1382, signing in to a site from the phone: on an iPad a tap's finger-up passed its finger-down
+    /// on the way out, and the page saw no click.
+    @Test func aTapLeavesInItsOrder() async throws {
+        let computer = SlowDown()
+        let session = ReadOnlySession(mac: JoinedMac(addresses: [], pin: String(repeating: "a", count: 43), deviceID: "phone-1", name: "Studio"),
+                                      phone: nil, sampleHome: nil, dialer: { computer })
+        session.start()
+        defer { session.stop() }
+        var deadline = ContinuousClock.now + .seconds(20)
+        while session.contact != "in-reach" || session.access != "full" {
+            try #require(ContinuousClock.now < deadline, "The phone never reached the computer")
+            try await Task.sleep(for: .milliseconds(1))
+        }
+        for input in PhoneBrowserInput.tap((x: 204, y: 119)) { Task { _ = try? await session.sendToBrowser("t1", input) } }
+        await settled()
+        computer.letDownThrough()
+        deadline = ContinuousClock.now + .seconds(20)
+        while computer.heard.count < 3 {
+            try #require(ContinuousClock.now < deadline, "Only \(computer.heard) arrived")
+            try await Task.sleep(for: .milliseconds(1))
+        }
+        #expect(computer.heard == ["move", "down", "up"])
+    }
+
     // MARK: Words
 
     /// The desktop's words beside the page, for the states a sign-in meets.
