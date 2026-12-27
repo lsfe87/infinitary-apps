@@ -391,6 +391,12 @@ public enum PhoneBrowserInput {
     public static func typed(_ text: String) -> [[String: Any]] {
         text == "\n" ? returnKey : text == "\t" ? tab : words(text)
     }
+    /// What turns the words the page has into the words the keyboard now shows: a letter typed, one taken back, or a
+    /// saved password put in place of what was typed.
+    public static func edit(from before: String, to now: String) -> [[String: Any]] {
+        let same = zip(before, now).prefix { $0 == $1 }.count
+        return (0..<(before.count - same)).flatMap { _ in backspace } + typed(String(now.dropFirst(same)))
+    }
 
     public static func go(_ way: String) -> [String: Any] { ["kind": "go", "go": way] }
     public static func page(_ number: Int) -> [String: Any] { ["kind": "page", "page": number] }

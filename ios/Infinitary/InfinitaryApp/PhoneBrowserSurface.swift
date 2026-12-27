@@ -275,6 +275,8 @@ struct PhoneBrowserSurface: UIViewRepresentable {
     weak var glass: PhoneBrowserGlassView?
     private var held = false
     private var kind: String?
+    /// What the page already has of this field's words.
+    private var sent = ""
     /// The kind of field the keyboard should show for, or nil for none.
     private var wanted: String?
     private var turning = false
@@ -322,6 +324,7 @@ struct PhoneBrowserSurface: UIViewRepresentable {
 
     /// The keyboard and what iOS may offer for a field of this kind, so saved passwords and texted codes are one tap.
     private func dress(_ kind: String) {
+        finish(); empty()
         isSecureTextEntry = kind == "password"
         returnKeyType = kind == "search" ? .search : kind == "multiline" ? .default : .go
         switch kind {
@@ -336,14 +339,19 @@ struct PhoneBrowserSurface: UIViewRepresentable {
     }
 
     /// Words still being composed stay in the field until its keyboard commits them.
+    ///
+    /// Words already sent stay in the field while the person types: a field cleared under its keyboard leaves iOS holding
+    /// the word it was in, which it puts back in place of the next accent that waits for its letter.
     @objc private func changed() {
-        guard markedTextRange == nil, let text, !text.isEmpty else { return }
-        empty()
-        page?.send(PhoneBrowserInput.typed(text))
+        guard markedTextRange == nil else { return }
+        let now = text ?? "", before = sent
+        guard now != before else { return }
+        sent = now
+        page?.send(PhoneBrowserInput.edit(from: before, to: now))
     }
-    /// The keyboard hears of the clearing: without it iOS still holds the words already sent, and puts them back in place
-    /// of an accent that waits for its letter.
     private func empty() {
+        sent = ""
+        guard text?.isEmpty == false else { return }
         inputDelegate?.textWillChange(self)
         text = ""
         inputDelegate?.textDidChange(self)
@@ -354,9 +362,14 @@ struct PhoneBrowserSurface: UIViewRepresentable {
         if markedTextRange != nil { unmarkText() }
         changed()
     }
-    @discardableResult override func resignFirstResponder() -> Bool { finish(); return super.resignFirstResponder() }
+    @discardableResult override func resignFirstResponder() -> Bool {
+        finish()
+        let gone = super.resignFirstResponder()
+        if gone { empty() }
+        return gone
+    }
     override func deleteBackward() {
-        if markedTextRange != nil || text?.isEmpty == false { super.deleteBackward() } else { page?.send(PhoneBrowserInput.backspace) }
+        if markedTextRange != nil || text?.isEmpty == false { super.deleteBackward(); changed() } else { page?.send(PhoneBrowserInput.backspace) }
     }
     func textFieldShouldReturn(_ field: UITextField) -> Bool { page?.send(PhoneBrowserInput.returnKey); return false }
 

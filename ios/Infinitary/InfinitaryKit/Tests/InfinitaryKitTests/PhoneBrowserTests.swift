@@ -358,6 +358,22 @@ import Testing
         #expect(tap.map { $0["type"] as? String } == ["move", "down", "up"])
     }
 
+    /// Outside request #1382, signing in from the phone: only what changed goes to the page, so an accent typed after an
+    /// address is one character there and a saved password takes the place of what was typed.
+    @Test func onlyWhatTheKeyboardChangedGoesToThePage() {
+        func sent(_ before: String, _ now: String) -> [String] {
+            PhoneBrowserInput.edit(from: before, to: now).filter { $0["type"] as? String == "down" }
+                .map { $0["clipboard"] as? String ?? $0["key"] as? String ?? "" }
+        }
+        #expect(sent("", "sam") == ["sam"])
+        #expect(sent("sam@example.com", "sam@example.com´") == ["´"])
+        #expect(sent("sam", "sa") == ["Backspace"])
+        #expect(sent("ha", "harbour-light-42") == ["rbour-light-42"])
+        #expect(sent("sam", "harbour") == ["Backspace", "Backspace", "Backspace", "harbour"])
+        #expect(sent("ㅎ", "하") == ["Backspace", "하"])
+        #expect(sent("sam", "sam").isEmpty)
+    }
+
     /// The ask: a password typed for one field never lands in another. Words the keyboard still composes go to the page
     /// before the person's next tap, move or address, and before control goes back.
     @Test func composedWordsGoBeforeWhatThePersonAsksNext() async throws {
