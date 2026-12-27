@@ -131,7 +131,9 @@ class CardsCaptureJourney : CardBodyJourney() {
         says("sound: running")
         says("video: playing")
 
-        // A card that asks as it loads was loaded beside this one: it asks as it comes to the front, and again once revised.
+        // A card that asks as it loads, next to the newest card: it draws its row as it comes to the front, and again once
+        // revised there.
+        showCard(sender)
         val early = home("capture-early-card").getString("title")
         showCard(early)
         requireVisible(ALLOW, "the row of a card that asked beside the shown one", 15_000)

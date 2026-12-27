@@ -18,6 +18,7 @@ extension PhoneJourney {
         app.resetAuthorizationStatus(for: .microphone)
         app.launchEnvironment["INFINITARY_TEST_CAPTURE_DEVICES"] = "1"
         app.launchEnvironment["INFINITARY_TEST_CALL_SPEECH"] = "tone"
+        app.launchEnvironment["INFINITARY_TEST_CARD_ROW_PROBE"] = "1"
         try await launchJoined()
         let cards = try await home("capture-cards")
         let game = try XCTUnwrap(cards["game"] as? String)
@@ -139,9 +140,15 @@ extension PhoneJourney {
         captureSays("sound: running")
         captureSays("video: playing")
 
-        // A card that asks as it loads was loaded beside this one: it asks as it comes to the front, and again once revised.
+        // A card that asks as it loads: loaded beside the newest card, it draws its row as it comes to the front, and again
+        // once revised there.
+        showCard(try XCTUnwrap(cards["sender"] as? String))
         let added = try await home("capture-early-card")
         let early = try XCTUnwrap(added["title"] as? String)
+        let pager = app.descendants(matching: .any).matching(identifier: "card-pager").firstMatch
+        let arrived = NSPredicate { _, _ in pager.exists && pager.label.hasSuffix("of 4") }
+        XCTAssertEqual(waitForPhonePredicate(arrived, object: nil, timeout: 15), .completed, app.debugDescription)
+        waitForBodiesBeside()
         showCard(early)
         XCTAssertTrue(app.buttons["capture-allow"].waitForPresence(timeout: 15), app.debugDescription)
         tapOnPhone(app.buttons["capture-not-now"])
