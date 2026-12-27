@@ -708,7 +708,7 @@ export class AutomaticPlacement {
             decision = anyHour;
           }
         }
-        // Asked last, so a computer with room, or one inside its hours, comes first.
+        // Asked last, so any computer the ordinary rules choose comes first.
         if (!decision.chosen && options.anyway && roomOnly) {
           candidates = inHours;
           decision = evaluate(inHours, true);

@@ -44,7 +44,10 @@ async function waitsForRoom(
   return { detail, ask: startAnywayAsk(startNow) };
 }
 
-/** How many readings of this Mac the app has taken; each new one compares waiting tasks again. */
+/**
+ * How many readings of this Mac the app has taken. A reading starts no comparison:
+ * the ready sweep, on this launch's two-second tick, compares waiting tasks again.
+ */
 async function readings(app: LaunchedApp): Promise<number> {
   const reading = await homeReading(app);
   return reading?.status === "fresh" ? reading.observation.sequence : 0;
@@ -149,7 +152,7 @@ test("the captain starts a task from its record at critical memory pressure, onc
 
     // Back in the backlog, the record's own Start waits for room again, through newer readings.
     await page.evaluate((id) => window.infinitary.task.run(id, "unqueue-task"), detail.id);
-    await expect(card.locator('[data-record-next="start-task"]')).toBeVisible();
+    await expect(card.locator('[data-record-next="start"]')).toBeVisible();
     expect((await task.detail()).queueWait?.startNow).toBeUndefined();
     await next.click();
     await waitsForRoom(task, "critical");
