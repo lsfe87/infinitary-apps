@@ -31,10 +31,11 @@ import XCTest
         private let ok: PhoneJSON = .object(["ok": .bool(true)])
     }
 
+    /// Says what never came and goes on, so what the page did get is read too.
     private func until(_ what: String, _ done: () -> Bool) async throws {
         var deadline = PhoneWaitDeadline(20)
         while !done() {
-            if deadline.expired() { throw PhoneError.refused("Never saw: \(what)") }
+            if deadline.expired() { return XCTFail("Never saw: \(what)") }
             try await Task.sleep(for: .seconds(PhoneWaitDeadline.tick))
         }
     }
@@ -48,9 +49,9 @@ import XCTest
             await page.show("screen")
             XCTAssertTrue(page.held, way)
             let window = UIWindow(windowScene: scene), host = UIViewController()
-            defer { window.isHidden = true; window.rootViewController = nil }
             let view = PhoneBrowserGlassView(page: page, takesInput: true)
-            defer { view.stop() }
+            // Not a `defer`: UIKit throws inside itself as the window goes, and XCTest would name that error over this check's own.
+            addTeardownBlock { @MainActor in view.stop(); window.isHidden = true; window.rootViewController = nil }
             view.frame = CGRect(x: 0, y: 0, width: 300, height: 400)
             host.view.addSubview(view)
             window.rootViewController = host
