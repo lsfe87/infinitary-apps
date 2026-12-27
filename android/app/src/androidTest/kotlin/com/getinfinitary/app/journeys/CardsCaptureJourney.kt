@@ -121,6 +121,7 @@ class CardsCaptureJourney : CardBodyJourney() {
         says("alone refused")
         assertEquals("What the card heard left with no press", 0, calls())
         typeOnTheKeyboard()
+        CardNodes.toTop(device)
         tap(STOP)
 
         showCard(player)
@@ -150,6 +151,8 @@ class CardsCaptureJourney : CardBodyJourney() {
         val field = { CardNodes.topmost(instrumentation).firstOrNull { it.id == "tune" && !it.bounds.isEmpty } }
         val bounds = CardNodes.readUntil(15_000) { CardNodes.reveal(device) { field()?.bounds } }
             ?: throw AssertionError("The card never drew its field\n${CardNodes.tree(instrumentation)}")
+        // Copied this early, Android's own note of it, which stands over a small screen's field, is gone before the paste.
+        instrumentation.targetContext.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("tune", "wave"))
         device.tapWhenStill(bounds.centerX(), bounds.centerY())
         assertTrue("The keyboard never came up\n${dump()}", CardNodes.waitUntil(WAIT_MS) { CardNodes.keyboard(instrumentation) != null })
         SystemClock.sleep(PRESS_IS_OVER_MS)
@@ -158,7 +161,7 @@ class CardsCaptureJourney : CardBodyJourney() {
         val kept = { home("capture-cards", method = "GET").getString("tune") }
         eventually("The computer never kept what was typed", 10_000) { kept().isNotEmpty() }
         // A menu's Paste writes into the page with no key, no finger on the page and nothing from the keyboard.
-        instrumentation.targetContext.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("tune", "wave"))
+        assertTrue("Android's own note of what was copied stayed over the field", waitForGone(By.res(COPIED_NOTE), 20_000))
         val typed = field()?.bounds ?: throw AssertionError("The field left the screen\n${CardNodes.tree(instrumentation)}")
         device.swipe(typed.left + typed.width() / 8, typed.centerY(), typed.left + typed.width() / 8, typed.centerY(), LONG_PRESS_STEPS)
         val paste = requireVisible(By.text("Paste"), "Paste in the field's menu")
@@ -211,6 +214,7 @@ class CardsCaptureJourney : CardBodyJourney() {
         const val LOOKED_AGAIN_MS = 1_000L
         const val PRESS_IS_OVER_MS = 6_000L
         const val LONG_PRESS_STEPS = 200
+        const val COPIED_NOTE = "com.android.systemui:id/clipboard_ui"
         const val SYSTEM_ALLOW = "com.android.permissioncontroller:id/permission_allow_foreground_only_button"
     }
 }
