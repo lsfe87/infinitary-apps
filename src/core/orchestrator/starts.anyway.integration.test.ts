@@ -173,7 +173,7 @@ it.each([
 ] as const)("a waiting task whose %s hold the captain's words pass %s", async (hold, outcome) => {
   const said = "Start it anyway, whatever the memory says.";
   let placement: AutomaticPlacement | undefined;
-  const { supervisor, repos, tasks } = setup(fakeCrewmate(), {
+  const { supervisor, repos, tasks, inbox } = setup(fakeCrewmate(), {
     automatic: {
       choose: async (...asked) => placement?.choose(...asked),
       startRan: (id) => placement?.startRan(id),
@@ -201,7 +201,7 @@ it.each([
   const updateTask = piToolsOf(
     createTaskTools(
       firstmateTaskTools({
-        options: { supervisor, tasks },
+        options: { supervisor, tasks, inbox },
         turn: { replyFacts: {}, origin: "captain-turn" },
         authority: () => ({ ...NO_AUTHORITY, origin: "captain-turn", asked: [said] }),
         asks: { attach: () => {}, current: () => undefined, startOrigin: () => undefined },
