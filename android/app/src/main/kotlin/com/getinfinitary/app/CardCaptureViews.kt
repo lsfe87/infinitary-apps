@@ -176,7 +176,9 @@ internal fun CardCaptureRow(capture: CardCapture, facing: Boolean) {
     val context = LocalContext.current
     var inRoom by remember { mutableStateOf(false) }
     val intoView = remember { BringIntoViewRequester() }
-    SideEffect { capture.rowSeen = inRoom && facing }
+    // Read here: a read inside the effect is not observed, so scrolling the row away would never bring the chip.
+    val seen = inRoom && facing
+    SideEffect { capture.rowSeen = seen }
     DisposableEffect(capture) { onDispose { capture.rowSeen = false } }
     // A card read down its body still shows the ask its code just made, once the row has its place.
     LaunchedEffect(capture.asking) {

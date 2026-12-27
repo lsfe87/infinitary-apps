@@ -21,10 +21,10 @@ import org.junit.runner.RunWith
  * run unchanged (tests/helpers/phoneCapture.ts), over the emulator's own drawn camera and its microphone, which hears
  * nothing. A real camera or microphone and the device's lock are left to a person with a device.
  * Completion: nothing opens before Allow and Android's own question; the card draws the pictures and records the sound;
- * the row's menu changes the camera and the capture goes on; Stop, a ringing phone, the page behind the app, another tab,
- * a sheet and a revised card each end it, and nothing but a press starts it again; a call takes the microphone and leaves
- * the camera; what a card heard leaves only from a press, and words typed on the on-screen keyboard or pasted are
- * one; and a card's own Play plays.
+ * a chip with its own Stop shows while the row is scrolled out of sight; the row's menu changes the camera and the
+ * capture goes on; Stop, a ringing phone, the page behind the app, another tab, a sheet and a revised card each end it,
+ * and nothing but a press starts it again; a call takes the microphone and leaves the camera; what a card heard leaves
+ * only from a press, and words typed on the on-screen keyboard or pasted are one; and a card's own Play plays.
  */
 @RunWith(AndroidJUnit4::class)
 class CardsCaptureJourney : CardBodyJourney() {
@@ -54,6 +54,15 @@ class CardsCaptureJourney : CardBodyJourney() {
             says(fact)
         CardNodes.toTop(device)
         picture("capture-on")
+
+        // Out of sight the row's place is taken by the chip.
+        val (across, tall) = device.displayWidth / 2 to device.displayHeight
+        device.swipe(across, tall * 3 / 4, across, tall / 4, 30)
+        requireVisible(By.res("capture-chip"), "the chip while the row is out of sight")
+        requireVisible(By.res("capture-chip-stop"), "the chip's own Stop")
+        picture("capture-chip")
+        CardNodes.toTop(device)
+        assertTrue("The chip stayed beside the row\n${dump()}", waitForGone(By.res("capture-chip")))
 
         // The row's menu stands over the card and ends nothing, and another camera takes the first one's place.
         tap(By.res("capture-pick-camera"))
