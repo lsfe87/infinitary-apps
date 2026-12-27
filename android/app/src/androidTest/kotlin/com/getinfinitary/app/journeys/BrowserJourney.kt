@@ -171,6 +171,7 @@ class BrowserJourney : SecretsJourney() {
             press("alerts")
             requireVisible(By.res("browser-question"), "the site's ask", 20_000)
             CardNodes.awaitSettled()
+            fillsThePage(scrolls = true)
             picture("browser-ask$look")
             tap(By.res(if (look.isEmpty()) "browser-not-now" else "browser-allow"))
             page("the ask's answer") { it.optString("said") == if (look.isEmpty()) "alerts denied" else "alerts granted" }
@@ -317,14 +318,15 @@ class BrowserJourney : SecretsJourney() {
 
     /**
      * The drawn picture has the page's own room: the site's background reaches all four of the glass's edges, where a
-     * picture of another shape leaves bands of the app's.
+     * picture of another shape leaves bands of the app's. A page that [scrolls] has its bar on the right and its words
+     * above and below, so only its left edge is read: a picture that keeps its old shape in less room has bands there.
      */
-    private fun fillsThePage() {
+    private fun fillsThePage(scrolls: Boolean = false) {
         var edges = emptyList<Int>()
         val fills = CardNodes.waitUntil(15_000, POLL_MS) {
             val place = placeOf(PAGE)
             val shot = CardNodes.screen(instrumentation)
-            edges = if (place == null || shot == null) emptyList() else listOf(
+            edges = if (place == null || shot == null) emptyList() else if (scrolls) listOf(shot.getPixel(place.left + 3, place.centerY())) else listOf(
                 shot.getPixel(place.left + 3, place.centerY()), shot.getPixel(place.right - 4, place.centerY()),
                 shot.getPixel(place.centerX(), place.top + 3), shot.getPixel(place.centerX(), place.bottom - 4),
             )

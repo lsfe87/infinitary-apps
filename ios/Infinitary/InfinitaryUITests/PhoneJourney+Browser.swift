@@ -147,6 +147,7 @@ extension PhoneJourney {
             let question = app.staticTexts["browser-question"]
             XCTAssertTrue(question.waitForPresence(timeout: 20), app.debugDescription)
             _ = waitForRedraw(question, from: nil)
+            fillsThePage(page, scrolls: true)
             picture("browser-ask" + look)
             tapOnPhone(app.buttons[look.isEmpty ? "browser-not-now" : "browser-allow"])
             let answered = try await browserPage { $0["said"] as? String == (look.isEmpty ? "alerts denied" : "alerts granted") }
@@ -300,10 +301,12 @@ extension PhoneJourney {
     private var siteButton: UInt32 { 0x14507a }
 
     /// The drawn picture has the page's own room: the site's background reaches all four of the glass's edges, where a
-    /// picture of another shape leaves bands of the app's.
-    private func fillsThePage(_ page: XCUIElement) {
+    /// picture of another shape leaves bands of the app's. A page that scrolls has its bar on the right and its words above
+    /// and below, so only its left edge is read: a picture that keeps its old shape in less room has bands there.
+    private func fillsThePage(_ page: XCUIElement, scrolls: Bool = false) {
         let place = page.frame
-        let edges = [CGRect(x: place.minX + 1, y: place.midY, width: 2, height: 2), CGRect(x: place.maxX - 3, y: place.midY, width: 2, height: 2),
+        let left = CGRect(x: place.minX + 1, y: place.midY, width: 2, height: 2)
+        let edges = scrolls ? [left] : [left, CGRect(x: place.maxX - 3, y: place.midY, width: 2, height: 2),
                      CGRect(x: place.midX, y: place.minY + 1, width: 2, height: 2), CGRect(x: place.midX, y: place.maxY - 3, width: 2, height: 2)]
         let fills = NSPredicate { _, _ in edges.allSatisfy { let read = self.shown(self.siteBackground, in: $0); return read.of > 0 && read.count == read.of } }
         XCTAssertEqual(waitForPhonePredicate(fills, object: page, timeout: 15), .completed, "The drawn page leaves part of its room empty: \(place)")
