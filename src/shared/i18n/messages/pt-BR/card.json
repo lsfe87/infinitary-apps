@@ -204,7 +204,7 @@
   "cardBrowserReturnWordsTooLong": "As palavras do campo são longas demais para ir quando você devolver o controle. Encurte-as primeiro.",
   "cardBrowserRuleAsk": "Perguntar toda vez",
   "cardBrowserRuleAutomatic": "Usar sem perguntar",
-  "cardBrowserRuleLegend": "Seu login em {site} fica em {place}. Próximas tarefas:",
+  "cardBrowserRuleLegend": "Seu login em {site} é mantido por {place}. Próximas tarefas:",
   "cardBrowserShowChrome": "Mostrar a janela do Chrome",
   "cardBrowserSignInChanged": "O login que este cartão ofereceu não corresponde mais à página. Assuma o controle para fazer login você mesmo ou peça ao tripulante para perguntar de novo.",
   "cardBrowserStaleReplaced": "O navegador deste cartão parou, então este é o mais novo da tarefa, que não manteve nada dele.",

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { CARD_REPLY_MAX_CHARS } from "./cards";
 import { CONNECTION_MAX_FRAME_BYTES } from "./connection";
-import { HERE } from "./deviceNames";
+import { HERE, hereWords } from "./deviceNames";
 import * as m from "./i18n/messages.generated.ts";
 
 /**
@@ -751,7 +751,7 @@ export type FirstMatePlace = { readonly this: string };
 /** The Electron partition that is a computer's kept profile for the built-in engine (docs/task-browser.md, "Signed-in sites"). */
 export const KEPT_PARTITION = "persist:task-browser-kept";
 /** The return question's legend: the sign-in stays on the computer, and later tasks follow the rule picked. */
-export function signInRuleLegend(site: string, place: FirstMatePlace = HERE): string {
+export function signInRuleLegend(site: string, place: FirstMatePlace = hereWords()): string {
   return m.cardBrowserRuleLegend({ site, place: place.this });
 }
 /** The rule that asks the captain on a card each time a task needs the site. */
