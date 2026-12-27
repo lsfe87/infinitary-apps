@@ -469,7 +469,7 @@ private struct PhoneBrowserDialogView: View {
             VStack(alignment: .leading, spacing: PhoneTheme.space3) {
                 Text(PhoneMessages.cardBrowserDialogSays(site: dialog.site)).font(PhoneFont.headline).foregroundStyle(PhoneTheme.text)
                     .accessibilityAddTraits(.isHeader)
-                ViewThatFits(in: .vertical) { message; ScrollView { message } }.frame(maxHeight: 220)
+                ViewThatFits(in: .vertical) { message; ScrollView { message } }
                 if dialog.kind == "prompt" {
                     TextField(PhoneMessages.cardBrowserDialogAnswer(), text: $text).textFieldStyle(.phone)
                         .textInputAutocapitalization(.never).autocorrectionDisabled().focused($focused).submitLabel(.done)
