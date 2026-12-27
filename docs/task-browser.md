@@ -938,7 +938,10 @@ After it the field draws the page's host in mono, the rest of its address quiete
 
 The page reaches the view as pictures, never as itself.
 While a view watches (`inf:browser:watch`, a core request every view may ask), the host streams the hidden page's own pictures over the browser's protocol - one when watching starts and one each time the page changes - and sends each to that viewer alone on `inf:browser:frame`; the view draws the newest on a canvas, fitted to its width or at the page's own size.
-Chrome may send a picture at the old size last when a page is resized as it loads, so while the newest is not the page's size the host asks for the stream again, a quarter second apart and at most eight times (`keepToSize`, `src/main/host/pageProtocol.ts`).
+Chrome may send a picture at the old size last when a page is resized as it loads,
+so while the newest is not the page's size the host asks for the stream again,
+a quarter second apart and at most eight times (`keepToSize`,
+`src/main/host/pageProtocol.ts`).
 The core keeps each viewer's watches (`BrowserViews`, `src/core/browser/browserViews.ts`): a window on the first mate's computer, or the connection of a computer that controls it, which gets its pictures as `live` frames (`docs/connection.md`, "Live pushes") and hands them to its own windows that watch (`docs/view.md`, "A task's browser on a view").
 The page never enters the app's window, so the app's own menus, More's included, draw over it, and nothing the captain does in the view reaches the page.
 A window that unwatches, loads another document, closes or whose page dies, or a connection that drops, stops its pictures.
