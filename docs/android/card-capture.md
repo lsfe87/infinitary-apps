@@ -15,7 +15,7 @@ as on the iPhone (`docs/live-prototype-security.md`,
 - `PressWebView` counts a press from its input connection too, since the on-screen keyboard sends words there and no key.
   `CardBody` counts one from the text menu it opens, since Paste and Cut write into the page from there.
   An option picked from a page's own list counts for nothing here, since WebView draws that list in a window of its own and tells the app nothing of the pick:
-  it is kept with the person's next press, where an iPhone keeps it at once.
+  the card's page holds the answer back and it is kept with the person's next press in the body, where an iPhone keeps it at once.
 - `CardCapture.soundMayStart` lifts the WebView's press rule while a capturing card's sound starts, and puts it back once the page says it has,
   so a muted preview made before the capture still plays.
 - The WebView draws only while it shows, so a card turned to its thread keeps its devices and pauses what it draws.

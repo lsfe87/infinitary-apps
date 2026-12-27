@@ -15,12 +15,20 @@ const BODY = `<p role="status">Waiting</p><script>
   );
 </script>`;
 
+const CARD_PAGE = new URL("../../ios/Infinitary/CardRuntime/cardHost.ts", import.meta.url).pathname;
+let pages = 0;
+
 type View = { asking: unknown; on: { opening: boolean } | null };
 let view: View;
 let camera: MediaStreamTrack;
+/** Whether native code counts a press as standing, how often the page asked it, and the picks it was given to keep. */
+let press: { stands: boolean; asked: number };
+let kept: string[][];
 
 beforeEach(async () => {
   view = { asking: null, on: null };
+  press = { stands: false, asked: 0 };
+  kept = [];
   document.body.replaceChildren();
   const canvas = document.createElement("canvas");
   canvas.getContext("2d")?.fillRect(0, 0, 10, 10);
@@ -34,14 +42,26 @@ beforeEach(async () => {
     messageHandlers: {
       cardHost: {
         postMessage: async (message) => {
-          const said = message as { type: string; view: View };
+          const said = message as {
+            type: string;
+            view: View;
+            reading: { answers: { name: string; values: string[] }[] };
+          };
           if (said.type === "capture-view") view = said.view;
+          if (said.type === "answers")
+            kept.push(...said.reading.answers.map(({ values }) => values));
+          if (said.type === "press") {
+            press.asked += 1;
+            return press.stands;
+          }
           return said.type === "capture-begin" ? { ok: true, id: 1 } : true;
         },
       },
     },
   };
-  await import("../../ios/Infinitary/CardRuntime/cardHost");
+  // The app loads a page for each card. A browser keeps a module it loaded, so a new address loads the page's code afresh.
+  pages += 1;
+  await import(/* @vite-ignore */ `${CARD_PAGE}?card=${pages}`);
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -70,4 +90,52 @@ test("a card that loads its own frame again closes the camera it had", async () 
   await commands.evaluateInFrame({ title: "Card body" }, (() => location.reload()).toString());
   await expect.poll(() => camera.readyState).toBe("ended");
   expect(view.on).toBeNull();
+});
+
+/**
+ * Android's web engine never tells the app of an option picked from the system's list, so no press stands as it arrives.
+ * docs/live-prototype-security.md, "On a phone": "An answer changed with no press the app heard is held back, and the
+ * newest one goes with the next press."
+ */
+test("an option picked with no press the app heard is kept with the next press, and not before", async () => {
+  await window.phoneCard.mount({
+    body: `<label>Key <select name="scale"><option value="">Choose</option><option>Major</option><option>Minor</option></select></label>`,
+    theme: "dark",
+    fill: [],
+    readOnly: false,
+    actions: [],
+    width: "wide",
+    capture: { offers: true, used: true },
+  });
+  const inBody = (code: () => void) =>
+    commands.evaluateInFrame({ title: "Card body" }, code.toString());
+  const heardBy = async (act: () => Promise<unknown>) => {
+    const before = press.asked;
+    await act();
+    await expect.poll(() => press.asked).toBeGreaterThan(before);
+  };
+  const pick = (value: string) =>
+    commands.evaluateInFrame(
+      { title: "Card body" },
+      ((next: string) => {
+        const list = document.querySelector("select") as HTMLSelectElement;
+        list.value = next;
+        list.dispatchEvent(new Event("change", { bubbles: true }));
+      }).toString(),
+      value,
+    );
+  await expect.poll(() => press.asked).toBeGreaterThan(0);
+
+  await heardBy(() => pick("Major"));
+  await heardBy(() => pick("Minor"));
+  await heardBy(() => inBody(() => document.body.click()));
+  expect(kept).toEqual([]);
+
+  press.stands = true;
+  await inBody(() => document.body.click());
+  await expect.poll(() => kept).toEqual([["Minor"]]);
+
+  await inBody(() => document.body.click());
+  await heardBy(() => pick("Major"));
+  await expect.poll(() => kept).toEqual([["Minor"], ["Major"]]);
 });

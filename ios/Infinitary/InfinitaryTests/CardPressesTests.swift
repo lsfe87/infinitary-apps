@@ -2,9 +2,8 @@ import WebKit
 import XCTest
 @testable import Infinitary
 
-/// What counts as a person's own press in a card that used the camera or microphone: "a finger lifted on the page, a key,
-/// words from the on-screen keyboard, or a screen reader's click" (docs/live-prototype-security.md, "On a phone"). Dictated
-/// words reach a page with no key, as WebKit bug 261764 reports, so a card that is revised lost them.
+/// What counts as a person's own press in a card that used the camera or microphone (docs/live-prototype-security.md,
+/// "On a phone"). Dictated words reach a page with no key, as WebKit bug 261764 reports.
 @MainActor final class CardPressesTests: XCTestCase {
     /// A card's field in a frame under the page, as an open card has it.
     private static let page = """

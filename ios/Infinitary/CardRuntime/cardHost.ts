@@ -207,6 +207,11 @@ const capture = cardCapture({
   // Heard by the iPhone's own hold on the body's sound (`CardSoundHold`), ahead of the body; Android asks as each sound starts.
   capturing: (on) => { if (!isChromium()) frame?.contentWindow?.postMessage(on ? "inf-capturing" : "inf-captured", "*"); },
 });
+/**
+ * The newest answers kept back for want of a press. The bridge posts a reading once, and each reads the whole body, so
+ * these are what the body still shows and go with the captain's next press.
+ */
+let heldAnswers: FrameMessage | undefined;
 /** Whether the body's document reuses its last value (`ready`'s `reuseReads`), as the desktop's controller reads it. */
 let reuseReads = false;
 const subscriptions = new FrameSubscriptions(reads.executor, (message) => frame?.contentWindow?.postMessage(message, "*"), () => reuseReads);
@@ -222,6 +227,8 @@ function reborn(gone: string) {
   const oldest = retired.size > 32 ? retired.values().next().value : undefined;
   if (oldest !== undefined) retired.delete(oldest);
   subscriptions.drop();
+  // An answer the old document left held must not go with a press in the new one.
+  heldAnswers = undefined;
 }
 /** What the body may read now: the mount's declaration, then each the card's changes hand it. */
 let declaration: FrameReadDeclaration = declared({});
@@ -268,10 +275,25 @@ window.addEventListener("message", (event: MessageEvent) => {
   }
   if (!documentID || ("document" in message && message.document && message.document !== documentID)) return;
   const held = capture.held(message, message.type === "answers" && message.seq !== undefined && collections.has(message.seq));
-  if (!held) { heed(message); return; }
-  const asked = documentID;
-  void held.then((pressed) => { if (pressed && documentID === asked) heed(message); });
+  if (message.type === "answers") heldAnswers = held ? message : undefined;
+  if (held) passOnPress(message, held); else heed(message);
+  if (message.type === "interaction" && heldAnswers) {
+    const again = capture.held(heldAnswers, false);
+    if (again) passOnPress(heldAnswers, again);
+  }
 });
+
+function passOnPress(message: FrameMessage, held: Promise<boolean>) {
+  const asked = documentID;
+  void held.then((pressed) => {
+    if (!pressed || documentID !== asked) return;
+    if (message.type === "answers") {
+      if (heldAnswers !== message) return;
+      heldAnswers = undefined;
+    }
+    heed(message);
+  });
+}
 
 /** What one message of the body's bridge does, once nothing holds it. */
 function heed(message: FrameMessage) {
@@ -515,6 +537,7 @@ async function draw(given: Input, mount: number): Promise<void> {
   else frame.setAttribute("scrolling", "no");
   // INF-1263 / INF-1651: native code keeps the web view out of reach and out of accessibility until it holds the
   // drawn body's height. Hiding the frame here would stick on iOS 27.0, which never exposes the body again.
+  heldAnswers = undefined;
   capture.drawn({ offers: value.capture?.offers === true && !value.readOnly && !value.expanded, used: value.capture?.used === true });
   frame.srcdoc = document;
   window.document.body.replaceChildren(frame);

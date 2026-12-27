@@ -552,6 +552,7 @@ and each app's `CardCapture` (`CardCapture.swift`, `CardCapture.kt`) draws the r
 - A press in the body, which what may leave waits for, is counted in native code, where the page's script cannot reach:
   a finger lifted on the page, a key, words from the on-screen keyboard or its dictation, the text menu's Paste, or a screen reader's click.
   An iPhone also counts an option picked from the system's list, which Android's WebView does not tell the app of.
+  An answer changed with no press the app heard is held back, and the newest one goes with the next press.
   On the iPhone all but the finger are heard in a world of their own beside the body (`CardPresses`), which tells a person's click and words from those a script makes WebKit send (`CardPressesTests`);
   on Android from the view itself (`PressWebView`), whose input connection brings the on-screen keyboard's words with no key, and from the text menu it opens (`CardBody`).
 - It also ends as the app leaves the screen, the device locks, a phone call arrives, or a sheet, a full screen or another tab covers the card.
