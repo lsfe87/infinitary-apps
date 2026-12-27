@@ -468,7 +468,8 @@ A card's code uses the web's own calls,
 and gets a real `MediaStream` with the standard's errors and track events (INF-17658,
 the captain's ask and approved plan).
 The app adds no call of its own, so one file of standard code behaves the same as a website and in a card.
-A card may ask as it loads: each call waits until the host has said what the document may use.
+A card may ask as it loads: a desktop card's code runs once the host has said what the document may use, and on a phone each call waits for that (`FrameDocumentParts.asksEarly`).
+A document no host answers is refused at once.
 
 **The frame holds no device.**
 `FRAME_SANDBOX`, `FRAME_ALLOW` and the WebRTC guard stand as they were, and the main process still refuses every frame's own ask for a device.

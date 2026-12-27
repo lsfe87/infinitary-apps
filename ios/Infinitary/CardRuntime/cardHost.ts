@@ -522,6 +522,7 @@ async function draw(given: Input, mount: number): Promise<void> {
   // A shared card also runs the author's vote drawing, the app's own pinned script, as the Mac's frame mount adds it.
   const document = buildFrameDocument({ csp: `${frameCsp(value.votes ? [...hashes, FRAME_VOTE_AUTHOR_SHA256] : hashes, undefined, body.webAssembly)}; base-uri 'none'; form-action 'none'`,
     theme: value.theme, style: `${cardStylesheet()}${phoneTextRule(scale)}${phonePressRule()}${phoneThemeRule(value.theme, value.colorTheme)}`, html: body.html,
+    asksEarly: true,
     ...(value.votes ? { script: FRAME_VOTE_AUTHOR_SCRIPT } : {}) });
   pageScheme(value.theme);
   frame = window.document.createElement("iframe");

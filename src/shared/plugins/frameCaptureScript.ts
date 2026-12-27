@@ -1,3 +1,4 @@
+import { FRAME_ASKS_EARLY_ATTRIBUTE } from "./bridge";
 import { CAPTURE_CONSTRAINT_NAMES } from "./capture";
 
 /**
@@ -33,11 +34,14 @@ import { CAPTURE_CONSTRAINT_NAMES } from "./capture";
  * holds a muted video the card made before, which is what a camera's own
  * preview is.
  *
- * A document's code runs before the host's first messages reach it, so each
- * call waits for `capture.told` and a card may ask as it loads.
+ * On a phone a card's code runs before the host's first messages reach it, so
+ * there each call waits for `capture.told` and a card may ask as it loads. Any
+ * other document is answered at once: a frame whose host never speaks, as one
+ * on a public page may be, is refused as a website is and never left waiting.
  */
 export const FRAME_CAPTURE_SCRIPT = `  var capture = { tracks: new WeakMap(), live: 0, asked: [], permissions: { camera: "prompt", microphone: "prompt" } };
   capture.told = new Promise(function (resolve) { capture.tell = resolve; });
+  if (!document.documentElement.hasAttribute("${FRAME_ASKS_EARLY_ATTRIBUTE}")) capture.tell();
   var CONSTRAINT_NAMES = ${JSON.stringify(CAPTURE_CONSTRAINT_NAMES)};
   function plainConstraint(value) {
     if (value === null || typeof value !== "object") return value;

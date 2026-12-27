@@ -185,6 +185,9 @@ export type FramePrivacy = {
 /** The attribute a document born hiding personal details carries (`FrameDocumentParts.private`, `FRAME_PRIVATE_SCRIPT`). */
 export const FRAME_PRIVATE_ATTRIBUTE = "data-inf-private";
 
+/** The attribute of a document whose early camera and microphone calls wait for the host's word (`FrameDocumentParts.asksEarly`). */
+export const FRAME_ASKS_EARLY_ATTRIBUTE = "data-inf-asks-early";
+
 /**
  * Where a frame's document carries the words of the Copy button the bridge
  * draws on a block of text to take out (./frameCopyScript.ts), in its own
