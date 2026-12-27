@@ -403,10 +403,11 @@ const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/ReadOnlySession+MoveReach.swift",
     "tests/helpers/phoneMoveReach.ts",
   ] },
+  // The keys of a task's browser, whose words still being composed an app-hosted check reads (PhoneBrowserKeysTests).
+  { parts: ["browser", "rest"], files: ["ios/Infinitary/InfinitaryApp/PhoneBrowserSurface.swift"] },
   // Outside request #1382: a task's browser on the phone. Its page and rules are the kit's own tests' too.
   { parts: ["browser"], files: [
     "ios/Infinitary/InfinitaryApp/PhoneBrowserScreen.swift",
-    "ios/Infinitary/InfinitaryApp/PhoneBrowserSurface.swift",
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneBrowser.swift",
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneBrowserPage.swift",
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/ReadOnlySession+Browser.swift",

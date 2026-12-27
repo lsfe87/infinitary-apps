@@ -57,16 +57,6 @@ extension PhoneJourney {
         XCTAssertTrue(app.keyboards.firstMatch.waitForPresence(timeout: 10), app.debugDescription)
         _ = waitForRedraw(app.keyboards.firstMatch, from: nil)
         picture("browser-keyboard")
-        // An accent waiting for its letter is still being composed, as Japanese, Chinese and Korean words are: it goes to
-        // the field it was typed for before a tap on the page. It comes before any word, since after one iOS puts that word
-        // in the waiting accent's place within a second or two, in a field of its own too.
-        // The key belongs to the keyboard, not to the app, so no key command of the app registers it for `pressPhoneKey`.
-        app.typeKey("e", modifierFlags: .option)
-        try await tapOnPage("email", page, laidOut)
-        let composed = try await browserPage { $0["typed"] as? Int == 1 }
-        XCTAssertEqual(composed["typed"] as? Int, 1, "\(composed)")
-        app.typeText(XCUIKeyboardKey.delete.rawValue)
-        _ = try await browserPage { $0["typed"] as? Int == 0 }
         app.typeText(words.email)
         _ = try await browserPage { $0["typed"] as? Int == words.email.count }
         // Hide keyboard puts the whole page back, and the next field brings its own keyboard.
