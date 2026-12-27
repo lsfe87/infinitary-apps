@@ -784,7 +784,7 @@ extension PhoneTask.QueueWait {
         let line = try wait.decode(String.self, forKey: .line)
         if let starts = try wait.decodeIfPresent(Double.self, forKey: .starts) {
             let time = PhoneFormats.monthDayTime(Date(timeIntervalSince1970: starts / 1000))
-            self.init(line: PhoneMessages.taskQueueWaitStarts(time: time), since: since)
+            self.init(line: PhoneMessages.taskQueueWaitStarts(time: time), since: since, startNow: nil)
         } else {
             self.init(line: Self.worded(line, said: fact ?? nil, since: since), since: since,
                       // A shortage a newer Mac names, which this phone cannot ask about, offers no Start now.
