@@ -1,7 +1,7 @@
 import type { CaptureStarted } from "../../../src/shared/capture";
 import type { FrameMessage } from "../../../src/shared/plugins/bridge";
 import type { CaptureAnswer, CaptureAsk, CaptureKind, CapturePermissions } from "../../../src/shared/plugins/capture";
-import { CaptureDesk, type CaptureDoor, type CaptureView, NOTHING_CAPTURED, refusal } from "../../../src/renderer/src/capture/captureDesk";
+import { CaptureDesk, type CaptureDoor, type CaptureView, NOTHING_CAPTURED, captureRefusal } from "../../../src/renderer/src/capture/captureDesk";
 import { startFeed } from "../../../src/renderer/src/capture/captureFeed";
 import { wasSent } from "../../../src/renderer/src/capture/captureGate";
 import { startDrawnFeed } from "../../../src/renderer/src/capture/drawnFeed";
@@ -120,7 +120,7 @@ export function cardCapture(host: Host): CardCapture {
    */
   async function ask(at: CaptureDoor, asked: CaptureAsk): Promise<CaptureAnswer> {
     if (asked.op === "open" && !opened && !(await new Promise<boolean>((come) => early.push(come))))
-      return refusal("NotAllowedError");
+      return captureRefusal("NotAllowedError");
     return at.ask(asked);
   }
   function answerEarly(inFront: boolean) {

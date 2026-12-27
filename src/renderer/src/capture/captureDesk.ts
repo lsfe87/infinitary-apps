@@ -141,7 +141,7 @@ const MESSAGES: Record<CaptureErrorName, string> = {
   AbortError: "The capture ended while it was starting", // i18n-exempt: read by a card's code
 };
 
-export function refusal(name: CaptureErrorName, constraint?: string): CaptureRefusal {
+export function captureRefusal(name: CaptureErrorName, constraint?: string): CaptureRefusal {
   return {
     ok: false,
     name,
@@ -155,8 +155,8 @@ function refusalOf(error: unknown): CaptureRefusal {
   const { name, constraint } = (error ?? {}) as { name?: string; constraint?: string };
   const known = CAPTURE_ERRORS.find((one) => one === name);
   return known === "OverconstrainedError"
-    ? refusal(known, constraint ?? "")
-    : refusal(known ?? "NotReadableError");
+    ? captureRefusal(known, constraint ?? "")
+    : captureRefusal(known ?? "NotReadableError");
 }
 
 const wants = (ask: OpenAsk): Kinds => ({
@@ -259,17 +259,18 @@ export class CaptureDesk {
     if (ask.op === "devices") return { ok: true, devices: await this.devices(door) };
     if (ask.op === "constrain") return this.constrain(door, ask.track, ask.constraints);
     if (ask.op === "sound") {
-      if (!this.grantedTo(door)) return refusal("NotAllowedError");
+      if (!this.grantedTo(door)) return captureRefusal("NotAllowedError");
       await this.deps.startSound?.(ask.started === true);
       return { ok: true, sound: true };
     }
     const { documents } = door;
-    if (!door.shown || door.refused) return refusal("NotAllowedError");
+    if (!door.shown || door.refused) return captureRefusal("NotAllowedError");
     const kinds = wants(ask);
     const there = await this.present();
     if (door.documents !== documents || !door.shown || door.refused)
-      return refusal("NotAllowedError");
-    if (CAPTURE_KINDS.some((kind) => kinds[kind] && !there[kind])) return refusal("NotFoundError");
+      return captureRefusal("NotAllowedError");
+    if (CAPTURE_KINDS.some((kind) => kinds[kind] && !there[kind]))
+      return captureRefusal("NotFoundError");
     const capture = this.capture;
     const allowed = ({ granted }: Capture) =>
       CAPTURE_KINDS.every((kind) => !kinds[kind] || granted[kind]);
@@ -277,7 +278,7 @@ export class CaptureDesk {
       await capture.started;
       return !capture.over && allowed(capture)
         ? this.open(capture, ask)
-        : refusal("NotAllowedError");
+        : captureRefusal("NotAllowedError");
     }
     return new Promise((settle) => {
       const before = this.asking(door);
@@ -339,7 +340,7 @@ export class CaptureDesk {
       : this.begin(capture, before);
     const started = await capture.started;
     if (started !== null) {
-      for (const { settle } of asked) settle(refusal("NotAllowedError"));
+      for (const { settle } of asked) settle(captureRefusal("NotAllowedError"));
       if (started !== "ended") this.shut = { cardId: door.cardId, why: started };
       this.opened(capture);
       this.draw();
@@ -465,7 +466,7 @@ export class CaptureDesk {
     const waiting = door.waiting;
     door.waiting = [];
     if (this.asker === door) this.asker = null;
-    for (const { settle } of waiting) settle(refusal("NotAllowedError"));
+    for (const { settle } of waiting) settle(captureRefusal("NotAllowedError"));
     this.draw();
   }
 
@@ -553,7 +554,7 @@ export class CaptureDesk {
         return track;
       }
       for (const late of stream.getTracks()) late.stop();
-      return stale() ? null : refusal("NotReadableError");
+      return stale() ? null : captureRefusal("NotReadableError");
     } catch (error) {
       return stale() ? null : refusalOf(error);
     }
@@ -577,7 +578,7 @@ export class CaptureDesk {
       else opened.push({ kind, real });
       if (real !== null && !("ok" in real)) capture.unhanded.add(real);
     }
-    if (capture.over) refused ??= refusal("AbortError");
+    if (capture.over) refused ??= captureRefusal("AbortError");
     if (refused) {
       for (const { real } of opened) {
         if (!real) continue;
@@ -698,7 +699,7 @@ export class CaptureDesk {
     const capture = this.capture;
     const track =
       capture?.door === door ? [...capture.tracks].find((one) => one.id === id) : undefined;
-    if (!track) return refusal("AbortError");
+    if (!track) return captureRefusal("AbortError");
     const { real } = track;
     if (real) {
       try {
