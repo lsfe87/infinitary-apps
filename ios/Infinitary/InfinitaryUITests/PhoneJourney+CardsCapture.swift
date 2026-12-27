@@ -72,6 +72,7 @@ extension PhoneJourney {
         tab("Home")
         captureIsOver()
         captureAgain()
+        chromeBackOnPhone(in: app)
         tapOnPhone(app.buttons["phone-settings"])
         XCTAssertTrue(app.buttons["close-phone-settings"].waitForPresence(timeout: 10), app.debugDescription)
         closeComputerDetails()
@@ -89,6 +90,7 @@ extension PhoneJourney {
         // A call has the microphone while it lasts, and only a press gives it back.
         captureAgain()
         _ = try await home("call-voice-picked")
+        chromeBackOnPhone(in: app)
         tapOnPhone(app.buttons["call-start"])
         captureOn("Camera on. Microphone off: your call has it")
         picture("capture-call")
