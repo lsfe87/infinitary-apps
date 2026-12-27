@@ -15,7 +15,8 @@ import {
  * waits for room anyway.
  *
  * The rule, for every case below: the captain's word changes nothing while
- * the ordinary rules choose a computer. When they choose none, the task
+ * the ordinary rules choose a computer, a Mac short on memory that can take
+ * its one task included. When they choose none, the task
  * starts on the computer with the most room among those refused for room
  * alone, critical memory pressure included, and on no computer refused for
  * anything else. A decision model's wait pick starts on the computer it
@@ -23,7 +24,8 @@ import {
  * word the wait names that same computer and what it is short of.
  *
  * A bounded check: two computers, every pair of the room states and refusals
- * below, with the better model on either one and every pick. The expected
+ * below, with the better model on either one, every pick, and a crewmate at
+ * work or nobody at work. The expected
  * answer is worked out here from each state's room, typed by hand.
  */
 
@@ -140,12 +142,16 @@ const PICKS = {
   { computerId: string | null; mode: "start" | "wait" | "hold" } | undefined
 >;
 
+/** Who is at work: somewhere nobody identified, so no Mac takes its one task, or nobody. */
+const AT_WORK = { someone: [null], nobody: [] } satisfies Record<string, (string | null)[]>;
+
 type Side = { state: StateName; refusal: RefusalName };
 type Case = {
   home: Side;
   other: Side;
   better: (typeof BETTER)[number];
   pick: keyof typeof PICKS;
+  atWork: keyof typeof AT_WORK;
 };
 const SIDES: Side[] = (Object.keys(STATES) as StateName[]).flatMap((state) =>
   (Object.keys(REFUSALS) as RefusalName[]).map((refusal) => ({ state, refusal })),
@@ -215,8 +221,7 @@ function decide(at: Case, anyway: boolean): PlacementDecision {
       candidate("mac-mini", at.other, at.better === "home" ? 1 : 0),
     ],
     reservations: [],
-    // A crewmate at work on a computer nobody identified: no Mac takes its one task.
-    atWork: [null],
+    atWork: AT_WORK[at.atWork],
     approvedBaseReaders: readers,
     ...(pick ? { pick } : {}),
     ...(anyway ? { anyway: true as const } : {}),
@@ -242,8 +247,13 @@ function expected(at: Case): Answer {
   const pick = PICKS[at.pick];
   if (pick?.mode === "hold") return { waits: true };
   const picked = pick && sides.find((side) => side.computerId === pick.computerId);
+  // macOS's warning is the one level here that is short of memory and below critical.
+  const takesOne = (side: (typeof sides)[number]) =>
+    at.atWork === "nobody" && side.short === "warning";
   if (picked?.clean)
-    return pick?.mode === "start" || !picked.short ? { starts: picked.computerId } : past(picked);
+    return pick?.mode === "start" || !picked.short || takesOne(picked)
+      ? { starts: picked.computerId }
+      : past(picked);
   // A computer out of reach may have room once it is back: its pick waits for it.
   if (pick?.mode === "wait" && picked?.refusal === "out of reach") return { waits: true };
 
@@ -257,44 +267,45 @@ function expected(at: Case): Answer {
       room(b) - room(a) || Number(a.short === "critical") - Number(b.short === "critical") || 0
     );
   });
-  const roomy = most.find((side) => !side.short);
+  const roomy = most.find((side) => !side.short) ?? most.find(takesOne);
   return roomy ? { starts: roomy.computerId } : past(most[0]);
 }
 
 describe("starting a task that waits for room", () => {
-  it("passes room alone, and nothing else, in every case", { timeout: 60_000 }, () => {
+  it("passes room alone, and nothing else, in every case", { timeout: 120_000 }, () => {
     const wrong: unknown[] = [];
     const seen = { starts: 0, past: 0, held: 0 };
     let cases = 0;
     for (const home of SIDES)
       for (const other of SIDES)
         for (const better of BETTER)
-          for (const pick of Object.keys(PICKS) as Case["pick"][]) {
-            const at = { home, other, better, pick };
-            cases += 1;
-            const said = expected(at);
-            const plain = decide(at, false);
-            const word = decide(at, true);
-            const start = "starts" in said ? { computerId: said.starts } : undefined;
-            const past = "waits" in said ? said.past : undefined;
-            seen[start ? "starts" : past ? "past" : "held"] += 1;
-            const right =
-              plain.chosen?.computerId === start?.computerId &&
-              plain.anyway === undefined &&
-              plain.roomOnly?.computerId === past?.computerId &&
-              plain.roomOnly?.short === past?.short &&
-              word.chosen?.computerId === (start ?? past)?.computerId &&
-              word.anyway === (past ? true : undefined);
-            if (!right)
-              wrong.push({
-                at,
-                said,
-                plain: { chosen: plain.chosen?.computerId, roomOnly: plain.roomOnly },
-                word: { chosen: word.chosen?.computerId, anyway: word.anyway },
-              });
-          }
+          for (const pick of Object.keys(PICKS) as Case["pick"][])
+            for (const atWork of Object.keys(AT_WORK) as Case["atWork"][]) {
+              const at = { home, other, better, pick, atWork };
+              cases += 1;
+              const said = expected(at);
+              const plain = decide(at, false);
+              const word = decide(at, true);
+              const start = "starts" in said ? { computerId: said.starts } : undefined;
+              const past = "waits" in said ? said.past : undefined;
+              seen[start ? "starts" : past ? "past" : "held"] += 1;
+              const right =
+                plain.chosen?.computerId === start?.computerId &&
+                plain.anyway === undefined &&
+                plain.roomOnly?.computerId === past?.computerId &&
+                plain.roomOnly?.short === past?.short &&
+                word.chosen?.computerId === (start ?? past)?.computerId &&
+                word.anyway === (past ? true : undefined);
+              if (!right)
+                wrong.push({
+                  at,
+                  said,
+                  plain: { chosen: plain.chosen?.computerId, roomOnly: plain.roomOnly },
+                  word: { chosen: word.chosen?.computerId, anyway: word.anyway },
+                });
+            }
     expect(wrong.slice(0, 3)).toEqual([]);
-    expect(cases).toBe(162_450);
+    expect(cases).toBe(324_900);
     // Each kind of answer is reached, so no case list passes by emptiness.
     expect(Math.min(...Object.values(seen))).toBeGreaterThan(500);
   });

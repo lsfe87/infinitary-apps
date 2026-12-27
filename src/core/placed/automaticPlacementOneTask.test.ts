@@ -6,12 +6,12 @@ import {
   placementPickedWait,
   type RoomShort,
 } from "@shared/placement";
-import type { ResourceMemory } from "@shared/resources";
 import type { WorkHours } from "@shared/workHours";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  EPOCH,
+  CRITICAL,
   facts,
+  fresh,
   ledger,
   MAC,
   macMini,
@@ -20,6 +20,7 @@ import {
   type PlacementWorld,
   pickWorld,
   reading,
+  SHORT,
 } from "../../../tests/helpers/automaticPlacementWorld";
 import {
   orderPolicyOnlyRoute,
@@ -28,7 +29,6 @@ import {
 import type { RoutePreview, Router } from "../routing/router";
 import { seedTask } from "../tasks/seedTask";
 import type { ComputerResourceFeed } from "./computerResourceFeed";
-import { memoryUsedBytes } from "./memoryUsed";
 import type { WorkDevices } from "./workDevices";
 
 /**
@@ -39,40 +39,8 @@ import type { WorkDevices } from "./workDevices";
  * runtime default, and another user of the same physical Mac.
  */
 
-/** A 48 GiB MacBook Pro's real reading at warning: no memory room, two thirds of its processors idle. */
-const WARNING = {
-  totalBytes: 51_539_607_552,
-  swapUsedBytes: 10_867_507_200,
-  freeBytes: 1_129_660_416,
-  purgeableBytes: 32_768,
-  fileBackedBytes: 10_819_354_624,
-  inactiveBytes: 8_612_773_888,
-  speculativeBytes: 27_295_744,
-  memoryPressure: "warning",
-} satisfies ResourceMemory;
 const MINI = "b".repeat(64);
 
-function fresh(memory: ResourceMemory, idle: { logicalCpus: number; idleFraction: number }) {
-  return {
-    status: "fresh" as const,
-    ageMs: 0,
-    memoryUsedBytes: memoryUsedBytes(memory),
-    observation: {
-      epoch: EPOCH,
-      sequence: 1,
-      status: "sampled" as const,
-      sampleMs: 1951.6,
-      cpu: idle,
-      memory,
-    },
-  };
-}
-const SHORT = fresh(WARNING, { logicalCpus: 15, idleFraction: 0.661_932_802_216_834 });
-/** The same pages with the level stood in: the record holds no critical reading. */
-const CRITICAL = fresh(
-  { ...WARNING, memoryPressure: "critical" },
-  { logicalCpus: 15, idleFraction: 0.661_932_802_216_834 },
-);
 const ordinary = reading(1);
 if (ordinary.status !== "sampled") throw new Error("The captured reading is missing.");
 const ROOMY = fresh(ordinary.memory, ordinary.cpu);
@@ -342,6 +310,55 @@ describe("AutomaticPlacement on a Mac short on memory", () => {
     } finally {
       w.dispose();
       critical.dispose();
+    }
+  });
+
+  // Intent: INF-18586's goal, work hours among the refusals that hold. The captain's first
+  // Start, which may open a computer outside its hours, stays asked while the task waits.
+  it("keeps work hours for a start past the room wait, after the captain's first Start too", async () => {
+    const closed: WorkHours = {
+      zone: "America/Los_Angeles",
+      windows: [{ days: [0, 1, 2, 3, 4, 5, 6], from: 180, to: 480 }],
+    };
+    // The Mac mini at warning ranks before this Mac at critical, but for its hours.
+    const beside = (homeOpen: boolean) =>
+      shortWorld({
+        miniInReach: true,
+        home: CRITICAL,
+        // The mini is where a task already works, so only the word could start another there.
+        miniView: { ...macMini, system: "macos" },
+        hours: (computerId) => (computerId === null && homeOpen ? undefined : closed),
+      });
+    const ask = (on: PlacementWorld, options: { captainStart: true; anyway?: true }) => {
+      seedTask(on.tasks, {
+        id: `named-${options.anyway ?? "first"}`,
+        title: "Sent to the Mac mini",
+        deviceId: macMini.id,
+        status: "running",
+      });
+      const task = on.task(`footer-${options.anyway ?? "first"}`, "Fix the ledger footer");
+      return on.placement.choose(task, ledger, task.title, { kind: "fix" }, options);
+    };
+    const open = beside(true);
+    const shut = beside(false);
+    try {
+      expect(await ask(open, { captainStart: true })).toMatchObject({
+        wait: { kind: "room", start_now: startNow("critical") },
+      });
+      expect(await ask(open, { captainStart: true, anyway: true })).toMatchObject({
+        computerId: null,
+      });
+      for (const options of [
+        { captainStart: true },
+        { captainStart: true, anyway: true },
+      ] as const) {
+        const waits = await ask(shut, options);
+        expect(waits).toMatchObject({ wait: {} });
+        expect(waits && "wait" in waits && waits.wait.start_now).toBeUndefined();
+      }
+    } finally {
+      open.dispose();
+      shut.dispose();
     }
   });
 
