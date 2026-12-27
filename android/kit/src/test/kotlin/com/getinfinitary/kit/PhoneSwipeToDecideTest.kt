@@ -184,7 +184,7 @@ class PhoneSwipeToDecideTest {
         assertEquals(PhoneSwipeOutcome.PressAction(notNow), PhoneSwipeDecision.resolve(opens, other, PhoneSwipeCardState()))
     }
 
-    /** The captain's answer on INF-18577's plan: the phone asks for a check at each take, so no throw opens the page. */
+    /** The captain's answer on INF-18544's plan: the phone asks for a check at each take, so no throw opens the page. */
     @Test fun aThrowNeverOpensTheTasksBrowser() {
         val opensPage = mapOf("kind" to "open", "target" to "browser")
         val waiting = action("later", "Leave waiting", declines = true)

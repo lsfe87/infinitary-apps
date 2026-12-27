@@ -34,6 +34,14 @@ import Foundation
         case .noLock: throw PhoneError.refused(PhoneMessages.phoneBrowserNoLock())
         }
     }
+
+    /// A request card's open-browser press, which is the take itself: `press` runs only after the check.
+    /// Answers the task whose page to show, or nil when that browser was gone and the press answered the card instead.
+    func openBrowser(_ press: @MainActor () async throws -> PhoneJSON) async throws -> String? {
+        let answer = try await pass(press)
+        if let refusal = answer["refusal"].text { throw PhoneRequestError(refusal) }
+        return answer["effect"]["target"].text == "browser" ? answer["effect"]["browser"]["taskId"].text : nil
+    }
 }
 
 /// A task's browser on this phone's screen: its fact, its newest picture, and what the person sends it. Pictures and
@@ -77,6 +85,9 @@ import Foundation
     @ObservationIgnored private var ruleFor: String?
     /// Words the page copied, for the phone's own clipboard.
     @ObservationIgnored public var onCopied: ((String) -> Void)?
+    /// Asks the keyboard for the words it still composes, which go through `send`. They were typed for what the page shows
+    /// now, so they go before anything else the person asks of it.
+    @ObservationIgnored public var onFinishWords: (() -> Void)?
 
     public init(taskID: String, link: PhoneBrowserLink, gate: PhoneBrowserGate) {
         self.taskID = taskID; self.link = link; self.gate = gate
@@ -215,6 +226,7 @@ import Foundation
             if fact.canHide, hidePage { answer["hidePage"] = true }
             if !words.isEmpty { answer["words"] = words }
         }
+        await finishWords()
         return await run { [taskID] in try await link.returnBrowser(taskID, handle, answer) }
     }
 
@@ -244,6 +256,7 @@ import Foundation
     /// Every input goes through here, and only while the person holds the page this screen shows.
     public func send(_ inputs: [[String: Any]]) {
         guard let link, watching, held else { return }
+        onFinishWords?()
         // Each goes out in its order without waiting on the one before, so a tap is not three round trips.
         for input in inputs {
             Task { [weak self, taskID] in
@@ -251,6 +264,14 @@ import Foundation
                 if let copied = answer["copied"].text, !copied.isEmpty { self?.onCopied?(copied) }
             }
         }
+    }
+
+    /// The keyboard's words before an ask that does not go through `send`: each of its sends has started once a task made
+    /// after them has run.
+    private func finishWords() async {
+        guard let onFinishWords else { return }
+        onFinishWords()
+        await Task {}.value
     }
 
     /// A finger's scroll: while one wheel is on its way the next ones add up, so a slow link never queues a trail.
@@ -273,6 +294,7 @@ import Foundation
         let typed = address.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let link, watching, held, !typed.isEmpty else { return }
         forgetAddress(); refusal = nil
+        await finishWords()
         do {
             let answer = try await link.sendToBrowser(taskID, http ? PhoneBrowserInput.overHttp(typed) : PhoneBrowserInput.open(typed))
             await refresh()
@@ -286,6 +308,7 @@ import Foundation
     public func move(_ input: [String: Any]) async {
         guard let link, watching, held else { return }
         forgetAddress(); refusal = nil
+        await finishWords()
         guard let answer = try? await link.sendToBrowser(taskID, input) else { return }
         await refresh()
         if !answer["ok"].flag { refusal = answer["text"].text }

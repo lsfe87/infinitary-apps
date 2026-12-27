@@ -223,12 +223,9 @@ export type TaskBrowserReach = z.infer<typeof taskBrowserReachSchema>;
 export const TASK_BROWSER_ASK_ANSWERS = ["allow", "not-now", "show"] as const;
 export type TaskBrowserAskAnswer = (typeof TASK_BROWSER_ASK_ANSWERS)[number];
 
+// These labels keep the language they were worded in at load, so the window words its own from the catalog as it draws.
 export const ALLOW_ONCE_LABEL = m.cardBrowserAllowOnce();
 export const NOT_NOW_LABEL = m.cardBrowserNotNow();
-export const SHOW_CHROME_WINDOW_LABEL = m.cardBrowserShowChrome();
-export const USE_PASSKEY_LABEL = m.cardBrowserUsePasskey();
-/** What the view says when the captain's answer could not reach the browser. */
-export const ASK_FAILED_WORDS = m.cardBrowserDialogFailed();
 
 const ASK_WORDS: Record<
   Exclude<TaskBrowserAskKind, "passkey">,
@@ -744,8 +741,6 @@ export const VIEW_DRIVER_WORDS: Record<TaskBrowserDriver, string> = {
 
 export const TAKE_CONTROL_LABEL = m.cardBrowserTakeControl();
 export const RETURN_CONTROL_LABEL = m.cardBrowserReturnControl();
-/** The control on a browser the captain's own click opened: there is no crewmate to hand it to. */
-export const CLOSE_PAGE_LABEL = m.cardBrowserClosePage();
 export const RETURN_CONTROL_NOTICE = m.cardBrowserReturnNotice();
 /**
  * The computer the browser's words name: where the first mate lives (this
@@ -1071,7 +1066,6 @@ export function signInCaption(
   if (fact.kept) return keptReturnedCaption(place);
   return fact.returned ? RETURNED_CAPTION : SIGN_IN_CAPTION;
 }
-export const OPEN_AGAIN_LABEL = m.cardBrowserOpenAgain();
 /** Report a problem's start in the Firstmate input, which the captain finishes. */
 export const REPORT_PROBLEM_DRAFT = "This task's browser has a problem: ";
 

@@ -1778,7 +1778,7 @@ It opens three ways, each over the whole app, and all of them show one page:
 - **The record's Browser tab**, shown while the task has a browser or one that stopped, draws the page in the record with Take control and a way to the whole screen.
 
 The screen's top holds the site, which opens the address field while the captain holds the page, and a menu with Back, Forward, Reload, Copy page address, each open page and Stop browser.
-Under it sits at most one line of what the desktop's view says there: a site's ask with its answers, an address the browser refused, Open over http, or The crewmate cannot see this page.
+Under it sits every line the desktop's view says there now: a site's ask with its answers, an address the browser refused, Open over http, or The crewmate cannot see this page.
 The page's own dialog comes up as the desktop's does, and a request card's steps and its reply field sit behind one line under the page.
 Return control opens a sheet with the desktop's question about later tasks, Hide this page when the page offers it, and the return notice.
 
@@ -1796,7 +1796,7 @@ Nothing of a page or of what is typed is written to disk, the log or a report.
 
 `PhoneBrowserTests` holds the rules:
 no take without a fresh confirmation,
-in every order of five answers;
+in every order of five presses from either door, a request card's own press among them;
 no input to a page the captain does not hold or is not looking at;
 and a touch on the drawn page landing on that same place of the page at any zoom.
 The `browser` part (`PhoneJourney`) signs in to a local test site with a password and a code in Google Chrome,

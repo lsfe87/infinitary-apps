@@ -60,6 +60,15 @@ struct PhoneBrowserWatch: ViewModifier {
     }
 }
 
+/// The app switcher photographs the app as it leaves the front, and that picture holds no page.
+private struct PhoneBrowserCover: ViewModifier {
+    @Environment(\.scenePhase) private var phase
+
+    func body(content: Content) -> some View {
+        content.overlay { if phase != .active { PhoneTheme.background.ignoresSafeArea().accessibilityIdentifier("browser-cover") } }
+    }
+}
+
 /// A task's browser over the whole screen (docs/ios.md, "A task's browser"): who drives it, its page, and while the
 /// person holds it their touches, keys and answers.
 struct PhoneBrowserScreen: View {
@@ -94,8 +103,7 @@ struct PhoneBrowserScreen: View {
         .background(PhoneTheme.background)
         // The page keeps its size under the keyboard, and its picture moves instead.
         .ignoresSafeArea(.keyboard)
-        // The app switcher photographs the app as it leaves the front, and that picture holds no page.
-        .overlay { if phase != .active { PhoneTheme.background.ignoresSafeArea().accessibilityIdentifier("browser-cover") } }
+        .modifier(PhoneBrowserCover())
         .modifier(PhoneBrowserWatch(page: page, session: session, viewer: "screen", active: true))
         .onAppear { page.onCopied = { UIPasteboard.general.string = $0 } }
         .onChange(of: page.held) { _, held in if !held { keyboard = false; typing = false; returning = false } }
@@ -115,7 +123,8 @@ struct PhoneBrowserScreen: View {
             Group {
                 if typing { addressField } else { siteName }
             }.frame(maxWidth: .infinity)
-            if let fact, fact.open { menu(fact) }
+            // A stopped browser has no menu, and its place stays so the site's name keeps the middle.
+            if let fact, fact.open { menu(fact) } else { Color.clear.frame(width: 44, height: 44).accessibilityHidden(true) }
         }.padding(.horizontal, PhoneTheme.space4)
     }
 
@@ -211,7 +220,7 @@ struct PhoneBrowserScreen: View {
                 .accessibilityLabel(keyboard ? PhoneMessages.phoneAppHideKeyboard() : PhoneMessages.phoneBrowserShowKeyboard())
                 .accessibilityIdentifier("browser-keyboard")
             }
-            PhoneBrowserControl(page: page, session: session) { if fact.own { giveBack() } else { returning = true } }
+            PhoneBrowserControl(page: page, session: session) {} giveBack: { if fact.own { giveBack() } else { returning = true } }
         }
     }
 
@@ -335,6 +344,7 @@ struct PhoneBrowserDriverMark: View {
 struct PhoneBrowserControl: View {
     let page: PhoneBrowserPage
     let session: ReadOnlySession
+    let taken: () -> Void
     let giveBack: () -> Void
 
     var body: some View {
@@ -342,8 +352,9 @@ struct PhoneBrowserControl: View {
             Button(page.fact?.own == true ? PhoneMessages.cardBrowserClosePage() : PhoneMessages.cardBrowserReturnControl(), action: giveBack)
                 .buttonStyle(PhoneChoiceStyle(.primary)).disabled(page.busy || !session.canChange).accessibilityIdentifier("browser-return")
         } else {
-            Button(PhoneMessages.cardBrowserTakeControl()) { Task { await page.takeControl() } }
-                .buttonStyle(PhoneChoiceStyle(.primary)).disabled(page.busy || page.driver == "taking" || !session.canChange)
+            // Filled only while the crewmate waits on the person, as the desktop draws it.
+            Button(PhoneMessages.cardBrowserTakeControl()) { Task { await page.takeControl(); if page.held { taken() } } }
+                .buttonStyle(PhoneChoiceStyle(primary: page.driver == "waiting")).disabled(page.busy || page.driver == "taking" || !session.canChange)
                 .accessibilityIdentifier("browser-take")
         }
     }
@@ -590,7 +601,10 @@ struct PhoneBrowserTab: View {
         VStack(alignment: .leading, spacing: PhoneTheme.space3) {
             if let fact = page.fact, fact.open {
                 Text(fact.site).font(PhoneFont.headline).foregroundStyle(PhoneTheme.text).lineLimit(1).truncationMode(.middle)
-                PhoneBrowserDriverMark(driver: page.driver)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: PhoneTheme.space3) { PhoneBrowserDriverMark(driver: page.driver); Spacer(minLength: 0); control.fixedSize() }
+                    VStack(alignment: .leading, spacing: PhoneTheme.space2) { PhoneBrowserDriverMark(driver: page.driver); control }
+                }
                 if let notice = PhoneBrowserWords.notice(fact, driver: page.driver) {
                     Text(notice).font(PhoneFont.summary).foregroundStyle(PhoneTheme.secondary).fixedSize(horizontal: false, vertical: true)
                 }
@@ -607,22 +621,19 @@ struct PhoneBrowserTab: View {
                         .clipShape(RoundedRectangle(cornerRadius: PhoneTheme.controlRadius, style: .continuous))
                         .contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityIdentifier("browser-tab-page")
-                PhoneChoiceRow {
-                    if page.held {
-                        Button(PhoneMessages.phoneCardOpenBrowser(), action: open).buttonStyle(PhoneChoiceStyle(.primary))
-                            .accessibilityIdentifier("browser-tab-open")
-                    } else {
-                        // The page opens over the record as soon as it is the person's.
-                        Button(PhoneMessages.cardBrowserTakeControl()) { Task { await page.takeControl(); if page.held { open() } } }
-                            .buttonStyle(PhoneChoiceStyle(.primary)).disabled(page.busy || page.driver == "taking" || !session.canChange)
-                            .accessibilityIdentifier("browser-tab-take")
-                    }
-                }
             } else {
                 if let refusal = page.refusal { Text(refusal).font(PhoneFont.summary).foregroundStyle(PhoneTheme.warning) }
                 PhoneBrowserAbsent(page: page, session: session).padding(-PhoneTheme.space4)
             }
         }
+        .modifier(PhoneBrowserCover())
         .modifier(PhoneBrowserWatch(page: page, session: session, viewer: "tab", active: !covered))
+    }
+
+    /// The page opens over the record as soon as it is the person's.
+    @ViewBuilder private var control: some View {
+        if page.held {
+            Button(PhoneMessages.phoneCardOpenBrowser(), action: open).buttonStyle(PhoneChoiceStyle(.primary)).accessibilityIdentifier("browser-tab-open")
+        } else { PhoneBrowserControl(page: page, session: session, taken: open) {} }
     }
 }

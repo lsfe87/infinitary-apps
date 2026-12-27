@@ -92,7 +92,11 @@ internal class PhoneBrowserGlassView(
     private var ime = 0
 
     /** The view is gone for good: nothing more is drawn, sent or typed. */
-    fun stop() { take(held = false, keyboard = false); scope.cancel() }
+    fun stop() {
+        take(held = false, keyboard = false)
+        if (takesInput) page.onFinishWords = null
+        scope.cancel()
+    }
 
     // MARK: The picture
 
@@ -190,6 +194,7 @@ internal class PhoneBrowserGlassView(
     /** Shows the keyboard for a field of this kind, or takes it down. */
     private fun dress(next: String?) {
         if (next == kind) return
+        if (next == null) words?.finishComposingText()
         val fills = context.getSystemService(AutofillManager::class.java)
         if (kind != null && isFocused) fills?.notifyViewExited(this)
         kind = next
@@ -388,8 +393,11 @@ internal class PhoneBrowserGlassView(
         }
         out.imeOptions = action or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or EditorInfo.IME_FLAG_NO_FULLSCREEN or EditorInfo.IME_FLAG_NO_EXTRACT_UI
         out.initialSelStart = 0; out.initialSelEnd = 0
-        return Words()
+        return Words().also { words = it }
     }
+
+    /** The keyboard's connection now. */
+    private var words: Words? = null
 
     /** Words still being composed stay here until their keyboard commits them; then they go to the page and are let go. */
     private inner class Words : BaseInputConnection(this@PhoneBrowserGlassView, true) {
@@ -506,7 +514,10 @@ internal class PhoneBrowserGlassView(
         importantForAutofill = IMPORTANT_FOR_AUTOFILL_NO
         defaultFocusHighlightEnabled = false
         scope.launch { page.picture.collect { draws(it) } }
-        if (takesInput) scope.launch { page.field.collect { focuses(it) } }
+        if (takesInput) {
+            page.onFinishWords = { words?.finishComposingText() }
+            scope.launch { page.field.collect { focuses(it) } }
+        }
     }
 
     private companion object {

@@ -50,11 +50,8 @@ extension ReadOnlySession: PhoneBrowserLink {
     public func reopenBrowser(_ task: String) async throws -> PhoneJSON { try await request(.browserReopen, args: [task], as: PhoneJSON.self, waits: false) }
 
     /// A request card's open-browser press: it takes control on the computer and leaves the card up until Return
-    /// control, so it shows no choice made. The gate runs first, since the press is the take.
-    /// Answers the task whose page to show, or nil when that browser was gone and the press answered the card instead.
+    /// control, so it shows no choice made.
     public func pressOpenBrowser(_ args: [PhoneJSON], gate: PhoneBrowserGate) async throws -> String? {
-        let answer = try await gate.pass { try await self.ask(.act, args) }
-        if let refusal = answer["refusal"].text { throw PhoneRequestError(refusal) }
-        return answer["effect"]["target"].text == "browser" ? answer["effect"]["browser"]["taskId"].text : nil
+        try await gate.openBrowser { try await self.ask(.act, args) }
     }
 }

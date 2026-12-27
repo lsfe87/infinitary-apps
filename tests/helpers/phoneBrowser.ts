@@ -17,9 +17,9 @@ import { clearPhoneCards } from "./phoneCrewCards";
 /**
  * The phones' browser part (docs/ios.md, "A task's browser"): the test home's task browsers are the Google
  * Chrome installed on the computer that runs it, driven by the app's own engine, on a small site served beside it that
- * asks for an email, a password and then a code. A scripted crewmate opens the site, asks the captain to sign in and
- * ends its turn; once the captain returns its browser it raises a card with the browser's button. Everything between
- * the phone's touch and the site is the product's own.
+ * asks for an email, a password and then a code, and whose account page raises a dialog and asks to notify. A scripted
+ * crewmate opens the site, asks the captain to sign in and ends its turn; once the captain returns its browser it
+ * raises a card with the browser's button. Everything between the phone's touch and the site is the product's own.
  */
 const EMAIL = "sam@example.com";
 const PASSWORD = "harbour-light-42";
@@ -56,7 +56,13 @@ const codePage = shell(
 );
 const accountPage = shell(
   "Your harbour account",
-  `<h1>Signed in</h1><p>Your berths this season</p><ol>${Array.from({ length: 40 }, (_, at) => `<li>Berth ${at + 1}</li>`).join("")}</ol>`,
+  `<h1>Signed in</h1><button id="book">Book berth 3</button><button id="alerts">Tell me when one is free</button>
+<p id="said"></p><p>Your berths this season</p><ol>${Array.from({ length: 40 }, (_, at) => `<li>Berth ${at + 1}</li>`).join("")}</ol>
+<script>
+const said = (words) => { document.getElementById("said").textContent = words; };
+document.getElementById("book").onclick = () => said(confirm("Book berth 3 for June?") ? "booked" : "not booked");
+document.getElementById("alerts").onclick = async () => said("alerts " + (await Notification.requestPermission()));
+</script>`,
 );
 
 /** The site a crewmate cannot sign in to itself, and what it was given: whether each word was right, never the words. */
@@ -224,7 +230,8 @@ const PAGE_READING = `(() => {
     path: location.pathname, width: innerWidth, height: innerHeight, scrolled: scrollY, search: location.search,
     focus: document.activeElement?.id ?? "",
     typed: document.activeElement?.value?.length ?? 0,
-    boxes: Object.fromEntries(["email", "password", "code", "go"].map((id) => [id, box(id)])),
+    said: document.getElementById("said")?.textContent ?? "",
+    boxes: Object.fromEntries(["email", "password", "code", "go", "book", "alerts"].map((id) => [id, box(id)])),
   });
 })()`;
 

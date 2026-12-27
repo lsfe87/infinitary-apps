@@ -1326,15 +1326,10 @@ class PhoneSession(
 
     /**
      * A request card's open-browser press: it takes control on the computer and leaves the card up until Return control,
-     * so it shows no choice made. The gate runs first, since the press is the take. Answers the task whose page to show,
-     * or null when that browser was gone and the press answered the card instead.
+     * so it shows no choice made.
      */
-    suspend fun pressOpenBrowser(args: List<JsonElement>, gate: PhoneBrowserGate): String? {
-        val answer = gate.pass { change(PhoneCardRequest.`act`, args) }
-        answer["refusal"].text?.let { throw PhoneError.Refused(it) }
-        val effect = answer["effect"]
-        return if (effect["target"].text == "browser") effect["browser"]["taskId"].text else null
-    }
+    suspend fun pressOpenBrowser(args: List<JsonElement>, gate: PhoneBrowserGate): String? =
+        gate.openBrowser { change(PhoneCardRequest.`act`, args) }
 
     /**
      * A change shown at the tap: `kind` is drawn over the computer's snapshot at once and kept until the computer's own

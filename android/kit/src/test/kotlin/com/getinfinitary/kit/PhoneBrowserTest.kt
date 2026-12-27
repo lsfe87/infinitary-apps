@@ -39,7 +39,8 @@ class PhoneBrowserTest {
         override suspend fun sizeBrowser(task: String, room: PhoneBrowserRoom?) {
             hear(if (room == null) "size own" else "size ${room.width}x${room.height}")
         }
-        override suspend fun sendToBrowser(task: String, input: JsonObject) = hear("input")
+        val inputs = mutableListOf<JsonObject>()
+        override suspend fun sendToBrowser(task: String, input: JsonObject): JsonElement { inputs += input; return hear("input") }
         override suspend fun takeBrowser(task: String, handle: PhoneBrowserFact.Handle) = hear("take ${handle.session} ${handle.generation}")
         override suspend fun returnBrowser(task: String, handle: PhoneBrowserFact.Handle, answer: JsonObject): JsonElement {
             returned = answer
@@ -66,25 +67,32 @@ class PhoneBrowserTest {
 
     /**
      * The rule: nothing that takes a page is sent before the person confirms on the phone, and one yes covers one take.
-     * Every order of five presses, each answered yes, no or with no lock set.
+     * Every order of five presses, each Take control or a request card's open-browser button, answered yes, no or with no
+     * lock set.
      */
     @Test fun nothingTakesAPageWithoutAFreshConfirmation() = runTest {
         val kinds = listOf(Answer.Yes, Answer.No, Answer.NoLock)
-        for (order in 0 until 243) {
-            val answers = listOf(1, 3, 9, 27, 81).map { kinds[order / it % 3] }
+        val pressed = json(mapOf("effect" to mapOf("target" to "browser", "browser" to mapOf("taskId" to "t1"))))
+        for (order in 0 until 7776) {
+            val picks = listOf(1, 6, 36, 216, 1296).map { order / it % 6 }
+            val answers = picks.map { kinds[it % 3] }
             val computer = Computer(detail("waiting"))
             var asks = 0
-            val page = shown(computer) { answers[asks++] }
+            val gate = PhoneBrowserGate { answers[asks++] }
+            val page = PhoneBrowserPage("t1", computer, gate, this).also { it.show("screen") }
             answers.forEachIndexed { at, answer ->
                 val before = computer.asked.count { it.startsWith("take") }
-                page.takeControl()
-                assertEquals("each press asks once: $answers", at + 1, asks)
-                assertEquals("press $at of $answers", if (answer == Answer.Yes) 1 else 0, computer.asked.count { it.startsWith("take") } - before)
-                assertEquals("press $at of $answers", when (answer) {
+                var refusal: String? = null
+                if (picks[at] < 3) { page.takeControl(); refusal = page.refusal } else try {
+                    assertEquals("press $at of $picks", "t1", gate.openBrowser { computer.asked += "take by card"; pressed })
+                } catch (refused: PhoneError) { refusal = refused.message }
+                assertEquals("each press asks once: $picks", at + 1, asks)
+                assertEquals("press $at of $picks", if (answer == Answer.Yes) 1 else 0, computer.asked.count { it.startsWith("take") } - before)
+                assertEquals("press $at of $picks", when (answer) {
                     Answer.Yes -> null
                     Answer.No -> "Not confirmed. The browser stays as it was."
                     Answer.NoLock -> "Set a passcode on this phone or tablet before you take control of a task's browser."
-                }, page.refusal)
+                }, refusal)
             }
         }
     }
@@ -187,7 +195,7 @@ class PhoneBrowserTest {
         assertEquals("return ", computer.asked.last())
     }
 
-    /** A tick to hide a page is for that page: another page starts without it. */
+    /** A tick to hide a page is for that page: another page, or a new hold, starts without it. */
     @Test fun hidingAPageDoesNotOutliveIt() = runTest {
         val computer = Computer(detail("captain", "canHide" to true))
         val page = shown(computer)
@@ -198,6 +206,12 @@ class PhoneBrowserTest {
         computer.detail = detail("captain", "canHide" to true, "url" to "https://accounts.example.com/keys")
         page.refresh()
         assertFalse(page.state.value.hidePage)
+        page.hidePage(true)
+        for (control in listOf("waiting", "captain")) {
+            computer.detail = detail(control, "canHide" to true, "url" to "https://accounts.example.com/keys")
+            page.refresh()
+        }
+        assertFalse("a new hold starts without it", page.state.value.hidePage)
     }
 
     /** A computer without the pictures this phone paces is never asked for its browser, and the screen says to update it. */
@@ -286,6 +300,34 @@ class PhoneBrowserTest {
         assertEquals("Enter", PhoneBrowserInput.typed("\n")[0]["key"].text)
         assertEquals(emptyList<JsonObject>(), PhoneBrowserInput.typed(""))
         assertEquals(listOf("move", "down", "up"), PhoneBrowserInput.tap(PhoneBrowserPoint(12.0, 30.0)).map { it["type"].text })
+    }
+
+    /**
+     * The ask: a password typed for one field never lands in another. Words the keyboard still composes go to the page
+     * before the person's next tap, move or address, and before control goes back.
+     */
+    @Test fun composedWordsGoBeforeWhatThePersonAsksNext() = runTest {
+        for (way in 0 until 4) {
+            val computer = Computer(detail("captain"))
+            val page = shown(computer)
+            var composing = "kaze"
+            page.onFinishWords = {
+                val words = composing
+                composing = ""
+                if (words.isNotEmpty()) page.send(PhoneBrowserInput.typed(words))
+            }
+            when (way) {
+                0 -> page.send(PhoneBrowserInput.tap(PhoneBrowserPoint(10.0, 10.0)))
+                1 -> page.move(PhoneBrowserInput.go("back"))
+                2 -> page.open("example.com")
+                else -> page.returnControl()
+            }
+            testScheduler.advanceUntilIdle()
+            assertEquals("way $way: ${computer.asked}", "kaze", computer.inputs.first()["clipboard"].text)
+            // The words are a key going down and up, and what the person asked comes after both.
+            val next = if (way == 3) computer.asked.indexOfFirst { it.startsWith("return") } else computer.inputs.indexOfFirst { "clipboard" !in it && "key" !in it }
+            assertEquals("way $way: ${computer.asked}", if (way == 3) 3 else 2, next)
+        }
     }
 
     /** The desktop's words beside the page, for the states a sign-in meets. */

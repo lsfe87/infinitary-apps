@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.displayCutout
@@ -366,7 +367,8 @@ private fun TopRow(
                 maxLines = 1, overflow = TextOverflow.MiddleEllipsis, modifier = Modifier.weight(1f, fill = false),
             )
         }
-        if (fact != null && fact.open) PageMenu(page, fact, state, session, zoomed, onFit, move)
+        // A stopped browser has no menu, and its place stays so the site's name keeps the middle.
+        if (fact != null && fact.open) PageMenu(page, fact, state, session, zoomed, onFit, move) else Spacer(Modifier.size(48.dp))
     }
 }
 
@@ -459,15 +461,17 @@ private fun DriverRow(
             if (state.held) PhoneButton(
                 if (state.fact?.own == true) PhoneMessages.`cardBrowserClosePage`() else PhoneMessages.`cardBrowserReturnControl`(),
                 primary = true, enabled = !state.busy && changes, tag = "browser-return", onClick = giveBack,
-            ) else TakeButton(state, changes, "browser-take") { session.launch { page.takeControl() } }
+            ) else TakeButton(state, changes) { session.launch { page.takeControl() } }
         }
     }
     HorizontalDivider(color = palette.line)
 }
 
 @Composable
-private fun TakeButton(state: PhoneBrowserPage.State, changes: Boolean, tag: String, take: () -> Unit) {
-    PhoneButton(PhoneMessages.`cardBrowserTakeControl`(), primary = true, enabled = !state.busy && state.driver != "taking" && changes, tag = tag, onClick = take)
+private fun TakeButton(state: PhoneBrowserPage.State, changes: Boolean, take: () -> Unit) {
+    // Filled only while the crewmate waits on the person, as the desktop draws it.
+    PhoneButton(PhoneMessages.`cardBrowserTakeControl`(), primary = state.driver == "waiting", enabled = !state.busy && state.driver != "taking" && changes,
+        tag = "browser-take", onClick = take)
 }
 
 /** Who drives the browser, in the desktop's words and colors. */
@@ -818,6 +822,7 @@ private fun BrowserCardSheet(card: PhoneCard, session: PhoneSession, onClose: ()
 // MARK: The record's tab
 
 /** The record's Browser tab: the page as it is now and who drives it. The full screen takes the touches. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PhoneBrowserTab(session: PhoneSession, task: String, covered: Boolean, open: () -> Unit) {
     val palette = LocalPalette.current
@@ -832,7 +837,13 @@ internal fun PhoneBrowserTab(session: PhoneSession, task: String, covered: Boole
         val quiet: TextStyle = PhoneFonts.subheadline
         if (fact != null && fact.open) {
             Text(fact.site, style = PhoneFonts.headline.ownDirectionFromLeading(), color = palette.text, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
-            DriverMark(state.driver)
+            val changes = session.changesOff.collectAsState().value == null && session.reach.collectAsState().value == PhoneReach.InReach
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+                DriverMark(state.driver, Modifier.padding(end = PhoneTheme.space3))
+                if (state.held) PhoneButton(PhoneMessages.`phoneCardOpenBrowser`(), primary = true, tag = "browser-tab-open", onClick = open)
+                // The page opens over the record as soon as it is the person's.
+                else TakeButton(state, changes) { session.launch { page.takeControl(); if (page.held) open() } }
+            }
             PhoneBrowserWords.notice(fact, state.driver)?.let { Text(it, style = quiet, color = palette.secondary) }
             state.refusal?.let { Text(it, style = quiet, color = palette.warning, modifier = Modifier.testTag("browser-refusal")) }
             val shape by remember(page) { page.picture.map { it?.let { shown -> (shown.width / shown.height).toFloat() } }.distinctUntilChanged() }.collectAsState(null)
@@ -848,10 +859,6 @@ internal fun PhoneBrowserTab(session: PhoneSession, task: String, covered: Boole
                 )
                 Loading(page, session, Modifier)
             }
-            val changes = session.changesOff.collectAsState().value == null && session.reach.collectAsState().value == PhoneReach.InReach
-            if (state.held) PhoneButton(PhoneMessages.`phoneCardOpenBrowser`(), primary = true, tag = "browser-tab-open", onClick = open)
-            // The page opens over the record as soon as it is the person's.
-            else TakeButton(state, changes, "browser-tab-take") { session.launch { page.takeControl(); if (page.held) open() } }
         } else {
             state.refusal?.let { Text(it, style = quiet, color = palette.warning) }
             BrowserAbsent(page, state, session)

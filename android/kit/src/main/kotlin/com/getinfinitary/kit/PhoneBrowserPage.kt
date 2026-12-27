@@ -48,6 +48,17 @@ class PhoneBrowserGate(private val confirm: suspend () -> Answer) {
         Answer.No -> throw PhoneError.Refused(PhoneMessages.phoneBrowserNotConfirmed())
         Answer.NoLock -> throw PhoneError.Refused(PhoneMessages.phoneBrowserNoLock())
     }
+
+    /**
+     * A request card's open-browser press, which is the take itself: [press] runs only after the check. Answers the task
+     * whose page to show, or null when that browser was gone and the press answered the card instead.
+     */
+    internal suspend fun openBrowser(press: suspend () -> JsonElement): String? {
+        val answer = pass(press)
+        answer["refusal"].text?.let { throw PhoneError.Refused(it) }
+        val effect = answer["effect"]
+        return if (effect["target"].text == "browser") effect["browser"]["taskId"].text else null
+    }
 }
 
 /**
@@ -89,6 +100,12 @@ class PhoneBrowserPage(
 
     /** Words the page copied, for the phone's own clipboard. */
     var onCopied: ((String) -> Unit)? = null
+
+    /**
+     * Asks the keyboard for the words it still composes, which go through [send]. They were typed for what the page shows
+     * now, so they go before anything else the person asks of it.
+     */
+    var onFinishWords: (() -> Unit)? = null
 
     /**
      * The views that show the page now, the record's tab and the full screen: pictures come only while one does and the
@@ -252,6 +269,7 @@ class PhoneBrowserPage(
             if (fact.canHide && now.hidePage) put("hidePage", JsonPrimitive(true))
             if (words.isNotEmpty()) put("words", JsonPrimitive(words))
         }
+        onFinishWords?.invoke()
         return run { link.returnBrowser(taskId, handle, JsonObject(answer)) }
     }
 
@@ -284,6 +302,7 @@ class PhoneBrowserPage(
     /** Every input goes through here, and only while the person holds the page this screen shows. */
     fun send(inputs: List<JsonObject>) {
         if (!watching || !held) return
+        onFinishWords?.invoke()
         // Each goes out in its order without waiting on the one before, so a tap is not three round trips: started
         // undispatched, an ask reaches the connection before the next one starts.
         for (input in inputs) scope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -314,6 +333,7 @@ class PhoneBrowserPage(
         val written = address.trim()
         if (!watching || !held || written.isEmpty()) return
         forgetAddress(); refuse(null)
+        onFinishWords?.invoke()
         val answer = answered { link.sendToBrowser(taskId, if (http) PhoneBrowserInput.overHttp(written) else PhoneBrowserInput.open(written)) }
         if (answer == null) { refuse(PhoneMessages.cardBrowserAddressFailed()); return }
         refresh()
@@ -326,6 +346,7 @@ class PhoneBrowserPage(
     suspend fun move(input: JsonObject) {
         if (!watching || !held) return
         forgetAddress(); refuse(null)
+        onFinishWords?.invoke()
         val answer = answered { link.sendToBrowser(taskId, input) } ?: return
         refresh()
         if (!answer["ok"].flag) refuse(answer["text"].text)

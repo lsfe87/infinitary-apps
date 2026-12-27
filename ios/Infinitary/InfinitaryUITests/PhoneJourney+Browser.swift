@@ -7,7 +7,8 @@ extension PhoneJourney {
     /// code, in the Google Chrome installed on the computer that runs the part (tests/helpers/phoneBrowser.ts).
     /// Completion: with the phone's question backed out of or an unknown face nothing that takes the page reaches the computer; the page is
     /// laid out for the phone while the person holds it and at 1280 by 800 otherwise; the site was given the right
-    /// words; pictures stop while the app is away and control stays; the crewmate is woken once by Return control; an
+    /// words; a page's dialog and a site's ask take either answer; the app switcher shows none of the page, pictures stop
+    /// while the app is away and control stays; the crewmate is woken once by Return control; an
     /// older computer says to update.
     func testSignInFromTheTasksBrowser() async throws {
         try await launchJoined()
@@ -49,6 +50,7 @@ extension PhoneJourney {
         let laidOut = try await browserPage { self.fits($0, page.frame) && self.box("email", $0) != nil }
         XCTAssertTrue(fits(laidOut, page.frame), "\(laidOut) for \(page.frame)")
         _ = waitForRedraw(page, from: nil)
+        fillsThePage(page)
         try await bothLooks("browser-held", app.staticTexts["browser-driver"])
 
         try await tapOnPage("email", page, laidOut)
@@ -56,6 +58,15 @@ extension PhoneJourney {
         _ = waitForRedraw(app.keyboards.firstMatch, from: nil)
         picture("browser-keyboard")
         app.typeText(words.email)
+        _ = try await browserPage { $0["typed"] as? Int == words.email.count }
+        // An accent waiting for its letter is still being composed, as Japanese, Chinese and Korean words are: it goes to
+        // the field it was typed for before a tap on the page.
+        // The key belongs to the keyboard, not to the app, so no key command of the app registers it for `pressPhoneKey`.
+        app.typeKey("e", modifierFlags: .option)
+        try await tapOnPage("email", page, laidOut)
+        let composed = try await browserPage { $0["typed"] as? Int == words.email.count + 1 }
+        XCTAssertEqual(composed["typed"] as? Int, words.email.count + 1, "\(composed)")
+        app.typeText(XCUIKeyboardKey.delete.rawValue)
         _ = try await browserPage { $0["typed"] as? Int == words.email.count }
         // Hide keyboard puts the whole page back, and the next field brings its own keyboard.
         tapOnPhone(app.buttons["browser-keyboard"])
@@ -88,34 +99,63 @@ extension PhoneJourney {
         XCTAssertGreaterThan(scrolled["scrolled"] as? Double ?? 0, 100, "\(scrolled)")
         picture("browser-signed-in")
 
-        // A typed address: by the site's name on a phone, by Command-L with an iPad's keyboard.
-        if app.frame.width > 700 { try await pressPhoneKey("l", modifiers: .command, in: app) } else { tapOnPhone(app.buttons["browser-site"]) }
-        let address = app.textFields["browser-address"]
-        XCTAssertTrue(address.waitForPresence(timeout: 10), app.debugDescription)
-        XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "hasKeyboardFocus == true"), object: address, timeout: 10), .completed, app.debugDescription)
-        _ = waitForRedraw(app.keyboards.firstMatch, from: nil)
-        // The address starts selected, so a whole one typed over it stands alone.
-        let typed = try XCTUnwrap(address.value as? String) + "?berths=3"
-        address.typeText(typed)
-        XCTAssertEqual(address.value as? String, typed)
-        address.typeText("\n")
-        let opened = try await browserPage { $0["search"] as? String == "?berths=3" }
-        XCTAssertEqual(opened["search"] as? String, "?berths=3", "\(opened)")
+        // Every other screen a held page has, in each look.
+        for (look, berths) in [("", 3), ("-dark", 4)] {
+            if !look.isEmpty { try await self.look(dark: true) }
+            // A typed address: by the site's name on a phone, by Command-L with an iPad's keyboard.
+            if app.frame.width > 700 { try await pressPhoneKey("l", modifiers: .command, in: app) } else { tapOnPhone(app.buttons["browser-site"]) }
+            let address = app.textFields["browser-address"]
+            XCTAssertTrue(address.waitForPresence(timeout: 10), app.debugDescription)
+            XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "hasKeyboardFocus == true"), object: address, timeout: 10), .completed, app.debugDescription)
+            _ = waitForRedraw(app.keyboards.firstMatch, from: nil)
+            picture("browser-address" + look)
+            // The address starts selected, so a whole one typed over it stands alone.
+            let typed = try XCTUnwrap((address.value as? String)?.components(separatedBy: "?").first) + "?berths=\(berths)"
+            address.typeText(typed)
+            XCTAssertEqual(address.value as? String, typed)
+            address.typeText("\n")
+            let opened = try await browserPage { $0["search"] as? String == "?berths=\(berths)" && self.box("book", $0) != nil }
+            XCTAssertEqual(opened["search"] as? String, "?berths=\(berths)", "\(opened)")
+            XCTAssertTrue(app.keyboards.firstMatch.waitForAbsence(timeout: 10), app.debugDescription)
+
+            // The request's own steps and its reply, behind the line under the page.
+            tapOnPhone(app.buttons["browser-card"])
+            let reply = app.descendants(matching: .any).matching(identifier: "browser-card-reply").firstMatch
+            XCTAssertTrue(reply.waitForPresence(timeout: 10), app.debugDescription)
+            let steps = app.webViews.staticTexts["The harbour site asks for your password and the code it texts you."].firstMatch
+            XCTAssertTrue(steps.waitForPresence(timeout: 20), app.debugDescription)
+            _ = waitForRedraw(reply, from: nil)
+            picture("browser-card-sheet" + look)
+            tapOnPhone(app.buttons["browser-card-close"])
+            XCTAssertTrue(reply.waitForAbsence(timeout: 10), app.debugDescription)
+
+            // A page's dialog and a site's ask, each answered both ways between the two looks.
+            try await pressOnPage("book", page)
+            let dialog = app.staticTexts["browser-dialog-message"]
+            XCTAssertTrue(dialog.waitForPresence(timeout: 20), app.debugDescription)
+            XCTAssertEqual(dialog.label, "Book berth 3 for June?")
+            _ = waitForRedraw(dialog, from: nil)
+            picture("browser-dialog" + look)
+            tapOnPhone(app.buttons[look.isEmpty ? "browser-dialog-cancel" : "browser-dialog-ok"])
+            let booked = try await browserPage { $0["said"] as? String == (look.isEmpty ? "not booked" : "booked") }
+            XCTAssertEqual(booked["said"] as? String, look.isEmpty ? "not booked" : "booked", "\(booked)")
+            // The picture takes no finger until the phone hears that its dialog is gone, which the page knew first.
+            XCTAssertTrue(dialog.waitForAbsence(timeout: 10), app.debugDescription)
+            try await pressOnPage("alerts", page)
+            let question = app.staticTexts["browser-question"]
+            XCTAssertTrue(question.waitForPresence(timeout: 20), app.debugDescription)
+            _ = waitForRedraw(question, from: nil)
+            picture("browser-ask" + look)
+            tapOnPhone(app.buttons[look.isEmpty ? "browser-not-now" : "browser-allow"])
+            let answered = try await browserPage { $0["said"] as? String == (look.isEmpty ? "alerts denied" : "alerts granted") }
+            XCTAssertEqual(answered["said"] as? String, look.isEmpty ? "alerts denied" : "alerts granted", "\(answered)")
+            XCTAssertTrue(question.waitForAbsence(timeout: 10), app.debugDescription)
+        }
+        try await look(dark: false)
 
         // The app switcher's picture holds no page; nothing is sent to an app that is away, and control stays.
-        XCUIDevice.shared.press(.home)
-        let away = try await readPhoneUntil(20, read: { try await self.browserState() }, until: { $0["photographed"] as? Int == 0 })
-        XCTAssertEqual(away["photographed"] as? Int, 0, "\(away)")
+        let away = try await leaveAndReturn("browser-app-switcher", page)
         XCTAssertEqual(away["held"] as? Bool, true, "\(away)")
-        let floor = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.999))
-        floor.press(forDuration: 0.05, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)),
-                    withVelocity: .slow, thenHoldForDuration: 1)
-        waitForSteadyTarget(springboard)
-        picture("browser-app-switcher")
-        app.activate()
-        reach("Live", timeout: 30)
-        let watched = try await readPhoneUntil(20, read: { try await self.browserState() }, until: { $0["photographed"] as? Int == 1 })
-        XCTAssertEqual(watched["photographed"] as? Int, 1, "\(watched)")
         XCTAssertTrue(app.buttons["browser-return"].waitForPresence(timeout: 10), app.debugDescription)
 
         // Return control asks what later tasks may do with the sign-in, then the request's card goes and one wake comes.
@@ -153,6 +193,17 @@ extension PhoneJourney {
         let kept = try await browserState()
         XCTAssertEqual(browserTakes(kept), before, "\(kept)")
         XCTAssertEqual(kept["held"] as? Bool, false, "\(kept)")
+
+        // Stopped, it says so and offers to open again.
+        tapOnPhone(app.buttons["browser-menu"])
+        let stop = app.buttons["Stop browser"]
+        XCTAssertTrue(stop.waitForPresence(timeout: 10), app.debugDescription)
+        tapOnPhone(stop)
+        let again = app.buttons["browser-open-again"]
+        XCTAssertTrue(again.waitForPresence(timeout: 20), app.debugDescription)
+        try await bothLooks("browser-stopped", app.staticTexts["browser-stopped"])
+        tapOnPhone(again)
+        XCTAssertTrue(page.waitForPresence(timeout: 30), app.debugDescription)
         tapOnPhone(app.buttons["browser-close"])
         XCTAssertTrue(page.waitForAbsence(timeout: 10), app.debugDescription)
 
@@ -164,6 +215,8 @@ extension PhoneJourney {
         XCTAssertTrue(app.buttons["browser-tab-page"].waitForPresence(timeout: 20), app.debugDescription)
         _ = waitForRedraw(app.buttons["browser-tab-page"], from: nil)
         try await bothLooks("browser-record-tab", app.staticTexts["browser-driver"])
+        _ = waitForRedraw(app.buttons["browser-tab-page"], from: nil)
+        _ = try await leaveAndReturn("browser-app-switcher-record", app.buttons["browser-tab-page"])
 
         // A computer without this change says what to update, in the page's place.
         _ = try await home("browser-older-home")
@@ -187,13 +240,76 @@ extension PhoneJourney {
     private func bothLooks(_ name: String, _ words: XCUIElement) async throws {
         let light = waitForRedraw(words, from: nil)
         picture(name)
-        _ = try await home("display-dark", budget: displayBudget)
-        app.activate()
+        try await look(dark: true)
         let dark = waitForRedraw(words, from: light)
         picture(name + "-dark")
-        _ = try await home("display-light", budget: displayBudget)
-        app.activate()
+        try await look(dark: false)
         _ = waitForRedraw(words, from: dark)
+    }
+
+    private func look(dark: Bool) async throws {
+        _ = try await home(dark ? "display-dark" : "display-light", budget: displayBudget)
+        app.activate()
+    }
+
+    /// The screen's pixels inside `frame`, each within what the picture's own compression moves a flat color by.
+    private func shown(_ color: UInt32, in frame: CGRect) -> (count: Int, of: Int) {
+        let shot = XCUIScreen.main.screenshot().image
+        guard let image = shot.cgImage, let raster = SRGBRaster(image) else { return (0, 0) }
+        let scale = CGFloat(raster.width) / shot.size.width
+        let area = CGRect(x: frame.minX * scale, y: frame.minY * scale, width: frame.width * scale, height: frame.height * scale)
+            .integral.intersection(CGRect(x: 0, y: 0, width: raster.width, height: raster.height))
+        guard !area.isNull, !area.isEmpty else { return (0, 0) }
+        let wanted = [16, 8, 0].map { Int(color >> UInt32($0) & 0xff) }
+        var count = 0
+        raster.bytes.withUnsafeBufferPointer { pixels in
+            for y in Int(area.minY)..<Int(area.maxY) {
+                for x in Int(area.minX)..<Int(area.maxX) {
+                    let at = (y * raster.width + x) * 4
+                    if abs(Int(pixels[at]) - wanted[0]) <= 6, abs(Int(pixels[at + 1]) - wanted[1]) <= 6, abs(Int(pixels[at + 2]) - wanted[2]) <= 6 { count += 1 }
+                }
+            }
+        }
+        return (count, Int(area.width) * Int(area.height))
+    }
+
+    /// The test site's own colors (tests/helpers/phoneBrowser.ts).
+    private var siteBackground: UInt32 { 0xf4f7f9 }
+    private var siteButton: UInt32 { 0x14507a }
+
+    /// The drawn picture has the page's own room: the site's background reaches all four of the glass's edges, where a
+    /// picture of another shape leaves bands of the app's.
+    private func fillsThePage(_ page: XCUIElement) {
+        let place = page.frame
+        let edges = [CGRect(x: place.minX + 1, y: place.midY, width: 2, height: 2), CGRect(x: place.maxX - 3, y: place.midY, width: 2, height: 2),
+                     CGRect(x: place.midX, y: place.minY + 1, width: 2, height: 2), CGRect(x: place.midX, y: place.maxY - 3, width: 2, height: 2)]
+        let fills = NSPredicate { _, _ in edges.allSatisfy { let read = self.shown(self.siteBackground, in: $0); return read.of > 0 && read.count == read.of } }
+        XCTAssertEqual(waitForPhonePredicate(fills, object: page, timeout: 15), .completed, "The drawn page leaves part of its room empty: \(place)")
+    }
+
+    /// Leaves the app for the app switcher while `drawn` shows the page, and comes back: the app's own card there holds
+    /// none of the page, no picture is sent meanwhile, and one watch goes on after. Answers what the computer read while
+    /// the app was away.
+    private func leaveAndReturn(_ name: String, _ drawn: XCUIElement) async throws -> [String: Any] {
+        XCTAssertGreaterThan(shown(siteButton, in: drawn.frame).count, 200, "The page's own buttons show before the app is left")
+        XCUIDevice.shared.press(.home)
+        let away = try await readPhoneUntil(20, read: { try await self.browserState() }, until: { $0["photographed"] as? Int == 0 })
+        XCTAssertEqual(away["photographed"] as? Int, 0, "\(away)")
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let floor = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.999))
+        floor.press(forDuration: 0.05, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)),
+                    withVelocity: .slow, thenHoldForDuration: 1)
+        let card = springboard.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'card:' AND identifier CONTAINS[c] 'infinitary'")).firstMatch
+        XCTAssertTrue(card.waitForPresence(timeout: 20), springboard.debugDescription)
+        waitForSteadyTarget(card)
+        picture(name)
+        XCTAssertEqual(shown(siteButton, in: springboard.frame).count, 0, "The app switcher shows the page")
+        app.activate()
+        reach("Live", timeout: 30)
+        let watched = try await readPhoneUntil(20, read: { try await self.browserState() }, until: { $0["photographed"] as? Int == 1 })
+        XCTAssertEqual(watched["photographed"] as? Int, 1, "\(watched)")
+        XCTAssertTrue(drawn.waitForPresence(timeout: 20), app.debugDescription)
+        return away
     }
 
     private func browserState() async throws -> [String: Any] { try await home("browser-state", method: "GET") }
@@ -216,6 +332,14 @@ extension PhoneJourney {
     private func box(_ id: String, _ page: [String: Any]) -> CGPoint? {
         guard let box = (page["boxes"] as? [String: Any])?[id] as? [String: Double], let x = box["x"], let y = box["y"] else { return nil }
         return CGPoint(x: x, y: y)
+    }
+
+    /// A finger on one of the page's buttons, whose dialog or ask may stop the page from answering what it reads.
+    private func pressOnPage(_ id: String, _ page: XCUIElement) async throws {
+        let reading = try await browserPage { self.fits($0, page.frame) && self.box(id, $0) != nil }
+        let at = try XCTUnwrap(box(id, reading), "\(id) is on the page: \(reading)")
+        _ = waitForRedraw(page, from: nil)
+        tapOnPhone(page.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: at.x, dy: at.y)))
     }
 
     /// A finger on the picture where the page's own control stands.

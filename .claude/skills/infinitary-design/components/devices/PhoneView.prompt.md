@@ -204,10 +204,12 @@ Using a signed-in site is a normal choice sent to that computer, not a request t
 
 **A task's browser** (INF-18544, "Part 2") covers the whole screen, from a request card's own button, a card's strip or the record's Browser tab.
 Taking control asks for Face ID, a fingerprint or the passcode each time, before anything is sent.
-Its bar holds the way out, the site in mono with the driver's dot, and one round `•••` menu; the site opens the address field while the captain holds the page.
-Below it one line speaks at a time, in the desktop's words and tints (`../cards/TaskBrowser.prompt.md`): violet and `The crewmate cannot see this page.` while the captain holds it, ember while the crewmate waits for help.
+Its bar holds Close, the site in the headline face and a `•••` menu; the site opens the address field while the captain holds the page.
+The row under it holds the driver's dot and words on the desktop's tint (`../cards/TaskBrowser.prompt.md`), violet while the captain holds the page and ember while the crewmate waits for help, with the keyboard button while the captain holds it, and Take control or Return control at its end.
+Take control is filled only while the crewmate waits; otherwise it is outlined, on the whole screen and in the record's Browser tab, where Open browser stands beside it.
+Every line that applies then stacks above the page: a site's ask with its answers, an address that did not open, and `The crewmate cannot see this page.` while it is hidden from them.
 The page is a picture on the void, fitted, never drawn past its edges; watching keeps the size the crewmate works at, and control lays the page out for the phone.
-The foot holds the one filled button, Take control or Return control, the keyboard's round button while the captain holds the page, and one line that opens the request card's steps and its reply.
+The foot holds only the line that opens the request card's steps and its reply.
 Return control opens a sheet with the desktop's question about later tasks, Hide this page where it applies, the return notice and Return control.
 The keyboard covers the picture's foot and the picture moves so the field stays in sight; the page never changes size for it.
 A browser that stopped, and a computer too old to show it, draw the desktop's words with no page.

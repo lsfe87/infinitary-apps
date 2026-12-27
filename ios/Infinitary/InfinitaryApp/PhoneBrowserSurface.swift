@@ -60,6 +60,7 @@ struct PhoneBrowserSurface: UIViewRepresentable {
         guard takesInput else { return }
         keys.page = page
         keys.glass = self
+        page.onFinishWords = { [weak keys] in keys?.finish() }
         addSubview(keys)
         addInteraction(menu)
         let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
@@ -293,6 +294,7 @@ struct PhoneBrowserSurface: UIViewRepresentable {
     required init?(coder: NSCoder) { nil }
 
     func take(held: Bool, field: PhoneBrowserField?, wanted: Bool) {
+        if !held, self.held { finish() }
         self.held = held
         self.wanted = held && wanted ? field?.kind ?? "text" : nil
         if !held { text = "" }
@@ -339,6 +341,13 @@ struct PhoneBrowserSurface: UIViewRepresentable {
         self.text = ""
         page?.send(PhoneBrowserInput.typed(text))
     }
+    /// Words still being composed belong to the field they were typed for, so they go to the page before a tap, a hidden
+    /// keyboard or Return control takes them past it.
+    func finish() {
+        if markedTextRange != nil { unmarkText() }
+        changed()
+    }
+    @discardableResult override func resignFirstResponder() -> Bool { finish(); return super.resignFirstResponder() }
     override func deleteBackward() {
         if markedTextRange != nil || text?.isEmpty == false { super.deleteBackward() } else { page?.send(PhoneBrowserInput.backspace) }
     }

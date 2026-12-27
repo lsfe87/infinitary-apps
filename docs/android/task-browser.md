@@ -19,4 +19,4 @@ Android's own parts of it:
 - **Back** closes the page and keeps control, whoever holds it.
   Escape closes it only while someone else holds it, and otherwise goes to the page.
 
-`PhoneBrowserTest` in the kit holds the iPhone's rules case for case, and the `browser` part (`BrowserJourney`) signs in to the same local test site.
+`PhoneBrowserTest` in the kit holds the iPhone's rules, and the `browser` part (`BrowserJourney`) signs in to the same local test site.

@@ -6,6 +6,7 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
 import android.view.inspector.WindowInspector
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
@@ -30,7 +31,8 @@ import kotlin.math.abs
  * installed on the computer that runs the part (tests/helpers/phoneBrowser.ts); the emulator's screen lock PIN stands in
  * for a person's. Completion: with no screen lock, or a question backed out of, nothing that takes the page reaches the
  * computer; the page is laid out for the phone while the person holds it and at 1280 by 800 otherwise; the site was given
- * the right words; pictures stop while the app is away and control stays; the crewmate is woken once by Return control;
+ * the right words, those still being composed too; a page's dialog and a site's ask take either answer; the recent apps
+ * show none of the page, pictures stop while the app is away and control stays; the crewmate is woken once by Return control;
  * an older computer says to update.
  */
 @RunWith(AndroidJUnit4::class)
@@ -66,10 +68,12 @@ class BrowserJourney : SecretsJourney() {
         // Its sign-in may still be loading at that size, with no field drawn.
         var laidOut = page("laid out for this phone") { fits(it) && box("email", it) != null }
         drawn(PAGE)
+        fillsThePage()
         picture("browser-held")
         night(true)
         requireVisible(PAGE, "the page under the dark look")
         drawn(PAGE)
+        fillsThePage()
         picture("browser-held-dark")
         night(false)
         requireVisible(PAGE, "the page back under the light look")
@@ -81,14 +85,27 @@ class BrowserJourney : SecretsJourney() {
         eventually("The keyboard never came for the email") { imeUp() }
         drawn(PAGE)
         picture("browser-keyboard")
-        type(request.getString("email"))
-        typed(request.getString("email"))
+        // Words still being composed, as Japanese, Chinese and Korean keyboards leave them, go to the field they were
+        // typed for before a tap on the page or a hidden keyboard.
+        val email = request.getString("email")
+        type(email.dropLast(COMPOSED))
+        typed(email.dropLast(COMPOSED))
+        compose(email.takeLast(COMPOSED))
+        tapOnPage("email", laidOut)
+        typed(email)
         tap(By.res("browser-keyboard"))
         eventually("The keyboard stayed") { !imeUp() }
         tapOnPage("password", laidOut)
         eventually("The keyboard never came for the password") { imeUp() }
-        commit(request.getString("password"))
-        typed(request.getString("password"))
+        val password = request.getString("password")
+        commit(password.dropLast(COMPOSED))
+        typed(password.dropLast(COMPOSED))
+        compose(password.takeLast(COMPOSED))
+        tap(By.res("browser-keyboard"))
+        eventually("The keyboard stayed") { !imeUp() }
+        typed(password)
+        tap(By.res("browser-keyboard"))
+        eventually("The keyboard never came back for the password") { imeUp() }
         device.executeShellCommand("input keyevent 66")
         val asksCode = page("the code's page") { it.optString("path") == "/code" && box("code", it) != null }
         tapOnPage("code", asksCode)
@@ -113,32 +130,58 @@ class BrowserJourney : SecretsJourney() {
         drawn(PAGE)
         picture("browser-signed-in")
 
-        // A typed address: by the site's name on a phone, by Ctrl L with a tablet's keyboard.
-        if (tablet()) device.pressKeyCode(KeyEvent.KEYCODE_L, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON) else tap(By.res("browser-site"))
-        val address = requireVisible(By.res("browser-address"), "the address field")
-        CardNodes.awaitSettled()
-        // The address starts selected, so a whole one typed over it stands alone.
-        val typed = address.text.orEmpty() + "?berths=3"
-        type(typed)
-        eventually("The address never read what was typed over it") { device.findObject(By.res("browser-address"))?.text == typed }
-        device.executeShellCommand("input keyevent 66")
-        page("the typed address") { it.optString("search") == "?berths=3" }
+        // Every other screen a held page has, in each look.
+        for ((look, berths) in listOf("" to 3, "-dark" to 4)) {
+            night(look.isNotEmpty())
+            requireVisible(PAGE, "the page in this look", 20_000)
+            requireVisible(By.res("browser-return"), "Return control in this look")
+
+            // A typed address: by the site's name on a phone, by Ctrl L with a tablet's keyboard.
+            if (tablet()) device.pressKeyCode(KeyEvent.KEYCODE_L, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON) else tap(By.res("browser-site"))
+            val address = requireVisible(By.res("browser-address"), "the address field")
+            eventually("The keyboard never came for the address") { imeUp() }
+            drawn(PAGE)
+            picture("browser-address$look")
+            // The address starts selected, so a whole one typed over it stands alone.
+            val typed = address.text.orEmpty().substringBefore("?") + "?berths=$berths"
+            type(typed)
+            eventually("The address never read what was typed over it") { device.findObject(By.res("browser-address"))?.text == typed }
+            device.executeShellCommand("input keyevent 66")
+            page("the typed address") { it.optString("search") == "?berths=$berths" && box("book", it) != null }
+            eventually("The keyboard stayed after the address") { !imeUp() }
+
+            // The request's own steps and its reply, behind the line under the page.
+            tap(By.res("browser-card"))
+            requireVisible(By.res("browser-card-reply"), "the request's reply")
+            seeText("The harbour site asks for your password and the code it texts you.", 20_000)
+            CardNodes.awaitSettled()
+            picture("browser-card-sheet$look")
+            tap(By.res("browser-card-close"))
+            if (!waitForGone(By.res("browser-card-reply"))) fail("The request's sheet stayed\n${dump()}")
+
+            // A page's dialog and a site's ask, each answered both ways between the two looks.
+            press("book")
+            requireVisible(By.res("browser-dialog"), "the page's dialog", 20_000)
+            seeText("Book berth 3 for June?")
+            CardNodes.awaitSettled()
+            picture("browser-dialog$look")
+            tap(By.res(if (look.isEmpty()) "browser-dialog-cancel" else "browser-dialog-ok"))
+            page("the dialog's answer") { it.optString("said") == if (look.isEmpty()) "not booked" else "booked" }
+            press("alerts")
+            requireVisible(By.res("browser-question"), "the site's ask", 20_000)
+            CardNodes.awaitSettled()
+            picture("browser-ask$look")
+            tap(By.res(if (look.isEmpty()) "browser-not-now" else "browser-allow"))
+            page("the ask's answer") { it.optString("said") == if (look.isEmpty()) "alerts denied" else "alerts granted" }
+            if (!waitForGone(By.res("browser-question"))) fail("The ask stayed\n${dump()}")
+        }
+        night(false)
+        requireVisible(PAGE, "the page back under the light look", 20_000)
+        requireVisible(By.res("browser-return"), "Return control after the looks")
+        drawn(PAGE)
 
         // The recent apps' picture holds no page; nothing is sent to an app that is away, and control stays.
-        device.pressHome()
-        waitForStop()
-        val away = browserState { it.getInt("photographed") == 0 }
-        assertEquals("$away", 0, away.getInt("photographed"))
-        assertTrue("$away", away.getBoolean("held"))
-        device.pressRecentApps()
-        requireVisible(By.res(Pattern.compile(".*:id/overview_panel")), "the recent apps", 20_000)
-        CardNodes.awaitSettled()
-        picture("browser-app-switcher")
-        device.pressHome()
-        bringBack()
-        requireVisible(PAGE, "the page once the app is back", 30_000)
-        val watched = browserState { it.getInt("photographed") == 1 }
-        assertEquals("$watched", 1, watched.getInt("photographed"))
+        leaveAndReturn("browser-app-switcher", PAGE) { assertTrue("$it", it.getBoolean("held")) }
 
         // Return control asks what later tasks may do with the sign-in, then the request's card goes and one wake comes.
         tap(By.res("browser-return"))
@@ -171,15 +214,36 @@ class BrowserJourney : SecretsJourney() {
         val kept = browserState()
         assertEquals("$kept", before, takes(kept))
         assertFalse("$kept", kept.getBoolean("held"))
+
+        // Stopped, it says so and offers to open again.
+        tap(By.res("browser-menu"))
+        tap(By.text("Stop browser"))
+        requireVisible(By.res("browser-open-again"), "Open again", 20_000)
+        CardNodes.awaitSettled()
+        picture("browser-stopped")
+        night(true)
+        requireVisible(By.res("browser-open-again"), "Open again in the dark look", 20_000)
+        picture("browser-stopped-dark")
+        night(false)
+        requireVisible(By.res("browser-open-again"), "Open again back in the light look", 20_000)
+        tap(By.res("browser-open-again"))
+        requireVisible(PAGE, "the page opened again", 30_000)
         tap(By.res("browser-close"))
         if (!waitForGone(PAGE, 10_000)) fail("The page stayed after Close\n${dump()}")
 
         // The task's record has the page too, from its Browser tab.
         onCard(back, "card-task-key").tapWhenStill()
         recordTab("record-tab-browser", Direction.RIGHT)
-        requireVisible(By.res("browser-tab-page"), "the page on the record's Browser tab", 20_000)
-        drawn(By.res("browser-tab-page"))
+        requireVisible(TAB, "the page on the record's Browser tab", 20_000)
+        drawn(TAB)
         picture("browser-record-tab")
+        leaveAndReturn("browser-app-switcher-record", TAB)
+        drawn(TAB)
+        night(true)
+        requireVisible(TAB, "the record's Browser tab in the dark look", 20_000)
+        drawn(TAB)
+        picture("browser-record-tab-dark")
+        night(false)
 
         // A computer without this change says what to update, in the page's place.
         home("browser-older-home")
@@ -226,6 +290,64 @@ class BrowserJourney : SecretsJourney() {
         assertTrue("The page's picture never came to rest: ${last.toSet().size} colours, $moved places in its last change\n${dump()}", rested)
     }
 
+    /**
+     * The drawn picture has the page's own room: the site's background reaches all four of the glass's edges, where a
+     * picture of another shape leaves bands of the app's.
+     */
+    private fun fillsThePage() {
+        var edges = emptyList<Int>()
+        val fills = CardNodes.waitUntil(15_000, POLL_MS) {
+            val place = placeOf(PAGE)
+            val shot = CardNodes.screen(instrumentation)
+            edges = if (place == null || shot == null) emptyList() else listOf(
+                shot.getPixel(place.left + 3, place.centerY()), shot.getPixel(place.right - 4, place.centerY()),
+                shot.getPixel(place.centerX(), place.top + 3), shot.getPixel(place.centerX(), place.bottom - 4),
+            )
+            edges.isNotEmpty() && edges.all { near(it, SITE_BACKGROUND) }
+        }
+        assertTrue("The drawn page leaves part of its room empty: ${edges.map(Integer::toHexString)}", fills)
+    }
+
+    /** Each channel within what the picture's own compression moves a flat color by. */
+    private fun near(color: Int, wanted: Int): Boolean = listOf(16, 8, 0).all { abs((color shr it and 0xff) - (wanted shr it and 0xff)) <= 6 }
+
+    /** How many pixels of `place` wear the site's button color, which nothing of the app's does. */
+    private fun ofTheSite(place: Rect): Int {
+        val shot = CardNodes.screen(instrumentation) ?: throw AssertionError("The screen gave no picture")
+        val area = Rect(place).apply { check(intersect(0, 0, shot.width, shot.height)) { "$place is off the screen" } }
+        val pixels = IntArray(area.width() * area.height())
+        shot.getPixels(pixels, 0, area.width(), area.left, area.top, area.width(), area.height())
+        return pixels.count { near(it, SITE_BUTTON) }
+    }
+
+    /**
+     * Leaves the app for the recent apps while `shown` draws the page, and comes back: the app's own card there holds
+     * none of the page, no picture is sent meanwhile, and one watch goes on after.
+     */
+    private fun leaveAndReturn(name: String, shown: BySelector, away: (JSONObject) -> Unit = {}) {
+        val before = ofTheSite(placeOf(shown) ?: throw AssertionError("No page to leave\n${dump()}"))
+        assertTrue("The page's own buttons show before the app is left: $before pixels", before > 200)
+        device.pressHome()
+        waitForStop()
+        val state = browserState { it.getInt("photographed") == 0 }
+        assertEquals("$state", 0, state.getInt("photographed"))
+        away(state)
+        device.pressRecentApps()
+        val middle = Point(device.displayWidth / 2, device.displayHeight / 2)
+        eventually("The recent apps never showed the app's own card") {
+            device.findObjects(By.res(Pattern.compile(".*:id/snapshot"))).any { it.visibleBounds.contains(middle.x, middle.y) }
+        }
+        CardNodes.awaitSettled()
+        picture(name)
+        // The whole screen, as the cards beside the app's own answer to the same name.
+        assertEquals("The recent apps show the page", 0, ofTheSite(Rect(0, 0, device.displayWidth, device.displayHeight)))
+        device.pressHome()
+        bringBack()
+        requireVisible(shown, "the page once the app is back", 30_000)
+        val watched = browserState { it.getInt("photographed") == 1 }
+        assertEquals("$watched", 1, watched.getInt("photographed"))
+    }
+
     /** The asks that take a page: a card's press and Take control. */
     private fun takes(state: JSONObject): Int = state.getJSONArray("calls").strings().count { it == "inf:cards:act" || it == "inf:browser:take" }
 
@@ -246,6 +368,14 @@ class BrowserJourney : SecretsJourney() {
         return Point(shown.left + (box.getDouble("x") * density).toInt(), shown.top + (box.getDouble("y") * density).toInt())
     }
 
+    /** A finger on one of the page's buttons, whose dialog or ask may stop the page from answering what it reads. */
+    private fun press(id: String) {
+        val reading = page("holding $id") { fits(it) && box(id, it) != null }
+        drawn(PAGE)
+        val at = box(id, reading)!!
+        check(device.tapWhenStill(at.x, at.y)) { "The tap on $id was not sent" }
+    }
+
     /** A finger on the picture where the page's own control stands. */
     private fun tapOnPage(id: String, reading: JSONObject) {
         CardNodes.awaitSettled()
@@ -254,21 +384,26 @@ class BrowserJourney : SecretsJourney() {
         page("focused on $id") { it.optString("focus") == id }
     }
 
-    /** Words by a keyboard's own keys. */
     /**
-     * In pieces, since one `input text` gives all its keys the time it started and Android drops a key 10 seconds old,
-     * which an address's last ones reach on a slow emulator (docs/testing/typed-keys.md).
+     * Words by a keyboard's own keys. In pieces, since one `input text` gives all its keys the time it started and
+     * Android drops a key 10 seconds old, which an address's last ones reach on a slow emulator
+     * (docs/testing/typed-keys.md).
      */
     private fun type(words: String) = words.chunked(8).forEach { device.executeShellCommand("input text $it") }
 
     /** Words as an on-screen keyboard hands them over: committed whole through the page view's own input connection. */
-    private fun commit(words: String) {
+    private fun commit(words: String) = keyboard { it.commitText(words, 1) }
+
+    /** Words an on-screen keyboard is still composing, which it has not committed. */
+    private fun compose(words: String) = keyboard { it.setComposingText(words, 1) }
+
+    private fun keyboard(hands: (InputConnection) -> Boolean) {
         var took = false
         instrumentation.runOnMainSync {
             val field = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root: View ->
                 root.findFocus()?.takeIf { root.hasWindowFocus() && it.onCheckIsTextEditor() }
             }
-            took = field?.onCreateInputConnection(EditorInfo())?.commitText(words, 1) == true
+            took = field?.onCreateInputConnection(EditorInfo())?.let(hands) == true
         }
         assertTrue("No field took the keyboard's words\n${dump()}", took)
     }
@@ -277,6 +412,12 @@ class BrowserJourney : SecretsJourney() {
 
     private companion object {
         val PAGE = By.res("browser-page")
+        val TAB = By.res("browser-tab-page")
+        /** The test site's own colors (tests/helpers/phoneBrowser.ts). */
+        const val SITE_BACKGROUND = 0xf4f7f9
+        const val SITE_BUTTON = 0x14507a
+        /** How many last characters of a word are left composing. */
+        const val COMPOSED = 4
         const val SIGN_IN = "card-action-sign-in"
         const val POLL_MS = 250L
     }

@@ -556,7 +556,7 @@ internal fun SwitchRow(words: String, label: String, on: Boolean, tag: String, e
         Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .toggleable(value = on, enabled = enabled, role = Role.Switch, onValueChange = onChange).semantics { contentDescription = label }
             .testTag(tag),
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space3), verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(words, style = PhoneFonts.body, color = LocalPalette.current.text, modifier = Modifier.weight(1f))
         ShareSwitch(on)

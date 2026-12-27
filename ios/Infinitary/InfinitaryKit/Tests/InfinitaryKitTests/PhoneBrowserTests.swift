@@ -15,7 +15,12 @@ import Testing
         var answer: PhoneJSON = .object(["ok": .bool(true)])
         var inputs: [[String: Any]] = []
         func browserDetail(_ task: String) async throws -> PhoneJSON { detail }
-        func watchBrowser(_ task: String, everyMs: Int, still: Bool) async throws { asked.append("watch") }
+        /// The next watch gets no answer, as on a connection that dropped.
+        var watchFails = false
+        func watchBrowser(_ task: String, everyMs: Int, still: Bool) async throws {
+            asked.append("watch")
+            if watchFails { watchFails = false; throw PhoneError.unavailable }
+        }
         func unwatchBrowser(_ task: String) async throws { asked.append("unwatch") }
         func sizeBrowser(_ task: String, _ room: (width: Int, height: Int)?) async throws {
             asked.append(room.map { "size \($0.width)x\($0.height)" } ?? "size own")
@@ -51,26 +56,38 @@ import Testing
 
     // MARK: Who may take and who may type
 
+    /// What a computer answers a request card's open-browser press.
+    private static let pressed: PhoneJSON = .object(["effect": .object(["target": .string("browser"), "browser": .object(["taskId": .string("t1")])])])
+
     /// The rule: nothing that takes a page is sent before the person confirms on the phone, and one yes covers one take.
-    /// Every order of five presses, each answered yes, no or with no lock set.
+    /// Every order of five presses, each Take control or a request card's open-browser button, answered yes, no or with
+    /// no lock set.
     @Test func nothingTakesAPageWithoutAFreshConfirmation() async throws {
-        for order in 0..<243 {
-            let answers = (0..<5).map { place in [PhoneBrowserGate.Answer.yes, .no, .noLock][order / [1, 3, 9, 27, 81][place] % 3] }
+        for order in 0..<7776 {
+            let picks = [1, 6, 36, 216, 1296].map { order / $0 % 6 }
+            let answers = picks.map { [PhoneBrowserGate.Answer.yes, .no, .noLock][$0 % 3] }
             let computer = Computer()
             computer.detail = fact("waiting")
             var asks = 0
-            let page = await shown(computer) { asks += 1; return answers[asks - 1] }
+            let gate = PhoneBrowserGate { asks += 1; return answers[asks - 1] }
+            let page = PhoneBrowserPage(taskID: "t1", link: computer, gate: gate)
+            await page.show("screen")
             for (at, answer) in answers.enumerated() {
                 let before = computer.asked.filter { $0.hasPrefix("take") }.count
-                await page.takeControl()
-                #expect(asks == at + 1, "each press asks once: \(answers)")
-                let sent = computer.asked.filter { $0.hasPrefix("take") }.count - before
-                #expect(sent == (answer == .yes ? 1 : 0), "press \(at) of \(answers)")
-                switch answer {
-                case .yes: #expect(page.refusal == nil)
-                case .no: #expect(page.refusal == "Not confirmed. The browser stays as it was.")
-                case .noLock: #expect(page.refusal == "Set a passcode on this phone or tablet before you take control of a task's browser.")
+                var refusal: String?
+                if picks[at] < 3 { await page.takeControl(); refusal = page.refusal } else {
+                    do {
+                        let opened = try await gate.openBrowser { computer.asked.append("take by card"); return Self.pressed }
+                        #expect(opened == "t1", "press \(at) of \(picks)")
+                    } catch { refusal = error.localizedDescription }
                 }
+                let told: String? = switch answer {
+                case .yes: nil
+                case .no: "Not confirmed. The browser stays as it was."
+                case .noLock: "Set a passcode on this phone or tablet before you take control of a task's browser."
+                }
+                let sent = computer.asked.filter { $0.hasPrefix("take") }.count - before
+                #expect(asks == at + 1 && sent == (answer == .yes ? 1 : 0) && refusal == told, "press \(at) of \(picks)")
             }
         }
     }
@@ -131,6 +148,18 @@ import Testing
         #expect(computer.asked.last == "size own")
     }
 
+    /// The plan: the page shows here again once the computer answers, so a watch it never heard is asked again.
+    @Test func aWatchThatGotNoAnswerIsAskedAgain() async throws {
+        let computer = Computer()
+        computer.detail = fact(nil); computer.watchFails = true
+        let page = await shown(computer)
+        await page.refresh()
+        let heard = computer.asked.count
+        #expect(heard >= 2, "\(computer.asked)")
+        await page.refresh()
+        #expect(computer.asked.count == heard, "a watch that was heard is not asked twice")
+    }
+
     /// The record's tab and the full screen share one page: the first to leave does not take the picture from the other.
     @Test func aPageStaysWatchedWhileAnyViewShowsIt() async throws {
         let computer = Computer()
@@ -177,6 +206,12 @@ import Testing
         computer.detail = fact("captain", ["canHide": .bool(true), "url": .string("https://accounts.example.com/keys")])
         await page.refresh()
         #expect(!page.hidePage)
+        page.hidePage = true
+        for control in ["waiting", "captain"] {
+            computer.detail = fact(control, ["canHide": .bool(true), "url": .string("https://accounts.example.com/keys")])
+            await page.refresh()
+        }
+        #expect(!page.hidePage, "a new hold starts without it")
     }
 
     /// A computer without the pictures this phone paces is never asked for its browser, and the screen says to update it.
@@ -262,6 +297,33 @@ import Testing
         #expect(PhoneBrowserInput.typed("")[safe: 0] == nil)
         let tap = PhoneBrowserInput.tap((x: 12, y: 30))
         #expect(tap.map { $0["type"] as? String } == ["move", "down", "up"])
+    }
+
+    /// The ask: a password typed for one field never lands in another. Words the keyboard still composes go to the page
+    /// before the person's next tap, move or address, and before control goes back.
+    @Test func composedWordsGoBeforeWhatThePersonAsksNext() async throws {
+        for way in 0..<4 {
+            let computer = Computer()
+            computer.detail = fact("captain")
+            let page = await shown(computer)
+            var composing = "kaze"
+            page.onFinishWords = { [weak page] in
+                let words = composing
+                composing = ""
+                if !words.isEmpty { page?.send(PhoneBrowserInput.typed(words)) }
+            }
+            switch way {
+            case 0: page.send(PhoneBrowserInput.tap((x: 10, y: 10)))
+            case 1: await page.move(PhoneBrowserInput.go("back"))
+            case 2: await page.open("example.com")
+            default: await page.returnControl()
+            }
+            await settled()
+            #expect(computer.inputs.first?["clipboard"] as? String == "kaze", "way \(way): \(computer.asked)")
+            // The words are a key going down and up, and what the person asked comes after both.
+            let next = way == 3 ? computer.asked.firstIndex { $0.hasPrefix("return") } : computer.inputs.firstIndex { $0["clipboard"] == nil && $0["key"] == nil }
+            #expect(next == (way == 3 ? 3 : 2), "way \(way): \(computer.asked)")
+        }
     }
 
     // MARK: Words
