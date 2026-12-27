@@ -176,9 +176,12 @@ extension PhoneJourney {
         tapOnPhone(row)
         let next = app.buttons["start-anyway"]
         XCTAssertTrue(next.waitForPresence(timeout: 10), app.debugDescription)
+        let pressed = next.frame
         tapOnPhone(next)
         let asked = app.staticTexts["start-anyway-question"]
         XCTAssertTrue(asked.waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(app.buttons["start-anyway-cancel"].frame.intersects(pressed), "Cancel takes the pressed spot")
+        XCTAssertFalse(app.buttons["start-anyway-confirm"].frame.intersects(pressed), "A second tap there never starts the task")
         XCTAssertEqual(asked.label, question, "The record asks in the same words")
         picture("task-record-start-anyway")
         tapOnPhone(app.buttons["start-anyway-cancel"])

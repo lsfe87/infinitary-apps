@@ -1,5 +1,6 @@
 package com.getinfinitary.app.journeys
 
+import android.graphics.Rect
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -157,8 +158,15 @@ class TalkTasksJourney : TalkJourney() {
         fact("The row's Start now is the Mac's start-anyway") { requireThat(sent() == 1, "The Mac heard ${sent()} starts") }
         requireThat(waitForGone(By.res("change-notice"), 15_000), "The refusal's notice never left")
         tap(By.res("task-$id"))
+        val pressed = requireVisible(By.res("start-anyway"), "the record's Start now").visibleBounds
         tap(By.res("start-anyway"))
         val asked = requireVisible(By.res("start-anyway-question"), "the record's question")
+        fact("Cancel takes the pressed spot, so a second tap there never starts the task") {
+            val cancel = requireVisible(By.res("start-anyway-cancel"), "Cancel").visibleBounds
+            val confirm = requireVisible(By.res("start-anyway-confirm"), "the confirm").visibleBounds
+            requireThat(Rect.intersects(cancel, pressed), "Cancel at $cancel is off the pressed $pressed")
+            requireThat(!Rect.intersects(confirm, pressed), "The confirm at $confirm is on the pressed $pressed")
+        }
         fact("The record asks in the same words") { requireThat(wordsIn(asked) == question, "The record asked \"${wordsIn(asked)}\"") }
         picture("task-record-start-anyway")
         tap(By.res("start-anyway-cancel"))

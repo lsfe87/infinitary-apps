@@ -1066,10 +1066,11 @@ internal fun RecordBar(
     }
     if (bar.next == PhoneRecord.Next.startAnyway && askedStart != null && askedStart == task.queueWait?.startNow) {
         Text(PhoneRecord.startAnywayAsk(askedStart), style = PhoneFonts.callout, color = palette.secondary, modifier = Modifier.testTag("start-anyway-question"))
+        // Cancel takes the pressed Start now's spot, so a second tap there never starts the task.
         Row(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
-            PhoneButton(PhoneRecordWords.dropCancel, enabled = busy == null, tag = "start-anyway-cancel") { askStart(null) }
-            Spacer(Modifier.weight(1f))
             PhoneButton(PhoneRecord.Next.startAnyway.label, primary = true, enabled = busy == null && canChange, tag = "start-anyway-confirm") { next(PhoneRecord.Next.startAnyway) }
+            Spacer(Modifier.weight(1f))
+            PhoneButton(PhoneRecordWords.dropCancel, enabled = busy == null, tag = "start-anyway-cancel") { askStart(null) }
         }
         return
     }

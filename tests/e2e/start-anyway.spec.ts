@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { startAnywayAsk } from "../../src/shared/recordBar";
 import type { TaskDetail } from "../../src/shared/tasks";
 import type { LaunchedApp } from "./launch";
+import { homeReading } from "./placementCpu";
 import { openRecord, recordCard } from "./rails";
 import { HELD_CREW_PROMPT_MARKER, heldCrewReport } from "./scenarios/heldCrewReport";
 import {
@@ -43,6 +44,12 @@ async function waitsForRoom(
   return { detail, ask: startAnywayAsk(startNow) };
 }
 
+/** How many readings of this Mac the app has taken; each new one compares waiting tasks again. */
+async function readings(app: LaunchedApp): Promise<number> {
+  const reading = await homeReading(app);
+  return reading?.status === "fresh" ? reading.observation.sequence : 0;
+}
+
 async function focusedOn(page: Page, control: ReturnType<typeof boardTile>): Promise<void> {
   await expect.poll(() => boardFocusOn(page, control)).toBe(true);
 }
@@ -81,8 +88,17 @@ test("the captain starts a task that waits for room from its menu with the keybo
     await expect(asking.card.locator("p")).toHaveText(ask);
     expect(ask).toContain("is low on memory.");
     await focusedOn(page, asking.cancel);
-    // Nothing starts before the captain confirms.
-    expect((await second.detail()).startedAt).toBeNull();
+    // Esc lets go of the ask: the task still waits, and nothing starts before a confirm.
+    await page.keyboard.press("Escape");
+    await expect(asking.card).toHaveCount(0);
+    await waitsForRoom(second, "warning");
+
+    await pressKey(boardTile(page, second.key), "Space");
+    await focusedOn(page, menu.entry("open"));
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await focusedOn(page, asking.cancel);
     await page.keyboard.press("Tab");
     await focusedOn(page, asking.go);
     await page.keyboard.press("Enter");
@@ -121,12 +137,27 @@ test("the captain starts a task from its record at critical memory pressure, onc
     await expect(asking).toHaveText(ask);
     expect(ask).toContain("is critically low on memory.");
 
-    // Cancel starts nothing and puts the button back.
-    await card.locator('[data-record-slot="end"] button').click();
+    // Cancel, where Start now was pressed, starts nothing and puts the button back,
+    // so a double click never passes the ask unread.
+    const next = card.locator('[data-record-slot="next"] button');
+    await next.click();
     await expect(asking).toHaveCount(0);
-    expect((await task.detail()).startedAt).toBeNull();
+    await next.dblclick();
+    await expect(asking).toHaveCount(0);
+    await expect(card.locator('[data-record-next="start-anyway"]')).toBeVisible();
+    await waitsForRoom(task, "critical");
 
-    await card.locator('[data-record-slot="next"] button').click();
+    // Back in the backlog, the record's own Start waits for room again, through newer readings.
+    await page.evaluate((id) => window.infinitary.task.run(id, "unqueue-task"), detail.id);
+    await expect(card.locator('[data-record-next="start-task"]')).toBeVisible();
+    expect((await task.detail()).queueWait?.startNow).toBeUndefined();
+    await next.click();
+    await waitsForRoom(task, "critical");
+    const compared = await readings(app);
+    await expect.poll(() => readings(app), { timeout: 60_000 }).toBeGreaterThan(compared + 2);
+    await waitsForRoom(task, "critical");
+
+    await next.click();
     await card.locator("[data-record-start-anyway-confirm]").click();
     await expectState(task, "started");
     expect((await task.detail()).placement).toMatchObject({ computerId: null, anyway: true });

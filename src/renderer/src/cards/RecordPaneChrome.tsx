@@ -302,8 +302,9 @@ export type RecordMove = {
  * does to the work, and a primary Close as done takes the next slot. The
  * record stays, and reads Done once the close is accepted.
  *
- * Start now on a task that waits for a computer with room asks once the
- * same way, naming that computer and what it is short of (docs/task-board.md,
+ * Start now on a task that waits for a computer with room asks once too,
+ * naming that computer and what it is short of, with Cancel in the next slot
+ * it was pressed in and its confirm in the end slot (docs/task-board.md,
  * "Start now on a task that waits for room").
  */
 export function RecordPaneFooter({
@@ -528,8 +529,22 @@ export function RecordPaneFooter({
       </Button>
     );
   } else if (askingRoom) {
-    // Its own key, as Close as done's Cancel: focus moves here off the pressed Start now.
+    // Start now was pressed in the next slot, so Cancel takes that spot: a second
+    // click there cancels, and never starts the task before its ask is read.
     endButton = (
+      <Button
+        key="start-anyway-confirm"
+        variant="primary"
+        data-record-start-anyway-confirm=""
+        pending={pending === "start-anyway"}
+        disabled={busy}
+        onClick={() => run("start-anyway")}
+      >
+        {RECORD_NEXT_LABELS["start-anyway"]}
+      </Button>
+    );
+    // Its own key, as Close as done's Cancel: focus moves here off the pressed Start now.
+    nextButton = (
       <Button
         key="start-anyway-cancel"
         variant="secondary"
@@ -538,17 +553,6 @@ export function RecordPaneFooter({
         onClick={() => setConfirming(null)}
       >
         {m.recordDropCancel()}
-      </Button>
-    );
-    nextButton = (
-      <Button
-        variant="primary"
-        data-record-start-anyway-confirm=""
-        pending={pending === "start-anyway"}
-        disabled={busy}
-        onClick={() => run("start-anyway")}
-      >
-        {RECORD_NEXT_LABELS["start-anyway"]}
       </Button>
     );
   } else if (choosing) {

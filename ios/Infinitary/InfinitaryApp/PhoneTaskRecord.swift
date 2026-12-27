@@ -604,14 +604,14 @@ struct PhoneTaskRecord: View {
             VStack(alignment: .leading, spacing: PhoneTheme.space2) {
                 Text(PhoneRecord.startAnywayAsk(start)).font(PhoneFont.callout).foregroundStyle(PhoneTheme.secondary)
                     .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("start-anyway-question")
+                // Cancel takes the pressed Start now's spot, so a second tap there never starts the task.
                 PhoneChoiceRow {
-                    Button(PhoneRecordWords.dropCancel) { askedStart = nil }.buttonStyle(PhoneChoiceStyle(.secondary))
-                        .disabled(busy).keyboardShortcut(.cancelAction).accessibilityIdentifier("start-anyway-cancel")
-                        .layoutValue(key: PhoneChoiceRow.Leading.self, value: true)
                     choice(PhoneRecord.Next.startAnyway.label, id: "start-anyway-confirm", kind: .primary) {
                         askedStart = nil
                         change(.start(task: task.id, move: "start-anyway"), .run, args: [task.id, "start-anyway"], from: "start-anyway")
-                    }
+                    }.layoutValue(key: PhoneChoiceRow.Leading.self, value: true)
+                    Button(PhoneRecordWords.dropCancel) { askedStart = nil }.buttonStyle(PhoneChoiceStyle(.secondary))
+                        .disabled(busy).keyboardShortcut(.cancelAction).accessibilityIdentifier("start-anyway-cancel")
                 }
             }
         } else {

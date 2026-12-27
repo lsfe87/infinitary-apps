@@ -365,6 +365,7 @@ The press runs `HostOps.runTaskOp` with `start-anyway`, which starts the task wi
 Placement judges every computer again at the press, so the task starts on a computer that has room by then.
 A press that still finds every computer refused for something else leaves the task queued with that wait's words.
 From the keyboard, Move the selected task opens the menu, and the ask puts focus on Cancel.
+On the record, here and on both phones, Cancel takes the spot Start now was pressed in, so a second click or tap there never starts the task.
 
 The live line under the body (`role="status"`) says what each move did or why it was refused.
 A Start the host refuses comes back to it as well as to the feed.
