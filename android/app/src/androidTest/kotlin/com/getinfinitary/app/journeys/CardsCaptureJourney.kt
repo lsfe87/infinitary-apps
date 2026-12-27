@@ -1,5 +1,7 @@
 package com.getinfinitary.app.journeys
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.media.AudioManager
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -21,8 +23,8 @@ import org.junit.runner.RunWith
  * Completion: nothing opens before Allow and Android's own question; the card draws the pictures and records the sound;
  * the row's menu changes the camera and the capture goes on; Stop, a ringing phone, the page behind the app, another tab,
  * a sheet and a revised card each end it, and nothing but a press starts it again; a call takes the microphone and leaves
- * the camera; what a card heard leaves only from a press, and words typed on the on-screen keyboard are one; and a card's
- * own Play plays.
+ * the camera; what a card heard leaves only from a press, and words typed on the on-screen keyboard or pasted are
+ * one; and a card's own Play plays.
  */
 @RunWith(AndroidJUnit4::class)
 class CardsCaptureJourney : CardBodyJourney() {
@@ -129,8 +131,9 @@ class CardsCaptureJourney : CardBodyJourney() {
     }
 
     /**
-     * Types with taps on the drawn keyboard, whose words reach the page through its input connection and no key; a tap in
-     * the page stands for five seconds, so these come after it and are kept only as presses of their own.
+     * Types with taps on the drawn keyboard, whose words reach the page through its input connection and no key, then pastes
+     * from the field's menu. A touch in the page stands for five seconds, so each comes after it and is kept only as a
+     * press of its own.
      */
     private fun typeOnTheKeyboard() {
         val field = { CardNodes.topmost(instrumentation).firstOrNull { it.id == "tune" && !it.bounds.isEmpty } }
@@ -141,7 +144,16 @@ class CardsCaptureJourney : CardBodyJourney() {
         SystemClock.sleep(PRESS_IS_OVER_MS)
         val keys = CardNodes.keyboard(instrumentation)!!
         repeat(3) { device.click(keys.centerX(), keys.top + keys.height() * 2 / 5) }
-        eventually("The computer never kept what was typed", 10_000) { home("capture-cards", method = "GET").getString("tune").isNotEmpty() }
+        val kept = { home("capture-cards", method = "GET").getString("tune") }
+        eventually("The computer never kept what was typed", 10_000) { kept().isNotEmpty() }
+        // A menu's Paste writes into the page with no key, no finger on the page and nothing from the keyboard.
+        instrumentation.targetContext.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("tune", "wave"))
+        val typed = field()?.bounds ?: throw AssertionError("The field left the screen\n${CardNodes.tree(instrumentation)}")
+        device.swipe(typed.left + typed.width() / 8, typed.centerY(), typed.left + typed.width() / 8, typed.centerY(), LONG_PRESS_STEPS)
+        val paste = requireVisible(By.text("Paste"), "Paste in the field's menu")
+        SystemClock.sleep(PRESS_IS_OVER_MS)
+        paste.tapWhenStill()
+        eventually("The computer never kept what was pasted", 10_000) { "wave" in kept() }
         back()
         assertTrue("The keyboard stayed up\n${dump()}", CardNodes.waitUntil(WAIT_MS) { CardNodes.keyboard(instrumentation) == null })
     }
@@ -187,6 +199,7 @@ class CardsCaptureJourney : CardBodyJourney() {
         /** Past the look at what covers the card, four times a second, which would have ended the capture by now. */
         const val LOOKED_AGAIN_MS = 1_000L
         const val PRESS_IS_OVER_MS = 6_000L
+        const val LONG_PRESS_STEPS = 200
         const val SYSTEM_ALLOW = "com.android.permissioncontroller:id/permission_allow_foreground_only_button"
     }
 }

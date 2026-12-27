@@ -487,6 +487,8 @@ class CardBody(
         override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean = inner.onCreateActionMode(mode, menu).also { if (it) offer(menu) }
         override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean = inner.onPrepareActionMode(mode, menu) or offer(menu)
         override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
+            // Paste writes into the page from the menu's own window, with neither a lift nor a key on this view.
+            onKeyOrClick?.invoke()
             if (item.itemId != ANNOTATE_ITEM) return inner.onActionItemClicked(mode, item)
             // The menu stays until the frame has read the selection: closing it first would clear the words.
             annotating = mode

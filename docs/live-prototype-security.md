@@ -550,9 +550,10 @@ and each app's `CardCapture` (`CardCapture.swift`, `CardCapture.kt`) draws the r
   The iPhone's card page has an address of its own, `CardCapture.address`, which is never fetched, because WebKit offers no camera to a page without one.
 - Allow is a control of the app's, not of a page, so no page can press it.
 - A press in the body, which what may leave waits for, is counted in native code, where the page's script cannot reach:
-  a finger lifted on the page, a key, words from the on-screen keyboard, or a screen reader's click.
-  On the iPhone all but the finger are heard in a world of their own beside the body (`CardPresses`), which tells a person's click from one a script makes WebKit send;
-  on Android from the view itself (`PressWebView`), whose input connection brings the on-screen keyboard's words with no key.
+  a finger lifted on the page, a key, words from the on-screen keyboard or its dictation, the text menu's Paste, or a screen reader's click.
+  An iPhone also counts an option picked from the system's list, which Android's WebView does not tell the app of.
+  On the iPhone all but the finger are heard in a world of their own beside the body (`CardPresses`), which tells a person's click and words from those a script makes WebKit send (`CardPressesTests`);
+  on Android from the view itself (`PressWebView`), whose input connection brings the on-screen keyboard's words with no key, and from the text menu it opens (`CardBody`).
 - It also ends as the app leaves the screen, the device locks, a phone call arrives, or a sheet, a full screen or another tab covers the card.
   The system's own permission question, and a menu over the card such as the row's camera and microphone lists, end nothing.
   Once the sheet or full screen goes, the card can ask again.

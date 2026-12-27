@@ -342,22 +342,27 @@ import SwiftUI
     @ObservationIgnored var onCall = false { didSet { stayAwake() } }
 }
 
-/// Tells the app of a press in a card's body that no finger's lift on the view shows: a key, or VoiceOver's or a
-/// keyboard's click. It runs in a world of its own, which the body's code can neither see nor call.
+/// Tells the app of a press in a card's body that no finger's lift on the view shows: a key, words that come with no key
+/// as dictation's and a menu's Paste do, an option picked from the system's list, or VoiceOver's or a keyboard's click. It
+/// runs in a world of its own, which the body's code can neither see nor call.
 @MainActor enum CardPresses {
     static let world = WKContentWorld.world(name: "card-presses")
     static let handler = "cardPresses"
 
-    // A script can make WebKit send a click it calls trusted, by clicking a label. That click runs inside the script, so
-    // no microtask runs between this window's first two listeners; a person's own click has an empty stack under it, and
-    // the microtask runs.
+    // A script can make WebKit send a click it calls trusted, by clicking a label, and an input, by `execCommand`. Each runs
+    // inside the script, so no microtask runs between this window's first two listeners; a person's own has an empty stack
+    // under it, and the microtask runs.
     static let script = WKUserScript(source: """
     (() => {
       if (window === window.top || window.parent !== window.top) return;
       const say = (kind) => { try { window.webkit.messageHandlers.\(handler).postMessage(kind); } catch {} };
-      let own = false;
-      addEventListener("click", () => { own = false; queueMicrotask(() => { own = true; }); }, true);
-      addEventListener("click", (event) => { if (event.isTrusted && own) say("click"); own = false; }, true);
+      const hear = (type, kind) => {
+        let own = false;
+        addEventListener(type, () => { own = false; queueMicrotask(() => { own = true; }); }, true);
+        addEventListener(type, (event) => { if (event.isTrusted && own) say(kind); own = false; }, true);
+      };
+      hear("click", "click");
+      hear("input", "key");
       addEventListener("keydown", (event) => { if (event.isTrusted && !event.repeat && event.key !== "Escape") say("key"); }, true);
     })();
     """, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: world)

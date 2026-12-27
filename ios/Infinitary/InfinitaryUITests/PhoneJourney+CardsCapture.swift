@@ -11,7 +11,7 @@ extension PhoneJourney {
     /// Completion: nothing opens before Allow and iOS's own question; the card draws the pictures and records the sound; the
     /// row's menu changes the camera and the capture goes on; Stop, the page behind the app, another tab, a sheet and a
     /// revised card each end it, and nothing but a press starts it again; a call takes the microphone and leaves the camera;
-    /// what a card heard leaves only from a press, and words typed on the keyboard are one; and a card's own Play plays.
+    /// what a card heard leaves only from a press, and words typed on the keyboard or pasted are one; and a card's own Play plays.
     func testCardCapture() async throws {
         app.resetAuthorizationStatus(for: .camera)
         app.resetAuthorizationStatus(for: .microphone)
@@ -117,6 +117,18 @@ extension PhoneJourney {
             if kept != "tide" { try await Task.sleep(for: .milliseconds(500)) }
         }
         XCTAssertEqual(kept, "tide", "The computer keeps what was typed")
+        // A menu's Paste, like the keyboard's dictation, writes with no key and no finger on the page.
+        UIPasteboard.general.string = "wave"
+        tapOnPhone(tune)
+        let paste = app.menuItems["Paste"]
+        XCTAssertTrue(paste.waitForPresence(timeout: 10), app.debugDescription)
+        try await Task.sleep(for: .seconds(6))
+        tapOnPhone(paste)
+        for _ in 0..<20 where !kept.contains("wave") {
+            kept = try await home("capture-cards", method: "GET")["tune"] as? String ?? ""
+            if !kept.contains("wave") { try await Task.sleep(for: .milliseconds(500)) }
+        }
+        XCTAssertTrue(kept.contains("wave"), "The computer keeps what was pasted, not only \(kept)")
         try await dismissKeyboardForProbe()
         tapOnPhone(app.buttons["capture-stop-button"])
 
