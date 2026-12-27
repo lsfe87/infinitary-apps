@@ -3,7 +3,6 @@ package com.getinfinitary.app.journeys
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.media.AudioManager
-import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import com.getinfinitary.kit.PhoneMessages
@@ -68,7 +67,7 @@ class CardsCaptureJourney : CardBodyJourney() {
         tap(By.res("capture-pick-camera"))
         tap(By.res("capture-pick-camera-1"))
         assertTrue("The menu stayed open\n${dump()}", waitForGone(By.res("capture-pick-camera-1")))
-        SystemClock.sleep(LOOKED_AGAIN_MS)
+        CardNodes.staysTrue(LOOKED_AGAIN_MS, "The row's menu ended the capture") { exists(STOP) }
         on(PhoneMessages.`captureOnBoth`())
         requireVisible(STOP, "Stop, still on after another camera")
         tap(STOP)
@@ -155,17 +154,17 @@ class CardsCaptureJourney : CardBodyJourney() {
         instrumentation.targetContext.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("tune", "wave"))
         device.tapWhenStill(bounds.centerX(), bounds.centerY())
         assertTrue("The keyboard never came up\n${dump()}", CardNodes.waitUntil(WAIT_MS) { CardNodes.keyboard(instrumentation) != null })
-        SystemClock.sleep(PRESS_IS_OVER_MS)
-        val keys = CardNodes.keyboard(instrumentation)!!
-        repeat(3) { device.click(keys.centerX(), keys.top + keys.height() * 2 / 5) }
         val kept = { home("capture-cards", method = "GET").getString("tune") }
+        CardNodes.staysTrue(PRESS_IS_OVER_MS, "The computer kept words nobody typed", 1_000) { kept().isEmpty() }
+        val keys = CardNodes.keyboard(instrumentation)!!
+        repeat(3) { device.tapWhenStill(keys.centerX(), keys.top + keys.height() * 2 / 5) }
         eventually("The computer never kept what was typed", 10_000) { kept().isNotEmpty() }
         // A menu's Paste writes into the page with no key, no finger on the page and nothing from the keyboard.
         assertTrue("Android's own note of what was copied stayed over the field", waitForGone(By.res(COPIED_NOTE), 20_000))
         val typed = field()?.bounds ?: throw AssertionError("The field left the screen\n${CardNodes.tree(instrumentation)}")
         device.swipe(typed.left + typed.width() / 8, typed.centerY(), typed.left + typed.width() / 8, typed.centerY(), LONG_PRESS_STEPS)
         val paste = requireVisible(By.text("Paste"), "Paste in the field's menu")
-        SystemClock.sleep(PRESS_IS_OVER_MS)
+        CardNodes.staysTrue(PRESS_IS_OVER_MS, "The computer kept a paste nobody pressed", 1_000) { "wave" !in kept() }
         paste.tapWhenStill()
         eventually("The computer never kept what was pasted", 10_000) { "wave" in kept() }
         back()

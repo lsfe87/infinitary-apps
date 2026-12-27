@@ -114,13 +114,9 @@ extension PhoneJourney {
         let tune = app.webViews.textFields["Name the tune"].firstMatch
         reveal(tune)
         focusForPhoneTyping(tune, in: app)
-        try await Task.sleep(for: .seconds(6))
+        try await staysTrue(6, "The computer kept words nobody typed") { try await captureTune().isEmpty }
         tune.typeText("tide")
-        var kept = ""
-        for _ in 0..<20 where kept != "tide" {
-            kept = try await home("capture-cards", method: "GET")["tune"] as? String ?? ""
-            if kept != "tide" { try await Task.sleep(for: .milliseconds(500)) }
-        }
+        var kept = try await readPhoneUntil(10, interval: 0.5, read: captureTune) { $0 == "tide" }
         XCTAssertEqual(kept, "tide", "The computer keeps what was typed")
         // A menu's Paste, like the keyboard's dictation, writes with no key and no finger on the page.
         UIPasteboard.general.string = "wave"
@@ -128,12 +124,9 @@ extension PhoneJourney {
         tune.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1.2)
         let paste = app.menuItems["Paste"]
         XCTAssertTrue(paste.waitForPresence(timeout: 10), app.debugDescription)
-        try await Task.sleep(for: .seconds(6))
+        try await staysTrue(6, "The computer kept a paste nobody pressed") { try await !captureTune().contains("wave") }
         tapOnPhone(paste)
-        for _ in 0..<20 where !kept.contains("wave") {
-            kept = try await home("capture-cards", method: "GET")["tune"] as? String ?? ""
-            if !kept.contains("wave") { try await Task.sleep(for: .milliseconds(500)) }
-        }
+        kept = try await readPhoneUntil(10, interval: 0.5, read: captureTune) { $0.contains("wave") }
         XCTAssertTrue(kept.contains("wave"), "The computer keeps what was pasted, not only \(kept)")
         try await dismissKeyboardForProbe()
         tapOnPhone(app.buttons["capture-stop-button"])
@@ -150,6 +143,11 @@ extension PhoneJourney {
         XCTAssertTrue(cardHeading(try XCTUnwrap(cards["sender"] as? String)).waitForAbsence(timeout: 15), app.debugDescription)
         calls = try await home("capture-cards", method: "GET")["calls"] as? [Any]
         XCTAssertEqual(calls?.count, 1, "The press sends the card's choice")
+    }
+
+    /// What the computer has kept of the sender card's field.
+    private func captureTune() async throws -> String {
+        try await home("capture-cards", method: "GET")["tune"] as? String ?? ""
     }
 
     /// Words the shown card's own code drew, which one text of many lines holds.
