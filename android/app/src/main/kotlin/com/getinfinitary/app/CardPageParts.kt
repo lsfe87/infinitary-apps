@@ -151,9 +151,12 @@ internal fun ReadsCard(session: PhoneSession, card: PhoneCard, shown: Boolean, i
     LaunchedEffect(read, inReach, card.currentUpdateId) { if (read && inReach) session.markSeen(card) }
 }
 
-/** Feeds Home's chrome the face's scroll while the face is [reading] on the bottom row, and keeps its words in place. */
+/**
+ * Feeds Home's chrome the face's scroll while the face is [reading] on the bottom row, and keeps its words in place through
+ * each move of the bar that [follows] takes.
+ */
 @Composable
-internal fun TellsChromeScroll(chrome: HomeChrome?, reading: Boolean, scroll: ScrollState, density: Float) {
+internal fun TellsChromeScroll(chrome: HomeChrome?, reading: Boolean, scroll: ScrollState, density: Float, follows: (by: Float) -> Boolean) {
     val readerMoves = rememberReaderMoves(scroll)
     LaunchedEffect(scroll, reading, chrome) {
         if (!reading || chrome == null) return@LaunchedEffect
@@ -165,6 +168,6 @@ internal fun TellsChromeScroll(chrome: HomeChrome?, reading: Boolean, scroll: Sc
     // their place while the edges move.
     LaunchedEffect(scroll, reading, chrome) {
         if (!reading || chrome == null) return@LaunchedEffect
-        chrome.holdWords(scroll, density)
+        chrome.holdWords(scroll, density, follows)
     }
 }

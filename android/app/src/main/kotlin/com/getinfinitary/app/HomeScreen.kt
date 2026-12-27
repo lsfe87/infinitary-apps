@@ -1158,7 +1158,9 @@ internal fun CardPage(
     // while the chrome is hidden its words run the end zone further, over which its bottom edge rises with the row.
     val chrome = LocalHomeChrome.current
     val tucked = shown && chrome?.beside == true
-    TellsChromeScroll(chrome, tucked && !showsBack, scroll, density)
+    // A bar that returns pushes a capture's row down with it: held, the words went up under the bar's room and took the
+    // row's words, light and time out of sight, as after Android's own permission question.
+    TellsChromeScroll(chrome, tucked && !showsBack, scroll, density) { by -> by < 0f || capture?.let { it.shows && it.rowSeen } != true }
     val endZone = tucked && chrome?.overRow == true
     val rise = if (endZone) chrome!!.edgeRise * chrome.span * density else 0f
     val surface = Modifier.cardSurface(snug, if (rise > 0f) RisenCardShape(PhoneTheme.cardRadius, rise) else RoundedCornerShape(PhoneTheme.cardRadius))

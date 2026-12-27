@@ -1238,6 +1238,7 @@ frame by frame,
 under a finger,
 in a coast or at rest (`PhoneWordsHold`),
 so a finger keeps the line it touched,
+except that a returning bar pushes a camera and microphone row in sight down with it, so the row stays whole,
 a rebase making that move no travel (`PhoneChrome.rebase`);
 only a finger's drag and its coast count as travel (`PhoneMessageContext.readerScrolls`);
 a thread resting at its foot keeps the foot,

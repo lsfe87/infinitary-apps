@@ -121,7 +121,8 @@ extension PhoneJourney {
         XCTAssertEqual(kept, "tide", "The computer keeps what was typed")
         // A menu's Paste, like the keyboard's dictation, writes with no key and no finger on the page.
         UIPasteboard.general.string = "wave"
-        tapOnPhone(tune)
+        // WebKit opens its menu for a press held on the words; a tap past their end leaves the caret there and opens none.
+        tune.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5)).press(forDuration: 1.2)
         let paste = app.menuItems["Paste"]
         XCTAssertTrue(paste.waitForPresence(timeout: 10), app.debugDescription)
         try await Task.sleep(for: .seconds(6))
@@ -173,7 +174,11 @@ extension PhoneJourney {
     }
 
     private func captureOn(_ words: String) {
-        XCTAssertTrue(app.staticTexts[words].waitForPresence(timeout: 20), "The row never said \(words): \(app.debugDescription)")
+        let said = app.staticTexts[words]
+        XCTAssertTrue(said.waitForPresence(timeout: 20), "The row never said \(words): \(app.debugDescription)")
+        // The bars that return once iOS's question closes once scrolled the words out of sight above the card's edge.
+        XCTAssertEqual(waitForPhonePredicate(NSPredicate { _, _ in said.isHittable }, object: nil, timeout: 10), .completed,
+                       "The row's words are out of sight: \(app.debugDescription)")
     }
 
     private func captureIsOver(told: Bool = true) {
