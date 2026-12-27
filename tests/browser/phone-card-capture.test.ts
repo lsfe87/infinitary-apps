@@ -93,6 +93,40 @@ test("a card that loads its own frame again closes the camera it had", async () 
 });
 
 /**
+ * docs/live-prototype-security.md, "Camera and microphone": "A phone also runs the code of the cards loaded beside the
+ * shown one, so there an ask made before the body was ever in front waits until it is".
+ */
+test("a card that asks as it loads beside the shown one draws its row when it comes to the front", async () => {
+  await window.phoneCard.capture({ do: "front", front: false });
+  await window.phoneCard.mount({
+    body: BODY,
+    theme: "dark",
+    fill: [],
+    readOnly: false,
+    actions: [],
+    width: "wide",
+    capture: { offers: true, used: false },
+  });
+  // The mount returns with the frame still blank, whose answers go with it when the body's document takes its place.
+  await expect
+    .poll(() =>
+      commands.evaluateInFrame(
+        { title: "Card body" },
+        (() => document.querySelector("[role=status]")?.textContent).toString(),
+      ),
+    )
+    .toBe("Waiting");
+  // A document's messages arrive in order, so its ask has reached the page once this later one is answered.
+  await commands.evaluateInFrame(
+    { title: "Card body" },
+    (() => navigator.mediaDevices.enumerateDevices().then(() => true)).toString(),
+  );
+  expect(view.asking).toBeNull();
+  await window.phoneCard.capture({ do: "front", front: true });
+  await expect.poll(() => view.asking).not.toBeNull();
+});
+
+/**
  * Android's web engine never tells the app of an option picked from the system's list, so no press stands as it arrives.
  * docs/live-prototype-security.md, "On a phone": "An answer changed with no press the app heard is held back, and the
  * newest one goes with the next press."

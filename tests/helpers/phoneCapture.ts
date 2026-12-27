@@ -22,6 +22,15 @@ const SENDER = `<p>Hum a note, then send it.</p>
   document.getElementById("choose").addEventListener("click", () => send("press"));
 </script>`;
 
+/** A card that asks as its code loads, as some sites do. */
+const EARLY = `<p>The game listens from its first screen.</p>
+<pre id="early" role="status">early: waiting</pre>
+<script>
+  const early = document.getElementById("early");
+  navigator.mediaDevices.getUserMedia({ audio: true })
+    .then(() => { early.textContent = "early: opened"; }, (error) => { early.textContent = "early: " + error.name; });
+</script>`;
+
 /** Video and sound a card plays from its own button, the plan's "Prove that video and sound play after a press". */
 const PLAYER = `<p>A picture and a tone, played by this card's own button.</p>
 <video id="clip" muted playsinline width="160" height="120"></video>
@@ -113,6 +122,21 @@ export function phoneCapture(core: Core, cardRequests: { channel: string; args: 
           });
           core.services.supervisor.cards.closeOut({ kind: "firstmate" }, "turn-end");
           return { ok: true };
+        }
+        // Sent again, it revises the card where it stands.
+        case "POST capture-early-card": {
+          const title = "Hum from the first screen";
+          const again = core.services.supervisor.cards
+            .snapshot()
+            .some((card) => card.title === title);
+          core.services.supervisor.addFirstmateCard({
+            id: "capture-early",
+            title,
+            body: again ? `${EARLY}<p>Next screen.</p>` : EARLY,
+            actions: [{ id: "go", label: "Send it", default: true }],
+          });
+          core.services.supervisor.cards.closeOut({ kind: "firstmate" }, "turn-end");
+          return { title };
         }
         case "GET capture-cards":
           return {

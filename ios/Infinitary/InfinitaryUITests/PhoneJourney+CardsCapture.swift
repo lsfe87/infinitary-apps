@@ -4,14 +4,15 @@ import XCTest
 extension PhoneJourney {
     /// The captain's ask (INF-17658): "is the card body content able to make use of camera and microphone? (i want them to be
     /// able to do so" and "similar to how a browser exposes those to a normal website, following web standard".
-    /// Data: the disposable home's three capture cards, whose code is standard web code that a website and the desktop's card
+    /// Data: the disposable home's capture cards, whose code is standard web code that a website and the desktop's card
     /// run unchanged (tests/helpers/phoneCapture.ts), over WebKit's own stand-in camera and microphone, since a simulator has
     /// no camera and hears the microphone of the computer it runs on. A real camera or microphone, a phone call that
     /// arrives and the device's lock are left to a person with a device.
     /// Completion: nothing opens before Allow and iOS's own question; the card draws the pictures and records the sound; the
     /// row's menu changes the camera and the capture goes on; Stop, the page behind the app, another tab, a sheet and a
     /// revised card each end it, and nothing but a press starts it again; a call takes the microphone and leaves the camera;
-    /// what a card heard leaves only from a press, and words typed on the keyboard or pasted are one; and a card's own Play plays.
+    /// what a card heard leaves only from a press, and words typed on the keyboard or pasted are one; and a card's own Play plays;
+    /// and a card that asks as it loads, beside the shown one or in front, draws its row.
     func testCardCapture() async throws {
         app.resetAuthorizationStatus(for: .camera)
         app.resetAuthorizationStatus(for: .microphone)
@@ -137,6 +138,22 @@ extension PhoneJourney {
         capturePress("Play the clip")
         captureSays("sound: running")
         captureSays("video: playing")
+
+        // A card that asks as it loads was loaded beside this one: it asks as it comes to the front, and again once revised.
+        let added = try await home("capture-early-card")
+        let early = try XCTUnwrap(added["title"] as? String)
+        showCard(early)
+        XCTAssertTrue(app.buttons["capture-allow"].waitForPresence(timeout: 15), app.debugDescription)
+        tapOnPhone(app.buttons["capture-not-now"])
+        captureSays("early: NotAllowedError")
+        // Not now stands for a revision too, until the card is opened again.
+        showCard(try XCTUnwrap(cards["player"] as? String))
+        showCard(early)
+        _ = try await home("capture-early-card")
+        captureSays("early: waiting")
+        tapOnPhone(app.buttons["capture-allow"])
+        captureSays("early: opened")
+        tapOnPhone(app.buttons["capture-stop-button"])
 
         showCard(try XCTUnwrap(cards["sender"] as? String))
         capturePress("Send what it heard")

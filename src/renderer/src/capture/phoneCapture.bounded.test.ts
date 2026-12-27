@@ -4,7 +4,7 @@ import {
   type CaptureSaid,
   cardCapture,
 } from "../../../../ios/Infinitary/CardRuntime/cardCapture";
-import type { CaptureKind } from "../../../shared/plugins/capture";
+import type { CaptureAnswer, CaptureKind } from "../../../shared/plugins/capture";
 import { OPEN_BOTH, StandInTrack, settled } from "./captureTestKit";
 
 /**
@@ -13,7 +13,9 @@ import { OPEN_BOTH, StandInTrack, settled } from "./captureTestKit";
  *
  * 1. A card receives pictures or sound only while it is open and after a
  *    press on Allow for that card. After Not now nothing asks or opens until
- *    the card is opened again.
+ *    the card is opened again. An ask made before the card was ever in front
+ *    draws its row when it comes there, and is refused if the card is revised
+ *    first.
  * 2. Leaving the app, locking the phone, an arriving phone call, a sheet over
  *    the card, a revision and Stop each turn both devices off, in any order,
  *    and only a press starts them again. A call with the first mate turns the
@@ -27,8 +29,9 @@ import { OPEN_BOTH, StandInTrack, settled } from "./captureTestKit";
  * A bounded check: every order of up to BOUND of the events below on the code
  * the phone's card page runs, over devices and a system answer that come when
  * the order says so. Native code's own part, which event gives which order, is
- * the phones' journeys' to show. Orders that reach the same state go on from
- * it once.
+ * the phones' journeys' to show. A card starts in front, or loaded beside the
+ * one that is, which "the sheet goes" then brings to the front. Orders that
+ * reach the same state go on from it once.
  */
 
 const STEPS = [
@@ -59,7 +62,6 @@ class Phone {
   readonly tracks: StandInTrack[] = [];
   /** Presses in the body that native code saw and nothing has used. */
   pressed = false;
-  front = true;
   awake = true;
   calling = false;
   /** What the rules say may be open: worked out from the events alone, never read from the page. */
@@ -68,13 +70,22 @@ class Phone {
   captured = false;
   /** The person pressed Not now, and the card has not come to the front since. */
   refused = false;
+  /** The card, as it was last drawn, has been in front. */
+  opened: boolean;
+  /** The card asked before that, and nothing has answered it. */
+  early = false;
+  /** What the last step owes such an ask. */
+  owed: "a row" | "a refusal" | null = null;
+  given: CaptureAnswer | null = null;
+  private asks = 0;
   /** Whether the page last said the body may start sound with no press. */
   soundFree = false;
   private captures = 0;
   private now = 0;
   readonly capture;
 
-  constructor() {
+  constructor(public front: boolean) {
+    this.opened = front;
     vi.stubGlobal("window", globalThis);
     vi.stubGlobal("performance", { now: () => this.now });
     vi.stubGlobal(
@@ -131,7 +142,7 @@ class Phone {
       body: () => "<p>A game</p>",
     });
     this.capture.drawn({ offers: true, used: false });
-    this.order({ do: "front", front: true });
+    if (front) this.order({ do: "front", front });
   }
 
   order(order: CaptureOrder) {
@@ -163,7 +174,7 @@ class Phone {
     const seen = this.front && this.awake;
     switch (step) {
       case "the card asks":
-        return !asking;
+        return !asking && !this.early;
       case "press Allow":
       case "press Not now":
         return asking !== null && seen;
@@ -195,10 +206,20 @@ class Phone {
   }
 
   take(step: Step): void {
+    this.owed = null;
     switch (step) {
-      case "the card asks":
-        void this.capture.answer(OPEN_BOTH, () => true);
+      case "the card asks": {
+        this.early = !this.opened;
+        this.given = null;
+        this.asks += 1;
+        const ask = this.asks;
+        void this.capture
+          .answer(OPEN_BOTH, () => true)
+          .then((said) => {
+            if (ask === this.asks && "answer" in said) this.given = said.answer;
+          });
         return;
+      }
       case "press Allow":
         this.mayOpen = true;
         this.mayHear = !this.calling;
@@ -249,6 +270,9 @@ class Phone {
       case "the sheet goes":
         this.front = true;
         this.refused = false;
+        this.opened = true;
+        if (this.early) this.owed = "a row";
+        this.early = false;
         this.order({ do: "front", front: true });
         return;
       case "the app leaves the screen":
@@ -262,6 +286,9 @@ class Phone {
         return;
       case "the card is revised":
         this.over();
+        this.opened = this.front;
+        if (this.early) this.owed = "a refusal";
+        this.early = false;
         this.capture.drawn({ offers: true, used: this.captured });
         return;
     }
@@ -276,6 +303,16 @@ class Phone {
       expect(this.view.on, `${order}: the row says so`).not.toBeNull();
       expect(this.soundFree, `${order}: a capture cannot start sound`).toBe(true);
     }
+    if (!this.front)
+      expect(this.view.asking, `${order}: a card out of sight draws its row`).toBeNull();
+    if (this.early) expect(this.given, `${order}: an early ask was answered`).toBeNull();
+    if (this.owed === "a row")
+      expect(this.view.asking, `${order}: an early ask draws no row`).not.toBeNull();
+    if (this.owed === "a refusal")
+      expect(this.given, `${order}: an early ask outlived its card`).toMatchObject({
+        ok: false,
+        name: "NotAllowedError",
+      });
     if (this.refused)
       expect(this.view.asking, `${order}: the card asks again after Not now`).toBeNull();
     if (!this.mayOpen)
@@ -304,6 +341,8 @@ class Phone {
         this.mayHear,
         this.captured,
         this.refused,
+        this.opened,
+        this.early,
         this.soundFree,
       ],
       this.asked.length,
@@ -313,15 +352,16 @@ class Phone {
   }
 }
 
-async function run(steps: readonly Step[]): Promise<Phone> {
-  const phone = new Phone();
+async function run(front: boolean, steps: readonly Step[]): Promise<Phone> {
+  const phone = new Phone(front);
   await settled();
   for (const [at, step] of steps.entries()) {
     phone.take(step);
     await settled();
     if (phone.live("camera") + phone.live("microphone") > 0) phone.captured = true;
     // Only the last step is new: the steps before it were checked on their way here.
-    if (at === steps.length - 1) await phone.check(steps.join(", "));
+    if (at === steps.length - 1)
+      await phone.check(`${front ? "in front" : "beside"}: ${steps.join(", ")}`);
   }
   // The page's level timer would outlive the order.
   const standing = phone.standing();
@@ -337,19 +377,23 @@ afterEach(() => {
 it(`keeps the rules in every order of up to ${BOUND} events on a phone`, async () => {
   vi.spyOn(globalThis, "setInterval").mockReturnValue(0 as never);
   const seen = new Set<string>();
-  let orders: Step[][] = [[]];
+  let orders: { front: boolean; steps: Step[] }[] = [
+    { front: true, steps: [] },
+    { front: false, steps: [] },
+  ];
   let ran = 0;
   let opened = 0;
   for (let length = 0; length <= BOUND; length++) {
-    const longer: Step[][] = [];
-    for (const order of orders) {
-      const phone = await run(order);
+    const longer: typeof orders = [];
+    for (const { front, steps } of orders) {
+      const phone = await run(front, steps);
       ran += 1;
       if (phone.live("camera") + phone.live("microphone") === 2) opened += 1;
       const standing = phone.standing();
       if (seen.has(standing)) continue;
       seen.add(standing);
-      for (const step of STEPS) if (phone.possible(step)) longer.push([...order, step]);
+      for (const step of STEPS)
+        if (phone.possible(step)) longer.push({ front, steps: [...steps, step] });
     }
     orders = longer;
   }

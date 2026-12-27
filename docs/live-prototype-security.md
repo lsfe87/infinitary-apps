@@ -469,6 +469,7 @@ and gets a real `MediaStream` with the standard's errors and track events (INF-1
 the captain's ask and approved plan).
 The app adds no call of its own, so one file of standard code behaves the same as a website and in a card.
 A card may ask as it loads: a desktop card's code runs once the host has said what the document may use, and on a phone each call waits for that (`FrameDocumentParts.asksEarly`).
+A phone also runs the code of the cards loaded beside the shown one, so there an ask made before the body was ever in front waits until it is, and is refused if the body is revised or closed first (`ios/Infinitary/CardRuntime/cardCapture.ts`).
 A document no host answers is refused at once.
 
 **The frame holds no device.**

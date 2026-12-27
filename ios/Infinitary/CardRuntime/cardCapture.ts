@@ -1,7 +1,7 @@
 import type { CaptureStarted } from "../../../src/shared/capture";
 import type { FrameMessage } from "../../../src/shared/plugins/bridge";
-import type { CaptureAsk, CaptureKind, CapturePermissions } from "../../../src/shared/plugins/capture";
-import { CaptureDesk, type CaptureDoor, type CaptureView, NOTHING_CAPTURED } from "../../../src/renderer/src/capture/captureDesk";
+import type { CaptureAnswer, CaptureAsk, CaptureKind, CapturePermissions } from "../../../src/shared/plugins/capture";
+import { CaptureDesk, type CaptureDoor, type CaptureView, NOTHING_CAPTURED, refusal } from "../../../src/renderer/src/capture/captureDesk";
 import { startFeed } from "../../../src/renderer/src/capture/captureFeed";
 import { wasSent } from "../../../src/renderer/src/capture/captureGate";
 import { startDrawnFeed } from "../../../src/renderer/src/capture/drawnFeed";
@@ -66,6 +66,9 @@ export function cardCapture(host: Host): CardCapture {
   let view: CaptureView = NOTHING_CAPTURED;
   let levels: ReturnType<typeof setInterval> | undefined;
   let running: number | undefined;
+  /** Whether the body's document has been in front. */
+  let opened = false;
+  let early: ((inFront: boolean) => void)[] = [];
 
   const say = (message: object) => void host.native(message).catch(() => {});
   const changed = (next: CaptureView) => {
@@ -112,6 +115,26 @@ export function cardCapture(host: Host): CardCapture {
   }
 
   /**
+   * A phone loads the cards beside the shown one and runs their code, where a desktop card's runs as it opens. So what
+   * a document asks before it was ever in front waits until it is, and is refused if the document goes first.
+   */
+  async function ask(at: CaptureDoor, asked: CaptureAsk): Promise<CaptureAnswer> {
+    if (asked.op === "open" && !opened && !(await new Promise<boolean>((come) => early.push(come))))
+      return refusal("NotAllowedError");
+    return at.ask(asked);
+  }
+  function answerEarly(inFront: boolean) {
+    const waiting = early;
+    early = [];
+    for (const come of waiting) come(inFront);
+  }
+  function documentGone() {
+    opened = front;
+    answerEarly(false);
+    door?.documentGone();
+  }
+
+  /**
    * A press in the body as native code saw it. The page's own `userActivation` is no proof: WebKit counts each call from
    * native code as one.
    */
@@ -123,19 +146,19 @@ export function cardCapture(host: Host): CardCapture {
   };
   const spec = (): FrameCaptureSpec => {
     const at = offers ? door : undefined;
-    return { ...(at ? { capture: { ask: (ask) => at.ask(ask), documentGone: () => at.documentGone() } } : {}), holdSends };
+    return { ...(at ? { capture: { ask: (asked) => ask(at, asked), documentGone } } : {}), holdSends };
   };
 
   return {
     spec,
-    answer: (ask, stillThere) => captureAnswer(spec().capture, ask, stillThere),
+    answer: (asked, stillThere) => captureAnswer(spec().capture, asked, stillThere),
     held: (message, asked) => heldMessage({ holdSends }, message, asked),
     drawn: (given) => {
-      door?.documentGone();
+      documentGone();
       offers = given.offers && open() !== undefined;
       used ||= given.used;
     },
-    documentGone: () => door?.documentGone(),
+    documentGone,
     async order(order) {
       switch (order.do) {
         case "allow": return desk?.allow();
@@ -146,6 +169,7 @@ export function cardCapture(host: Host): CardCapture {
         case "front":
           front = order.front;
           door?.show(front);
+          if (front) { opened = true; answerEarly(true); }
           return;
         case "awake":
           awake = order.awake;

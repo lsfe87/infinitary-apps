@@ -141,7 +141,7 @@ const MESSAGES: Record<CaptureErrorName, string> = {
   AbortError: "The capture ended while it was starting", // i18n-exempt: read by a card's code
 };
 
-function refusal(name: CaptureErrorName, constraint?: string): CaptureRefusal {
+export function refusal(name: CaptureErrorName, constraint?: string): CaptureRefusal {
   return {
     ok: false,
     name,
