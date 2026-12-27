@@ -160,6 +160,10 @@ test("the captain starts a task from its record at critical memory pressure, onc
     await expect.poll(() => readings(app), { timeout: 60_000 }).toBeGreaterThan(compared + 2);
     await waitsForRoom(task, "critical");
 
+    // The record leaves on its Start, as on any start; Start now is read from it again.
+    await expect(card).toHaveCount(0);
+    await openRecord(page, task.key, detail.id);
+    await expect(card.locator('[data-record-next="start-anyway"]')).toBeVisible();
     await next.click();
     await card.locator("[data-record-start-anyway-confirm]").click();
     await expectState(task, "started");
