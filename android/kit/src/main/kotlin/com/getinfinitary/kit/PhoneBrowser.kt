@@ -12,8 +12,13 @@ import kotlin.math.min
  * A task's browser as its record's read carries it (`taskBrowserFactSchema`, src/shared/taskBrowser.ts). A field this
  * phone does not know changes nothing; the iPhone's twin is `PhoneBrowserFact`.
  */
-class PhoneBrowserFact private constructor(val value: JsonElement) {
-    override fun equals(other: Any?): Boolean = other is PhoneBrowserFact && other.value == value
+class PhoneBrowserFact private constructor(
+    val value: JsonElement,
+    /** The person confirmed the hold it shows on this phone ([PhoneBrowserHolds]). */
+    private val confirmed: Boolean = false,
+) {
+    internal fun confirmed(on: Boolean) = PhoneBrowserFact(value, on)
+    override fun equals(other: Any?): Boolean = other is PhoneBrowserFact && other.value == value && other.confirmed == confirmed
     override fun hashCode(): Int = value.hashCode()
 
     /** Which browser a take, an answer or a return is about, so a stale screen never moves a newer one. */
@@ -38,7 +43,12 @@ class PhoneBrowserFact private constructor(val value: JsonElement) {
     val site: String get() = value["site"].text ?: ""
     val url: String get() = value["url"].text ?: ""
     val control: String? get() = if (open) value["control"].text else null
-    val held: Boolean get() = control == "captain"
+    /** The person's, to use on this phone. */
+    val held: Boolean get() = control == "captain" && confirmed
+    /** The person's, by a take this phone has not confirmed. */
+    val heldElsewhere: Boolean get() = control == "captain" && !confirmed
+    /** Which of the person's holds of this browser it shows, from 1; null on a computer from before the count. */
+    internal val hold: Int? get() = value["hold"].whole
     /** The person's own click opened it on a page from the project, so there is no crewmate to hand it to. */
     val own: Boolean get() = value["own"].flag
     val kept: Boolean get() = value["kept"].flag
@@ -99,7 +109,7 @@ class PhoneBrowserFact private constructor(val value: JsonElement) {
         private val ADDRESS = Regex("""^([A-Za-z][A-Za-z0-9+.-]*)://(?:[^/?#@]*@)?(\[[^\]/?#]*]|[^:/?#]*)""")
 
         fun read(value: JsonElement?): PhoneBrowserFact? =
-            value?.takeIf { it["state"].text == "open" || it["state"].text == "stopped" }?.let(::PhoneBrowserFact)
+            value?.takeIf { it["state"].text == "open" || it["state"].text == "stopped" }?.let { PhoneBrowserFact(it) }
 
         /** An address's scheme and host, in small letters. */
         private fun addressOf(url: String): Pair<String, String>? =
@@ -138,7 +148,7 @@ object PhoneBrowserWords {
     fun notice(fact: PhoneBrowserFact, driver: String): String? {
         if (!fact.open) return null
         val site = fact.site
-        val held = driver == "captain"
+        val held = fact.held
         if (fact.value["unanswered"].flag) return when {
             fact.value["starting"].flag -> PhoneMessages.cardBrowserUnansweredStarting(site = site)
             driver == "crewmate" -> PhoneMessages.cardBrowserUnansweredWorking(site = site)

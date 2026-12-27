@@ -219,6 +219,7 @@ Os apps do Infinitary para iPhone, iPad e Android também mostram o navegador de
 Aperte o botão de um cartão de pedido, como “Abrir o navegador e fazer login”, ou **Abrir navegador** em um cartão, ou escolha **Navegador** no registro da tarefa.
 
 Cada vez que você assume o controle, o celular pede antes o Face ID, a sua digital ou o seu código.
+Se você assumiu o controle em outra tela, o celular mostra a página e pede isso uma vez antes de você poder usá-la ali.
 Depois a página se ajusta ao seu celular:
 
 - toque para apertar, arraste com um dedo para rolar e faça o movimento de pinça para ampliar a imagem;

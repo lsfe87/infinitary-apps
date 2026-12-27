@@ -248,6 +248,7 @@ struct PhoneBrowserScreen: View {
                 }
             }.padding(.horizontal, PhoneTheme.space4)
         } else if let told = PhoneBrowserWords.told(fact) { line(told, id: "browser-told") }
+        if fact.heldElsewhere { line(PhoneMessages.phoneBrowserHeldElsewhere(), id: "browser-elsewhere") }
         if fact.held && !fact.own { line(PhoneMessages.cardBrowserCrewmateCannotSee(), id: "browser-hidden") }
     }
 
@@ -507,17 +508,14 @@ private struct PhoneBrowserDialogView: View {
 private struct PhoneBrowserCardSheet: View {
     let card: PhoneCard
     let session: ReadOnlySession
-    @State private var host: CardWebHost
+    /// Made as the sheet appears: the page behind draws this view anew with each picture, and a body made in `init` would
+    /// join the card's draft every time.
+    @State private var host: CardWebHost?
     @State private var sending = false
     @State private var problem: String?
     @FocusState private var typing: Bool
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
-
-    init(card: PhoneCard, session: ReadOnlySession) {
-        self.card = card; self.session = session
-        _host = State(initialValue: PhoneCardPane.bodyHost(card, session, session.cardDrafts.fill(card.id)))
-    }
 
     private var words: Binding<String> {
         Binding(get: { session.cardDrafts.words[card.id] ?? "" }, set: { session.cardDrafts.type(card.id, words: $0) })
@@ -528,7 +526,10 @@ private struct PhoneBrowserCardSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: PhoneTheme.space4) {
                     Text(card.title).font(PhoneFont.title).foregroundStyle(PhoneTheme.text).accessibilityAddTraits(.isHeader)
-                    CardWebView(host: host).frame(height: host.height)
+                    if let host {
+                        CardWebView(host: host).frame(height: host.height)
+                            .accessibilityElement(children: .contain).accessibilityIdentifier("browser-card-body")
+                    }
                     PhoneCardThread(messages: PhoneCardPane.messages(card, session), working: false)
                 }.padding(PhoneTheme.space4).frame(maxWidth: PhoneColumn.width).frame(maxWidth: .infinity)
             }
@@ -542,9 +543,14 @@ private struct PhoneBrowserCardSheet: View {
         }
         .phoneSheetSurface()
         .presentationBackground(PhoneTheme.panel)
-        .onAppear { host.onLink = { openURL($0) } }
+        .onAppear {
+            guard host == nil else { return }
+            let made = PhoneCardPane.bodyHost(card, session, session.cardDrafts.fill(card.id))
+            made.onLink = { openURL($0) }
+            host = made
+        }
         .onChange(of: typing) { _, holds in session.cardDrafts.typing(card.id, holds) }
-        .onDisappear { session.cardDrafts.typing(card.id, false); host.close() }
+        .onDisappear { session.cardDrafts.typing(card.id, false); host?.close(); host = nil }
         .task { await session.follow { try? await session.readThread(card.id) } }
     }
 
@@ -563,7 +569,7 @@ private struct PhoneBrowserCardSheet: View {
 
     private func send() {
         let text = words.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, text.utf16.count <= PhoneLimits.reply else { return }
+        guard let host, !text.isEmpty, text.utf16.count <= PhoneLimits.reply else { return }
         sending = true; problem = nil
         Task {
             defer { sending = false }
@@ -607,6 +613,10 @@ struct PhoneBrowserTab: View {
                 }
                 if let notice = PhoneBrowserWords.notice(fact, driver: page.driver) {
                     Text(notice).font(PhoneFont.summary).foregroundStyle(PhoneTheme.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                if fact.heldElsewhere {
+                    Text(PhoneMessages.phoneBrowserHeldElsewhere()).font(PhoneFont.summary).foregroundStyle(PhoneTheme.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 if let refusal = page.refusal {
                     Text(refusal).font(PhoneFont.summary).foregroundStyle(PhoneTheme.warning).fixedSize(horizontal: false, vertical: true)

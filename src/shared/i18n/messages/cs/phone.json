@@ -72,6 +72,7 @@
   "phoneAskedRepliedOn": "Vaše odpověď na kartě „{card}“",
   "phoneAskedSaid": "Vaše zpráva",
   "phoneBrowserConfirm": "Převzít ovládání prohlížeče tohoto úkolu",
+  "phoneBrowserHeldElsewhere": "Tuto stránku už ovládáte. Chcete-li ji používat i tady, stiskněte Převzít ovládání a potvrďte, že jste to vy.",
   "phoneBrowserNoLock": "Než převezmete ovládání prohlížeče úkolu, nastavte na tomto telefonu nebo tabletu kód.",
   "phoneBrowserNotConfirmed": "Nepotvrzeno. Prohlížeč zůstává, jak byl.",
   "phoneBrowserOutOfReach": "{computer} není v dosahu. Stránka se tu znovu zobrazí, jakmile odpoví.",

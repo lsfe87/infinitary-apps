@@ -70,6 +70,7 @@
   "phoneAskedRepliedOn": "Respondiste en «{card}»",
   "phoneAskedSaid": "Dijiste",
   "phoneBrowserConfirm": "Tomar el control del navegador de esta tarea",
+  "phoneBrowserHeldElsewhere": "Ya tienes el control de esta página. Para usarla también aquí, pulsa Tomar el control y confirma que eres tú.",
   "phoneBrowserNoLock": "Configura un código en este teléfono o tableta antes de tomar el control del navegador de una tarea.",
   "phoneBrowserNotConfirmed": "No se confirmó. El navegador sigue como estaba.",
   "phoneBrowserOutOfReach": "{computer} está fuera de alcance. La página volverá a aparecer aquí cuando responda.",

@@ -31,7 +31,8 @@ import kotlin.math.abs
  * installed on the computer that runs the part (tests/helpers/phoneBrowser.ts); the emulator's screen lock PIN stands in
  * for a person's. Completion: with no screen lock, or a question backed out of, nothing that takes the page reaches the
  * computer; the page is laid out for the phone while the person holds it and at 1280 by 800 otherwise; the site was given
- * the right words, those still being composed too; a page's dialog and a site's ask take either answer; the recent apps
+ * the right words, those still being composed too; a page taken on another screen is only watched until the person
+ * confirms once; a page's dialog and a site's ask take either answer; the recent apps
  * show none of the page, pictures stop while the app is away and control stays; the crewmate is woken once by Return control;
  * an older computer says to update.
  */
@@ -214,6 +215,30 @@ class BrowserJourney : SecretsJourney() {
         val kept = browserState()
         assertEquals("$kept", before, takes(kept))
         assertFalse("$kept", kept.getBoolean("held"))
+
+        // Taken on another screen, the page is watched until the person confirms here, once.
+        home("browser-taken-elsewhere")
+        requireVisible(By.res("browser-elsewhere"), "that this phone has not taken the page", 20_000)
+        assertFalse("Return control before a confirmation here", device.hasObject(By.res("browser-return")))
+        drawn(PAGE)
+        picture("browser-held-elsewhere")
+        night(true)
+        requireVisible(By.res("browser-elsewhere"), "the same words in the dark look", 20_000)
+        drawn(PAGE)
+        picture("browser-held-elsewhere-dark")
+        night(false)
+        requireVisible(By.res("browser-elsewhere"), "the same words back in the light look", 20_000)
+        val watched = browserState()
+        assertTrue("$watched", watched.getBoolean("held"))
+        assertEquals("$watched", 1280, watched.getJSONObject("page").getInt("width"))
+        tap(By.res("browser-take"))
+        answerScreenLock()
+        requireVisible(By.res("browser-return"), "Return control after a confirmation here", 20_000)
+        page("laid out for this phone after a confirmation here") { fits(it) }
+        tap(By.res("browser-close"))
+        if (!waitForGone(PAGE, 10_000)) fail("The page stayed after Close\n${dump()}")
+        reveal("card-browser").tapWhenStill()
+        requireVisible(By.res("browser-return"), "Return control with no second question", 20_000)
 
         // Stopped, it says so and offers to open again.
         tap(By.res("browser-menu"))

@@ -219,6 +219,7 @@ Auch die Infinitary-Apps für iPhone, iPad und Android zeigen den Browser einer 
 Drück die Schaltfläche einer Anfragekarte, etwa „Browser öffnen und anmelden“, oder **Browser öffnen** auf einer Karte, oder wähl **Browser** im Protokoll der Aufgabe.
 
 Jedes Mal, wenn du die Kontrolle übernimmst, fragt dein Telefon zuerst nach Face ID, deinem Fingerabdruck oder deinem Code.
+Wenn du die Kontrolle auf einem anderen Bildschirm übernommen hast, zeigt dein Telefon die Seite und fragt einmal, bevor du sie dort benutzen kannst.
 Danach passt sich die Seite an dein Telefon an:
 
 - Tipp, um etwas zu drücken, zieh mit einem Finger, um zu scrollen, und zieh zwei Finger auseinander, um das Bild zu vergrößern;

@@ -16,7 +16,8 @@ import org.junit.Test
 /**
  * A task's browser on the phone (outside request #1382: sign in to a site from the phone alone, then give control back;
  * docs/android/task-browser.md). The captain's answer on its plan: "Ask for Face ID, a fingerprint or the passcode
- * each time". The iPhone's twin is `PhoneBrowserTests`.
+ * each time"; and for a page a take on another screen holds, "Ask once, when this phone opens a page it did not take".
+ * The iPhone's twin is `PhoneBrowserTests`.
  */
 class PhoneBrowserTest {
     /** A computer that answers yes to everything and keeps what it was asked, in order. */
@@ -58,10 +59,17 @@ class PhoneBrowserTest {
         putAll(more)
     }))
     private fun fact(control: String?, vararg more: Pair<String, Any?>): PhoneBrowserFact =
-        PhoneBrowserFact.read(detail(control, *more)["browser"]) ?: error("The browser's fact reads")
+        PhoneBrowserFact.read(detail(control, *more)["browser"])?.confirmed(true) ?: error("The browser's fact reads")
 
-    private suspend fun CoroutineScope.shown(computer: Computer, answers: () -> Answer = { Answer.Yes }): PhoneBrowserPage =
-        PhoneBrowserPage("t1", computer, PhoneBrowserGate { answers() }, this).also { it.show("screen") }
+    /** The page on the phone's screen, whose hold the person confirmed here unless [confirmed] is false. */
+    private suspend fun CoroutineScope.shown(computer: Computer, confirmed: Boolean = true): PhoneBrowserPage {
+        val holds = PhoneBrowserHolds()
+        if (confirmed) holds.confirm("t1", PhoneBrowserFact.Handle("s1", 1))
+        return PhoneBrowserPage("t1", computer, PhoneBrowserGate { Answer.Yes }, holds, this).also { it.show("screen") }
+    }
+
+    /** What a computer answers a request card's open-browser press. */
+    private val pressed = json(mapOf("effect" to mapOf("target" to "browser", "browser" to mapOf("taskId" to "t1", "session" to "s1", "generation" to 1))))
 
     private val PhoneBrowserPage.refusal: String? get() = state.value.refusal
 
@@ -72,19 +80,19 @@ class PhoneBrowserTest {
      */
     @Test fun nothingTakesAPageWithoutAFreshConfirmation() = runTest {
         val kinds = listOf(Answer.Yes, Answer.No, Answer.NoLock)
-        val pressed = json(mapOf("effect" to mapOf("target" to "browser", "browser" to mapOf("taskId" to "t1"))))
         for (order in 0 until 7776) {
             val picks = listOf(1, 6, 36, 216, 1296).map { order / it % 6 }
             val answers = picks.map { kinds[it % 3] }
             val computer = Computer(detail("waiting"))
             var asks = 0
             val gate = PhoneBrowserGate { answers[asks++] }
-            val page = PhoneBrowserPage("t1", computer, gate, this).also { it.show("screen") }
+            val holds = PhoneBrowserHolds()
+            val page = PhoneBrowserPage("t1", computer, gate, holds, this).also { it.show("screen") }
             answers.forEachIndexed { at, answer ->
                 val before = computer.asked.count { it.startsWith("take") }
                 var refusal: String? = null
                 if (picks[at] < 3) { page.takeControl(); refusal = page.refusal } else try {
-                    assertEquals("press $at of $picks", "t1", gate.openBrowser { computer.asked += "take by card"; pressed })
+                    assertEquals("press $at of $picks", "t1", gate.openBrowser(holds) { computer.asked += "take by card"; pressed })
                 } catch (refused: PhoneError) { refusal = refused.message }
                 assertEquals("each press asks once: $picks", at + 1, asks)
                 assertEquals("press $at of $picks", if (answer == Answer.Yes) 1 else 0, computer.asked.count { it.startsWith("take") } - before)
@@ -97,10 +105,15 @@ class PhoneBrowserTest {
         }
     }
 
-    /** The rule: the person's touches, keys, addresses and answers reach a page only while they hold it and look at it. */
+    /**
+     * The rule: the person's touches, keys, addresses and answers reach a page only while they hold it, confirmed that hold
+     * on this phone, and look at it.
+     */
     @Test fun onlyAHeldPageOnTheScreenTakesInput() = runTest {
+        val held = detail("captain", "ask" to mapOf("id" to 4, "kind" to "camera"))
         val states = listOf(
-            Triple("held", detail("captain", "ask" to mapOf("id" to 4, "kind" to "camera")), true),
+            Triple("held", held, true),
+            Triple("held elsewhere", held, false),
             Triple("crewmate", detail(null), false),
             Triple("waiting", detail("waiting"), false),
             Triple("taking", detail("taking"), false),
@@ -110,7 +123,7 @@ class PhoneBrowserTest {
         val point = PhoneBrowserPoint(10.0, 10.0)
         for ((name, detail, holds) in states) for (looking in listOf(true, false)) for (way in 0 until 7) {
             val computer = Computer(detail)
-            val page = shown(computer)
+            val page = shown(computer, confirmed = name != "held elsewhere")
             if (!looking) page.hide("screen")
             computer.asked.clear()
             when (way) {
@@ -129,6 +142,66 @@ class PhoneBrowserTest {
         }
     }
 
+    /**
+     * The captain's choice: a page this phone did not take asks once. Until then it is watched at its own size and asks
+     * nothing of the person but to confirm; coming back to it asks nothing more, and another hold asks again.
+     */
+    @Test fun aPageThisPhoneDidNotTakeAsksOnce() = runTest {
+        val ask = "ask" to mapOf("id" to 4, "kind" to "camera")
+        for (counted in listOf(true, false)) {
+            fun held(hold: Int) = if (counted) detail("captain", ask, "hold" to hold) else detail("captain", ask)
+            val computer = Computer(held(1))
+            val holds = PhoneBrowserHolds()
+            var asks = 0
+            var answer = Answer.No
+            suspend fun open(): PhoneBrowserPage = PhoneBrowserPage("t1", computer, PhoneBrowserGate { asks += 1; answer }, holds, this).also {
+                it.show("screen")
+                it.fits(390.0, 620.0)
+            }
+            fun watchedOnly(why: String, page: PhoneBrowserPage) {
+                val fact = page.state.value.fact ?: error("$why: no fact")
+                assertTrue("$why, counted $counted", fact.heldElsewhere && !page.held)
+                assertNull("$why, counted $counted", PhoneBrowserWords.question(fact))
+                assertEquals("$why, counted $counted", "captain", page.state.value.driver)
+            }
+            val first = open()
+            watchedOnly("opened", first)
+            assertEquals(0, asks)
+            assertEquals(listOf("watch"), computer.asked)
+            first.takeControl()
+            watchedOnly("a no changes nothing", first)
+            assertEquals(1, asks)
+            assertEquals(listOf("watch"), computer.asked)
+            answer = Answer.Yes
+            first.takeControl()
+            assertTrue(first.held)
+            assertEquals(2, asks)
+            assertEquals(listOf("watch", "take s1 1", "size 390x620"), computer.asked)
+            assertEquals(4, first.state.value.fact?.let(PhoneBrowserWords::question)?.id)
+
+            // Its screen closed and opened again, as after leaving for a code.
+            first.hide("screen")
+            val again = open()
+            assertTrue(again.held)
+            assertEquals(2, asks)
+
+            // Returned and taken again on another screen while this phone showed something else.
+            again.hide("screen")
+            if (!counted) { computer.detail = detail(null); again.refresh() }
+            computer.detail = held(2)
+            watchedOnly("another hold", open())
+
+            // A request card's own press is a take of this phone's, read first while the crewmate's action still runs.
+            PhoneBrowserGate { Answer.Yes }.openBrowser(holds) { pressed }
+            computer.detail = detail("taking")
+            val taken = open()
+            assertFalse(taken.held)
+            computer.detail = held(3)
+            taken.refresh()
+            assertTrue(taken.held)
+        }
+    }
+
     /** The plan: watching keeps the page's own size, control lays it out for the phone, and leaving the app keeps control. */
     @Test fun onlyAHeldPageIsLaidOutForThePhone() = runTest {
         val computer = Computer(detail(null))
@@ -136,14 +209,14 @@ class PhoneBrowserTest {
         page.fits(390.0, 620.0)
         assertEquals(listOf("watch"), computer.asked)
         computer.detail = detail("captain")
-        page.refresh()
-        assertEquals(listOf("watch", "size 390x620"), computer.asked)
+        page.takeControl()
+        assertEquals(listOf("watch", "take s1 1", "size 390x620"), computer.asked)
         page.hide("screen")
-        assertEquals(listOf("watch", "size 390x620", "unwatch"), computer.asked)
+        computer.asked.clear()
         assertTrue(page.held)
         assertNull(page.picture.value)
         page.show("screen")
-        assertEquals(listOf("watch", "size 390x620", "unwatch", "watch", "size 390x620"), computer.asked)
+        assertEquals(listOf("watch", "size 390x620"), computer.asked)
         computer.detail = detail("waiting")
         page.refresh()
         assertEquals("size own", computer.asked.last())
@@ -211,6 +284,8 @@ class PhoneBrowserTest {
             computer.detail = detail(control, "canHide" to true, "url" to "https://accounts.example.com/keys")
             page.refresh()
         }
+        page.takeControl()
+        assertTrue(page.held)
         assertFalse("a new hold starts without it", page.state.value.hidePage)
     }
 

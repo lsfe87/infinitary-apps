@@ -281,6 +281,7 @@ class PhoneSession(
      * to update it.
      */
     val homePacesBrowsers: StateFlow<Boolean> = _homePacesBrowsers.asStateFlow()
+    private val browserHolds = PhoneBrowserHolds()
     /** The browser pages shown now, one for each task, which hear its pictures; a page no screen holds goes. */
     private val browserPages = mutableMapOf<String, WeakReference<PhoneBrowserPage>>()
     private val _cardLinks = MutableStateFlow<PhoneCardLinks.View?>(null)
@@ -1321,7 +1322,7 @@ class PhoneSession(
     fun browserPage(task: String, gate: PhoneBrowserGate): PhoneBrowserPage {
         browserPages[task]?.get()?.let { return it }
         browserPages.values.removeAll { it.get() == null }
-        return PhoneBrowserPage(task, browsers, gate, scope).also { browserPages[task] = WeakReference(it) }
+        return PhoneBrowserPage(task, browsers, gate, browserHolds, scope).also { browserPages[task] = WeakReference(it) }
     }
 
     /**
@@ -1329,7 +1330,7 @@ class PhoneSession(
      * so it shows no choice made.
      */
     suspend fun pressOpenBrowser(args: List<JsonElement>, gate: PhoneBrowserGate): String? =
-        gate.openBrowser { change(PhoneCardRequest.`act`, args) }
+        gate.openBrowser(browserHolds) { change(PhoneCardRequest.`act`, args) }
 
     /**
      * A change shown at the tap: `kind` is drawn over the computer's snapshot at once and kept until the computer's own

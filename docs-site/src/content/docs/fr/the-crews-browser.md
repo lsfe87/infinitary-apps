@@ -219,6 +219,7 @@ Les apps Infinitary pour iPhone, iPad et Android affichent aussi le navigateur d
 Appuyez sur le bouton d’une carte de demande, comme « Ouvrir le navigateur et se connecter », ou sur **Ouvrir le navigateur** sur une carte, ou choisissez **Navigateur** dans le dossier de la tâche.
 
 Chaque fois que vous prenez le contrôle, votre téléphone demande d’abord Face ID, votre empreinte ou votre code.
+Si vous avez pris le contrôle sur un autre écran, votre téléphone affiche la page et le demande une fois avant que vous puissiez l’y utiliser.
 La page s’adapte ensuite à votre téléphone :
 
 - touchez pour appuyer, faites glisser un doigt pour défiler et pincez pour agrandir l’image ;

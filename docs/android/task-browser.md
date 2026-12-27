@@ -6,6 +6,7 @@ Android's own parts of it:
 
 - **The check before each take** is the system's question for a fingerprint, a face or the screen lock, of any strength the phone keeps (`ApprovalStore`).
   A phone with no screen lock says to set one, and asks nothing of the computer.
+  A page taken on another screen asks the same question once before it can be used here.
 - **Typing** goes through the view's own input connection, so the phone's keyboard commits whole words to the page; the field's kind picks the keyboard and what the phone's password app may fill.
   It asks the keyboard for no suggestions and no learning.
 - **The address** opens over the site's name with the whole of it selected, so typing replaces it.

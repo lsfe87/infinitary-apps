@@ -66,6 +66,7 @@
   "phoneAskedRepliedOn": "你在「{card}」上回覆",
   "phoneAskedSaid": "你說了",
   "phoneBrowserConfirm": "取得這項任務瀏覽器的控制權",
+  "phoneBrowserHeldElsewhere": "這個頁面已由你操作。若也要在這裡使用，請按「取得控制權」並確認是你本人。",
   "phoneBrowserNoLock": "請先在這支手機或平板電腦上設定密碼，再取得任務瀏覽器的控制權。",
   "phoneBrowserNotConfirmed": "未確認。瀏覽器維持原樣。",
   "phoneBrowserOutOfReach": "無法連線到 {computer}。它一回應，頁面就會再次顯示在這裡。",

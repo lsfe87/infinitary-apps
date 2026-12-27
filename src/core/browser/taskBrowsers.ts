@@ -454,6 +454,7 @@ export class TaskBrowsers {
       ...(browser.request ? { request: browser.request } : {}),
       ...(browser.returns > 0 ? { returned: true as const } : {}),
       ...(browser.captains ? { own: true as const } : {}),
+      ...(browser.control === "captain" ? { hold: browser.returns + 1 } : {}),
       ...(browser.control === "captain" && !browser.captains ? { canHide: true as const } : {}),
       ...(browser.saved.size > 0
         ? { saved: [...browser.saved.keys()].slice(-SAVED_SIGN_INS_PER_TASK) }

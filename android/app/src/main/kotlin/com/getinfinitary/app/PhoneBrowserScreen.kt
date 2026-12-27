@@ -513,6 +513,7 @@ private fun Lines(page: PhoneBrowserPage, fact: PhoneBrowserFact, state: PhoneBr
             if (question.allows) PhoneButton(PhoneMessages.`cardBrowserAllowOnce`(), primary = true, enabled = enabled, tag = "browser-allow") { answer("allow") }
         }
     } else PhoneBrowserWords.told(fact)?.let { line(it, "browser-told") }
+    if (fact.heldElsewhere) line(PhoneMessages.`phoneBrowserHeldElsewhere`(), "browser-elsewhere")
     if (fact.held && !fact.own) line(PhoneMessages.`cardBrowserCrewmateCannotSee`(), "browser-hidden")
 }
 
@@ -845,6 +846,7 @@ internal fun PhoneBrowserTab(session: PhoneSession, task: String, covered: Boole
                 else TakeButton(state, changes) { session.launch { page.takeControl(); if (page.held) open() } }
             }
             PhoneBrowserWords.notice(fact, state.driver)?.let { Text(it, style = quiet, color = palette.secondary) }
+            if (fact.heldElsewhere) Text(PhoneMessages.`phoneBrowserHeldElsewhere`(), style = quiet, color = palette.secondary)
             state.refusal?.let { Text(it, style = quiet, color = palette.warning, modifier = Modifier.testTag("browser-refusal")) }
             val shape by remember(page) { page.picture.map { it?.let { shown -> (shown.width / shown.height).toFloat() } }.distinctUntilChanged() }.collectAsState(null)
             val label = if (state.held) PhoneMessages.`cardBrowserPageYours`(`site` = fact.site) else PhoneMessages.`cardBrowserPageWatching`(`site` = fact.site)

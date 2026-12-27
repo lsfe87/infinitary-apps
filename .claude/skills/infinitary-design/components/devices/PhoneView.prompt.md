@@ -204,6 +204,7 @@ Using a signed-in site is a normal choice sent to that computer, not a request t
 
 **A task's browser** (INF-18544, "Part 2") covers the whole screen, from a request card's own button, a card's strip or the record's Browser tab.
 Taking control asks for Face ID, a fingerprint or the passcode each time, before anything is sent.
+A page the captain took on another screen keeps the violet row and its size, with an outlined Take control and a line above the page (`phoneBrowserHeldElsewhere`) that says to press it to use the page here too.
 Its bar holds Close, the site in the headline face and a `•••` menu; the site opens the address field while the captain holds the page.
 The row under it holds the driver's dot and words on the desktop's tint (`../cards/TaskBrowser.prompt.md`), violet while the captain holds the page and ember while the crewmate waits for help, with the keyboard button while the captain holds it, and Take control or Return control at its end.
 Take control is filled only while the crewmate waits; otherwise it is outlined, on the whole screen and in the record's Browser tab, where Open browser stands beside it.

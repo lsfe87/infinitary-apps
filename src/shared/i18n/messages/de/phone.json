@@ -68,6 +68,7 @@
   "phoneAskedRepliedOn": "Du hast auf „{card}“ geantwortet",
   "phoneAskedSaid": "Du hast gesagt",
   "phoneBrowserConfirm": "Die Kontrolle über den Browser dieser Aufgabe übernehmen",
+  "phoneBrowserHeldElsewhere": "Du hast bereits die Steuerung dieser Seite. Um sie auch hier zu benutzen, drücke „Kontrolle übernehmen“ und bestätige, dass du es bist.",
   "phoneBrowserNoLock": "Richte auf diesem Telefon oder Tablet einen Code ein, bevor du die Kontrolle über den Browser einer Aufgabe übernimmst.",
   "phoneBrowserNotConfirmed": "Nicht bestätigt. Der Browser bleibt, wie er war.",
   "phoneBrowserOutOfReach": "{computer} ist nicht erreichbar. Die Seite erscheint hier wieder, sobald eine Antwort kommt.",

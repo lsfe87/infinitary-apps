@@ -5,6 +5,7 @@ import Observation
 @MainActor @Observable final class PhoneBrowserPages {
     /// The computer paces a task's browser for this phone (docs/ios.md, "A task's browser"); without it the phone says to update it.
     var paced = false
+    @ObservationIgnored let holds = PhoneBrowserHolds()
     /// The pages shown now, one for each task, which hear its pictures.
     @ObservationIgnored private let pages = NSMapTable<NSString, PhoneBrowserPage>.strongToWeakObjects()
 
@@ -20,7 +21,7 @@ extension ReadOnlySession: PhoneBrowserLink {
     /// The one page of a task's browser on this phone, which the record's tab and the full screen both show.
     public func browserPage(_ task: String, gate: PhoneBrowserGate) -> PhoneBrowserPage {
         if let page = browsers.shown(task) { return page }
-        let page = PhoneBrowserPage(taskID: task, link: self, gate: gate)
+        let page = PhoneBrowserPage(taskID: task, link: self, gate: gate, holds: browsers.holds)
         browsers.show(page, for: task)
         return page
     }
@@ -52,6 +53,6 @@ extension ReadOnlySession: PhoneBrowserLink {
     /// A request card's open-browser press: it takes control on the computer and leaves the card up until Return
     /// control, so it shows no choice made.
     public func pressOpenBrowser(_ args: [PhoneJSON], gate: PhoneBrowserGate) async throws -> String? {
-        try await gate.openBrowser { try await self.ask(.act, args) }
+        try await gate.openBrowser(browsers.holds) { try await self.ask(.act, args) }
     }
 }

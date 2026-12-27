@@ -7,7 +7,7 @@ extension PhoneJourney {
     /// code, in the Google Chrome installed on the computer that runs the part (tests/helpers/phoneBrowser.ts).
     /// Completion: with the phone's question backed out of or an unknown face nothing that takes the page reaches the computer; the page is
     /// laid out for the phone while the person holds it and at 1280 by 800 otherwise; the site was given the right
-    /// words; a page's dialog and a site's ask take either answer; the app switcher shows none of the page, pictures stop
+    /// words; a page taken on another screen is only watched here until the person confirms once; a page's dialog and a site's ask take either answer; the app switcher shows none of the page, pictures stop
     /// while the app is away and control stays; the crewmate is woken once by Return control; an
     /// older computer says to update.
     func testSignInFromTheTasksBrowser() async throws {
@@ -122,9 +122,11 @@ extension PhoneJourney {
             tapOnPhone(app.buttons["browser-card"])
             let reply = app.descendants(matching: .any).matching(identifier: "browser-card-reply").firstMatch
             XCTAssertTrue(reply.waitForPresence(timeout: 10), app.debugDescription)
-            let steps = app.webViews.staticTexts["The harbour site asks for your password and the code it texts you."].firstMatch
+            // The card under the page holds the same words, so only the sheet's own body counts.
+            let steps = app.descendants(matching: .any).matching(identifier: "browser-card-body").firstMatch
+                .staticTexts["The harbour site asks for your password and the code it texts you."].firstMatch
             XCTAssertTrue(steps.waitForPresence(timeout: 20), app.debugDescription)
-            _ = waitForRedraw(reply, from: nil)
+            _ = waitForRedraw(steps, from: nil)
             picture("browser-card-sheet" + look)
             tapOnPhone(app.buttons["browser-card-close"])
             XCTAssertTrue(reply.waitForAbsence(timeout: 10), app.debugDescription)
@@ -193,6 +195,26 @@ extension PhoneJourney {
         let kept = try await browserState()
         XCTAssertEqual(browserTakes(kept), before, "\(kept)")
         XCTAssertEqual(kept["held"] as? Bool, false, "\(kept)")
+
+        // Taken on another screen, the page is watched until the person confirms here, once.
+        let elsewhere = app.staticTexts["browser-elsewhere"]
+        _ = try await home("browser-taken-elsewhere")
+        XCTAssertTrue(elsewhere.waitForPresence(timeout: 20), app.debugDescription)
+        XCTAssertFalse(app.buttons["browser-return"].exists, app.debugDescription)
+        try await bothLooks("browser-held-elsewhere", elsewhere)
+        let watched = try await browserState()
+        XCTAssertEqual(watched["held"] as? Bool, true, "\(watched)")
+        XCTAssertEqual((watched["page"] as? [String: Any])?["width"] as? Int, 1280, "\(watched)")
+        tapOnPhone(app.buttons["browser-take"], repeatDiscarded: false)
+        _ = try await home("face-in-view")
+        XCTAssertTrue(app.buttons["browser-return"].waitForPresence(timeout: 20), app.debugDescription)
+        _ = try await home("face-away")
+        let mine = try await browserPage { self.fits($0, page.frame) }
+        XCTAssertTrue(fits(mine, page.frame), "\(mine) for \(page.frame)")
+        tapOnPhone(app.buttons["browser-close"])
+        XCTAssertTrue(page.waitForAbsence(timeout: 10), app.debugDescription)
+        reveal(strip); tapOnPhone(strip)
+        XCTAssertTrue(app.buttons["browser-return"].waitForPresence(timeout: 20), app.debugDescription)
 
         // Stopped, it says so and offers to open again.
         tapOnPhone(app.buttons["browser-menu"])

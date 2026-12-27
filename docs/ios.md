@@ -1783,6 +1783,7 @@ The page's own dialog comes up as the desktop's does, and a request card's steps
 Return control opens a sheet with the desktop's question about later tasks, Hide this page when the page offers it, and the return notice.
 
 One finger scrolls the page, a pinch zooms the picture and two fingers move a zoomed one; a tap presses there, and a long press offers iOS's own Copy, Paste and Select All.
+A page the captain took on another screen shows as watched, with a line saying so, until Take control is confirmed here once.
 A focused field raises a hidden text field whose content type follows the field's kind,
 so iOS offers saved passwords and texted codes;
 it neither corrects nor predicts,
@@ -1797,7 +1798,8 @@ Nothing of a page or of what is typed is written to disk, the log or a report.
 `PhoneBrowserTests` holds the rules:
 no take without a fresh confirmation,
 in every order of five presses from either door, a request card's own press among them;
-no input to a page the captain does not hold or is not looking at;
+no input to a page the captain does not hold, has not confirmed on this phone or is not looking at;
+one question for a page taken on another screen;
 and a touch on the drawn page landing on that same place of the page at any zoom.
 The `browser` part (`PhoneJourney`) signs in to a local test site with a password and a code in Google Chrome,
 which `phone.yml` installs on a Mac that has none (`.github/actions/google-chrome`),

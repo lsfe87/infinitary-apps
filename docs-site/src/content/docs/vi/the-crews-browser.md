@@ -219,6 +219,7 @@ Các ứng dụng Infinitary cho iPhone, iPad và Android cũng hiện trình du
 Nhấn nút của thẻ yêu cầu, chẳng hạn “Mở trình duyệt và đăng nhập”, hoặc **Mở trình duyệt** trên một thẻ, hoặc chọn **Trình duyệt** trong hồ sơ của tác vụ.
 
 Mỗi lần bạn tiếp quản, điện thoại sẽ hỏi Face ID, vân tay hoặc mật mã của bạn trước.
+Nếu bạn đã tiếp quản trên màn hình khác, điện thoại sẽ hiện trang và hỏi một lần trước khi bạn có thể dùng trang ở đó.
 Sau đó trang được dàn lại cho vừa điện thoại:
 
 - chạm để nhấn, kéo bằng một ngón tay để cuộn, và chụm hoặc mở hai ngón tay để thu phóng hình;

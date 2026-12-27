@@ -219,6 +219,7 @@ The Infinitary apps for iPhone, iPad and Android show a task's browser too, so y
 Press a request card's button, such as "Open browser and sign in", or a card's **Open browser**, or choose **Browser** in the task's record.
 
 Each time you take control, your phone asks for Face ID, your fingerprint or your passcode first.
+If you took control on another screen, your phone shows the page and asks once before you can use it there.
 The page is then laid out for your phone:
 
 - tap to press, drag with one finger to scroll, and pinch to zoom the picture;

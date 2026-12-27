@@ -297,7 +297,7 @@ struct PhoneBrowserSurface: UIViewRepresentable {
         if !held, self.held { finish() }
         self.held = held
         self.wanted = held && wanted ? field?.kind ?? "text" : nil
-        if !held { text = "" }
+        if !held { empty() }
         guard !turning, held != hasKeys || self.wanted != kind else { return }
         turning = true
         // Letting the keys go inside a SwiftUI update, as the address field takes them, updates it again without end.
@@ -338,8 +338,15 @@ struct PhoneBrowserSurface: UIViewRepresentable {
     /// Words still being composed stay in the field until its keyboard commits them.
     @objc private func changed() {
         guard markedTextRange == nil, let text, !text.isEmpty else { return }
-        self.text = ""
+        empty()
         page?.send(PhoneBrowserInput.typed(text))
+    }
+    /// The keyboard hears of the clearing: without it iOS still holds the words already sent, and puts them back in place
+    /// of an accent that waits for its letter.
+    private func empty() {
+        inputDelegate?.textWillChange(self)
+        text = ""
+        inputDelegate?.textDidChange(self)
     }
     /// Words still being composed belong to the field they were typed for, so they go to the page before a tap, a hidden
     /// keyboard or Return control takes them past it.

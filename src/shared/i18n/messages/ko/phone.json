@@ -66,6 +66,7 @@
   "phoneAskedRepliedOn": "“{card}”에서 답장함",
   "phoneAskedSaid": "내가 말함",
   "phoneBrowserConfirm": "이 작업의 브라우저 제어 넘겨받기",
+  "phoneBrowserHeldElsewhere": "이 페이지는 이미 선장님이 조작 중이에요. 여기에서도 쓰려면 ‘제어 넘겨받기’를 누르고 본인임을 확인해 주세요.",
   "phoneBrowserNoLock": "작업의 브라우저 제어를 넘겨받기 전에 이 휴대폰이나 태블릿에 암호를 설정하세요.",
   "phoneBrowserNotConfirmed": "확인되지 않았어요. 브라우저는 그대로예요.",
   "phoneBrowserOutOfReach": "{computer}에 연결할 수 없어요. 응답하면 페이지가 여기에 다시 표시돼요.",

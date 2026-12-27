@@ -53,11 +53,39 @@ class PhoneBrowserGate(private val confirm: suspend () -> Answer) {
      * A request card's open-browser press, which is the take itself: [press] runs only after the check. Answers the task
      * whose page to show, or null when that browser was gone and the press answered the card instead.
      */
-    internal suspend fun openBrowser(press: suspend () -> JsonElement): String? {
+    internal suspend fun openBrowser(holds: PhoneBrowserHolds, press: suspend () -> JsonElement): String? {
         val answer = pass(press)
         answer["refusal"].text?.let { throw PhoneError.Refused(it) }
-        val effect = answer["effect"]
-        return if (effect["target"].text == "browser") effect["browser"]["taskId"].text else null
+        val browser = answer["effect"]["browser"]
+        val task = browser["taskId"].text?.takeIf { answer["effect"]["target"].text == "browser" } ?: return null
+        PhoneBrowserFact.Handle.of(browser)?.let { holds.confirm(task, it) }
+        return task
+    }
+}
+
+/**
+ * The holds the person confirmed on this phone. A page held by a take made on another screen is watched here until they
+ * confirm it once; the captain chose that. In memory alone, so closing the app forgets them and leaving it does not.
+ */
+class PhoneBrowserHolds {
+    private val confirmed = mutableMapOf<String, Pair<PhoneBrowserFact.Handle, Int?>>()
+
+    internal fun confirm(task: String, handle: PhoneBrowserFact.Handle) { confirmed[task] = handle to null }
+
+    /**
+     * Whether the person confirmed the hold this reading shows. The first reading of it after they did says which hold it
+     * is, and one that shows it over forgets it, so a page returned and taken again elsewhere asks again.
+     */
+    internal fun covers(task: String, fact: PhoneBrowserFact): Boolean {
+        val (handle, hold) = confirmed[task] ?: return false
+        // The take of a card's press may still wait for the crewmate's action.
+        if (fact.control == "taking" && fact.handle == handle) return false
+        if (fact.control != "captain" || fact.handle != handle || (hold != null && hold != fact.hold)) {
+            confirmed -= task
+            return false
+        }
+        confirmed[task] = handle to fact.hold
+        return true
     }
 }
 
@@ -70,6 +98,7 @@ class PhoneBrowserPage(
     val taskId: String,
     private val link: PhoneBrowserLink,
     private val gate: PhoneBrowserGate,
+    private val holds: PhoneBrowserHolds,
     private val scope: CoroutineScope,
 ) {
     data class State(
@@ -210,7 +239,7 @@ class PhoneBrowserPage(
 
     private suspend fun take(detail: JsonElement) {
         val was = fact
-        val now = PhoneBrowserFact.read(detail["browser"])
+        val now = PhoneBrowserFact.read(detail["browser"])?.let { it.confirmed(holds.covers(taskId, it)) }
         _state.update { it.copy(fact = now, driver = PhoneBrowserFact.driver(detail), read = true) }
         if (was?.url != now?.url) {
             val about = typed
@@ -248,10 +277,19 @@ class PhoneBrowserPage(
 
     // MARK: Control
 
-    /** Take control: this phone's check first, then the take of the browser the screen shows. */
+    /**
+     * Take control: this phone's check first, then the take of the browser the screen shows. A page the person already
+     * holds from another screen takes the same press, which the computer answers yes to.
+     */
     suspend fun takeControl() {
         val handle = fact?.takeIf { it.open && !it.held }?.handle ?: return
-        run { gate.pass { link.takeBrowser(taskId, handle) } }
+        run {
+            gate.pass {
+                holds.confirm(taskId, handle)
+                // A reading from before the take may have come meanwhile and forgotten it.
+                link.takeBrowser(taskId, handle).also { if (it["ok"].flag) holds.confirm(taskId, handle) }
+            }
+        }
     }
 
     /**

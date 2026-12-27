@@ -8,6 +8,10 @@ public struct PhoneBrowserFact: Equatable, Sendable {
         public let session: String, generation: Int
         public var payload: [String: Any] { ["session": session, "generation": generation] }
         public init(session: String, generation: Int) { self.session = session; self.generation = generation }
+        init?(_ value: PhoneJSON) {
+            guard let session = value["session"].text, let generation = value["generation"].numeric else { return nil }
+            self.init(session: session, generation: Int(generation))
+        }
     }
     public struct Page: Equatable, Sendable { public let site: String, title: String }
     public struct Ask: Equatable, Sendable { public let id: Int, kind: String, site: String, allowed: Bool }
@@ -15,6 +19,8 @@ public struct PhoneBrowserFact: Equatable, Sendable {
     public struct Reach: Equatable, Sendable { public let id: Int, site: String, port: String?, app: String?, allowed: Bool }
 
     public let value: PhoneJSON
+    /// The person confirmed the hold it shows on this phone (`PhoneBrowserHolds`).
+    var confirmed = false
 
     public init?(_ value: PhoneJSON) {
         guard ["open", "stopped"].contains(value["state"].text ?? "") else { return nil }
@@ -25,7 +31,12 @@ public struct PhoneBrowserFact: Equatable, Sendable {
     public var site: String { value["site"].text ?? "" }
     public var url: String { value["url"].text ?? "" }
     public var control: String? { open ? value["control"].text : nil }
-    public var held: Bool { control == "captain" }
+    /// The person's, to use on this phone.
+    public var held: Bool { control == "captain" && confirmed }
+    /// The person's, by a take this phone has not confirmed.
+    public var heldElsewhere: Bool { control == "captain" && !confirmed }
+    /// Which of the person's holds of this browser it shows, from 1; nil on a computer from before the count.
+    var hold: Int? { whole("hold") }
     /// The person's own click opened it on a page from the project, so there is no crewmate to hand it to.
     public var own: Bool { value["own"].flag }
     public var kept: Bool { value["kept"].flag }
@@ -33,10 +44,7 @@ public struct PhoneBrowserFact: Equatable, Sendable {
     public var page: Int { whole("page") ?? 1 }
     public var pages: [Page] { value["pages"].list.map { Page(site: $0["site"].text ?? "", title: $0["title"].text ?? "") } }
     public var stopped: String? { open ? nil : value["stopped"].text ?? "gone" }
-    public var handle: Handle? {
-        guard let session = value["session"].text, let generation = whole("generation") else { return nil }
-        return Handle(session: session, generation: generation)
-    }
+    public var handle: Handle? { Handle(value) }
     /// The site the return question names: the wider one its sign-in is kept under, else the page's own.
     public var ruleSite: String { value["keepAs"].text ?? site }
     /// The rule the return question starts at: a listed site's own, and Use it without asking for a new one.
@@ -114,7 +122,7 @@ public enum PhoneBrowserWords {
     /// The one line under the row: nothing answers there, an address the browser refuses, or Google's own refusal.
     public static func notice(_ fact: PhoneBrowserFact, driver: String) -> String? {
         guard fact.open else { return nil }
-        let site = fact.site, held = driver == "captain"
+        let site = fact.site, held = fact.held
         if fact.value["unanswered"].flag {
             if fact.value["starting"].flag { return PhoneMessages.cardBrowserUnansweredStarting(site: site) }
             return driver == "crewmate" ? PhoneMessages.cardBrowserUnansweredWorking(site: site) : PhoneMessages.cardBrowserUnansweredAsked(site: site)

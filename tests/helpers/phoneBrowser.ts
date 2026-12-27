@@ -301,6 +301,8 @@ function browserControls(
             ...{ email: EMAIL, password: PASSWORD, code: CODE },
           };
         }
+        case "POST browser-taken-elsewhere":
+          return core.services.browsers?.takeControl(taskId);
         case "GET browser-state": {
           const readings = await Promise.all(
             host.pages().map((page) => page.evaluate(PAGE_READING).catch(() => undefined)),

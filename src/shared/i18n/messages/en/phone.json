@@ -68,6 +68,7 @@
   "phoneAskedRepliedOn": "You replied on “{card}”",
   "phoneAskedSaid": "You said",
   "phoneBrowserConfirm": "Take control of this task's browser",
+  "phoneBrowserHeldElsewhere": "You already have control of this page. To use it here too, press Take control and confirm it is you.",
   "phoneBrowserNoLock": "Set a passcode on this phone or tablet before you take control of a task's browser.",
   "phoneBrowserNotConfirmed": "Not confirmed. The browser stays as it was.",
   "phoneBrowserOutOfReach": "{computer} is out of reach. The page shows here again once it answers.",

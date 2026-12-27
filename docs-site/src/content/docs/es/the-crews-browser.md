@@ -219,6 +219,7 @@ Las apps de Infinitary para iPhone, iPad y Android también muestran el navegado
 Presiona el botón de una tarjeta que te pide ayuda, como «Abrir el navegador e iniciar sesión», o **Abrir navegador** en una tarjeta, o elige **Navegador** en el registro de la tarea.
 
 Cada vez que tomas el control, tu teléfono te pide antes Face ID, tu huella o tu código.
+Si tomaste el control en otra pantalla, tu teléfono muestra la página y te lo pide una vez antes de que puedas usarla ahí.
 Después la página se adapta a tu teléfono:
 
 - toca para presionar, arrastra con un dedo para desplazarte y pellizca para ampliar la imagen;

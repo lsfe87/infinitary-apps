@@ -1026,6 +1026,15 @@ It opens from a request card's open-browser action, a card's door and the Browse
 - **Taking control** first asks for Face ID, a fingerprint or the device's passcode, afresh each time (the captain's choice `confirm_control` on INF-18544's plan).
   The check runs before Take control and before a request card's press, since that press itself takes the page (`PhoneBrowserGate`); a no, or a device with no lock, sends nothing.
   The check is the device's own: the computer hears only the take.
+- **A page the captain holds from another screen** is watched at its own size,
+  with no input,
+  no site's ask and no Return control,
+  until the captain presses Take control there and confirms once (their choice `held_page` on INF-20286's card).
+  `PhoneBrowserHolds` keeps what was confirmed in memory for as long as the app runs, so coming back to the page asks nothing.
+  The fact numbers the captain's holds of a browser (`hold`),
+  so a page returned and taken again elsewhere asks again;
+  a computer that runs work without `numbered-browser-holds` sends no number,
+  and the phone then asks again only when it read the page between the two.
 - **While the captain holds it**,
   the page is laid out for the phone's room (`inf:browser:size`),
   and again each time the app comes back to the front;

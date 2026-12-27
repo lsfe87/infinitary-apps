@@ -37,10 +37,35 @@ import Foundation
 
     /// A request card's open-browser press, which is the take itself: `press` runs only after the check.
     /// Answers the task whose page to show, or nil when that browser was gone and the press answered the card instead.
-    func openBrowser(_ press: @MainActor () async throws -> PhoneJSON) async throws -> String? {
+    func openBrowser(_ holds: PhoneBrowserHolds, _ press: @MainActor () async throws -> PhoneJSON) async throws -> String? {
         let answer = try await pass(press)
         if let refusal = answer["refusal"].text { throw PhoneRequestError(refusal) }
-        return answer["effect"]["target"].text == "browser" ? answer["effect"]["browser"]["taskId"].text : nil
+        let browser = answer["effect"]["browser"]
+        guard answer["effect"]["target"].text == "browser", let task = browser["taskId"].text else { return nil }
+        if let handle = PhoneBrowserFact.Handle(browser) { holds.confirm(task, handle) }
+        return task
+    }
+}
+
+/// The holds the person confirmed on this phone. A page held by a take made on another screen is watched here until they
+/// confirm it once; the captain chose that. In memory alone, so closing the app forgets them and leaving it does not.
+@MainActor final class PhoneBrowserHolds {
+    private var confirmed: [String: (handle: PhoneBrowserFact.Handle, hold: Int?)] = [:]
+
+    func confirm(_ task: String, _ handle: PhoneBrowserFact.Handle) { confirmed[task] = (handle, nil) }
+
+    /// Whether the person confirmed the hold this reading shows. The first reading of it after they did says which hold it
+    /// is, and one that shows it over forgets it, so a page returned and taken again elsewhere asks again.
+    func covers(_ task: String, _ fact: PhoneBrowserFact) -> Bool {
+        guard let mine = confirmed[task] else { return false }
+        // The take of a card's press may still wait for the crewmate's action.
+        if fact.control == "taking", fact.handle == mine.handle { return false }
+        guard fact.control == "captain", fact.handle == mine.handle, mine.hold == nil || mine.hold == fact.hold else {
+            confirmed[task] = nil
+            return false
+        }
+        confirmed[task] = (mine.handle, fact.hold)
+        return true
     }
 }
 
@@ -69,6 +94,7 @@ import Foundation
 
     @ObservationIgnored private weak var link: PhoneBrowserLink?
     @ObservationIgnored private let gate: PhoneBrowserGate
+    @ObservationIgnored private let holds: PhoneBrowserHolds
     /// The views that show the page now, the record's tab and the full screen: pictures come only while one does and the
     /// app is in front.
     @ObservationIgnored private var viewers = Set<String>()
@@ -89,8 +115,8 @@ import Foundation
     /// now, so they go before anything else the person asks of it.
     @ObservationIgnored public var onFinishWords: (() -> Void)?
 
-    public init(taskID: String, link: PhoneBrowserLink, gate: PhoneBrowserGate) {
-        self.taskID = taskID; self.link = link; self.gate = gate
+    init(taskID: String, link: PhoneBrowserLink, gate: PhoneBrowserGate, holds: PhoneBrowserHolds) {
+        self.taskID = taskID; self.link = link; self.gate = gate; self.holds = holds
     }
 
     public var held: Bool { fact?.held == true }
@@ -174,7 +200,9 @@ import Foundation
 
     func take(_ detail: PhoneJSON) async {
         let was = fact
-        fact = PhoneBrowserFact(detail["browser"]); driver = PhoneBrowserFact.driver(detail); read = true
+        var now = PhoneBrowserFact(detail["browser"])
+        if let shown = now { now?.confirmed = holds.covers(taskID, shown) }
+        fact = now; driver = PhoneBrowserFact.driver(detail); read = true
         if was?.url != fact?.url, let typed, !PhoneBrowserFact.rests(on: fact?.url ?? "", typed: typed) { forgetAddress() }
         else if was?.url != fact?.url, typed == nil { refusal = nil }
         if !held { forgetAddress() }
@@ -209,10 +237,19 @@ import Foundation
 
     // MARK: Control
 
-    /// Take control: this phone's check first, then the take of the browser the screen shows.
+    /// Take control: this phone's check first, then the take of the browser the screen shows. A page the person already
+    /// holds from another screen takes the same press, which the computer answers yes to.
     public func takeControl() async {
         guard let link, let handle = fact?.handle, fact?.open == true, !held else { return }
-        await run { [gate, taskID] in try await gate.pass { try await link.takeBrowser(taskID, handle) } }
+        await run { [gate, holds, taskID] in
+            try await gate.pass {
+                holds.confirm(taskID, handle)
+                let answer = try await link.takeBrowser(taskID, handle)
+                // A reading from before the take may have come meanwhile and forgotten it.
+                if answer["ok"].flag { holds.confirm(taskID, handle) }
+                return answer
+            }
+        }
     }
 
     /// Return control, or Close page on one the person's own press opened, with the return question's answers and the
