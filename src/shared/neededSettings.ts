@@ -35,7 +35,7 @@ export type NeededSetting = {
 export const NEEDED_SETTINGS = {
   "device-hours": { section: "devices", label: "settingsDevicesWorkHoursTitle" },
   "projects-folder": { section: "projects", label: "settingsProjectsFolderTitle" },
-  "crew-actions": { section: "general", item: "crew-actions", label: "settingsCrewActions" },
+  "crew-actions": { section: "general", item: "crew-nothing", label: "settingsCrewActions" },
   "kept-files": {
     section: "general",
     item: "kept-working-files",

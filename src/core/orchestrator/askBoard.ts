@@ -297,7 +297,7 @@ export class AskBoard {
         const fact = facts.get(id)?.fact;
         if (fact) releases[id] = fact;
         const name = needed.get(id);
-        if (name && stateOf(id)?.atDefault) needs[id] = needOf(name);
+        if (name) needs[id] = needOf(name);
       }
     }
     await turn();

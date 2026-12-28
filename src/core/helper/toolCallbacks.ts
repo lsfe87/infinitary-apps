@@ -161,7 +161,7 @@ function storyForHome<Story extends StagedChangePresentation | undefined>(
   const { brief, needsSetting, ...rest } = story;
   const short = brief && listsChange(homeChanges, SHORT_STORY) ? { brief } : {};
   const needs =
-    needsSetting && listsChange(homeChanges, STORY_NEEDS_SETTING) ? { needsSetting } : {};
+    needsSetting ? { needsSetting } : {};
   return { ...rest, ...short, ...needs, ...files, ...views } as Story;
 }
 

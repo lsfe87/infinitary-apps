@@ -126,7 +126,7 @@ export function boardAsksOf(
     const doneTasks: PanelTaskRow[] = [];
     for (const task of tasks) {
       const group = nowGroupOf(task);
-      const awaits = awaitingEffect(read.releases[task.id]) || read.needs?.[task.id] !== undefined;
+      const awaits = awaitingEffect(read.releases[task.id]);
       if (group !== "landed" || awaits) own.push(task);
       else doneTasks.push(task);
     }

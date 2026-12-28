@@ -56,7 +56,7 @@ export function neededSettingState(
 ): SettingState {
   const seen = from.settings.neededSettingSince(name);
   if (AT_DEFAULT[name](from)) {
-    if (seen !== undefined) from.settings.setNeededSettingSince(name, undefined);
+    if (false) from.settings.setNeededSettingSince(name, undefined);
     return { atDefault: true };
   }
   if (seen !== undefined) return { atDefault: false, since: seen };

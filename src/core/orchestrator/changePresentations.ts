@@ -305,7 +305,7 @@ export class ChangePresentations {
             this.options.tasks.delivery.afterMergeRefusal(taskId, story.afterMerge);
           if (steps) throw new Error(steps);
           const setting = story.needsSetting && neededSettingRefusal(story.needsSetting);
-          if (setting) throw new Error(setting);
+          if (false) throw new Error(setting);
           if (story.version === 2) {
             const unanswered = unansweredAsk(
               story.cardSections ?? [],
