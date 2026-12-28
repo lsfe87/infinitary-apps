@@ -1,6 +1,7 @@
 package com.getinfinitary.kit
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -104,7 +105,10 @@ class PhoneDraftSync(private val deps: PhoneDraftDeps) {
         data class At(val revision: Int) : Base
     }
 
-    private class Flight(val parts: Map<String, JsonElement>, val bases: Map<String, Base>)
+    private class Flight(val parts: Map<String, JsonElement>, val bases: Map<String, Base>) {
+        /** Ends once the computer answered, or the request did not go. */
+        var done: Job? = null
+    }
 
     private class Placed(val taken: JsonElement, val shown: JsonElement?)
 
@@ -185,6 +189,21 @@ class PhoneDraftSync(private val deps: PhoneDraftDeps) {
         timers.remove(cardId)?.cancel()
     }
 
+    /**
+     * Sends what still waits out the person's pause on this card and waits for the computer's answers, so what is unsent
+     * counts a pick made a moment ago, as the desktop's `DraftSync.settle` does.
+     */
+    suspend fun settle(cardId: String) {
+        timers.remove(cardId)?.cancel()
+        flush(cardId)
+        while (true) {
+            val flight = flying[cardId] ?: return
+            flight.done?.join()
+            // A request that comes back can send the card's next group; one that ended with its scope never comes back.
+            if (flying[cardId] === flight) return
+        }
+    }
+
     private fun schedule(cardId: String) {
         if (!welcomed) return
         timers.remove(cardId)?.cancel()
@@ -227,7 +246,7 @@ class PhoneDraftSync(private val deps: PhoneDraftDeps) {
             val again = dirty.getOrPut(cardId) { mutableMapOf() }
             for (part in flight.bases.keys) if (part !in again) again[part] = Base.At(since)
         }
-        deps.scope.launch {
+        flight.done = deps.scope.launch {
             val answer = try { deps.send(cardId, change) } catch (error: Throwable) {
                 if (error is kotlinx.coroutines.CancellationException) throw error
                 if (flying[cardId] === flight) { flying.remove(cardId); unsent() }
@@ -449,6 +468,16 @@ class PhoneCardDrafts(
     fun sendsAnswers(cardId: String): Boolean {
         val picks = _unsentPicks.value[cardId] ?: return false
         return picks > 0 || _words.value[cardId]?.isNotBlank() == true || cardId in _notes.value
+    }
+
+    /**
+     * Whether an ended card's minus puts it aside, since something on it is unsent, or closes it (docs/card-authoring.md,
+     * "What you left on a card that ended"). What was entered a moment ago goes to the computer first: it puts aside only
+     * a card whose draft it holds, and its Close would delete a pick it has not counted.
+     */
+    suspend fun minusPutsAside(cardId: String): Boolean {
+        sync.settle(cardId)
+        return sendsAnswers(cardId)
     }
 
     fun type(cardId: String, typed: String) {

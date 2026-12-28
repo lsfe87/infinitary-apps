@@ -69,6 +69,14 @@ import Observation
             || words[cardID]?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
     }
 
+    /// Whether an ended card's minus puts it aside, since something on it is unsent, or closes it (docs/card-authoring.md,
+    /// "What you left on a card that ended"). What was entered a moment ago goes to the computer first: it puts aside only
+    /// a card whose draft it holds, and its Close would delete a pick it has not counted.
+    public func minusPutsAside(_ cardID: String) async -> Bool {
+        await sync.settle(cardID)
+        return sendsAnswers(cardID)
+    }
+
     /// The captain changed the words in the card's field.
     public func type(_ cardID: String, words typed: String) {
         let typed = typed.isEmpty ? nil : typed

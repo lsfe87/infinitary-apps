@@ -9,7 +9,7 @@ import {
 import { withoutPlanStepsPanel } from "@shared/planStepsInBody";
 import type { CardStore } from "../storage/cardStore";
 import type { TaskService } from "../tasks/taskService";
-import type { CardDrafts, LeavingDraft } from "./cardDrafts";
+import type { EndedDrafts, LeavingDraft } from "./cardDrafts";
 import type { StackOrder } from "./stackRanks";
 
 /**
@@ -33,7 +33,8 @@ export type CardEnding = {
 /**
  * Cards that ended while the captain had seen them, as the stage last showed
  * them, with how they ended: by their author (INF-3071), or a question by its
- * task's close (INF-18590). The record closed each one when it ended: nothing
+ * task's close (INF-18590); any other crew card a task's close takes down stays
+ * for unsent entries alone. The record closed each one when it ended: nothing
  * reads them but the stack the views draw (`CardService.stack`), until the
  * captain closes one. Saved on the resolved row (`CardStore.markEnded`), so a
  * restart keeps them. This class is the one writer.
@@ -65,7 +66,7 @@ export class EndedCards {
       tasks: Pick<TaskService, "together">;
       captainResponded?: (card: Card, how: "close") => unknown;
       /** Absent, an ended card keeps no draft. */
-      endedDrafts?: Pick<CardDrafts, "leaving" | "stay" | "ended">;
+      endedDrafts?: EndedDrafts;
     },
   ) {}
 
@@ -163,21 +164,29 @@ export class EndedCards {
   }
 
   /**
-   * A question its task's close took down before the captain answered it:
-   * kept by the same rule, with the line that says what ended it.
+   * A card its task's close took down, with the line that says what ended it:
+   * a question by the same rule, and any other (`only`) for unsent entries
+   * alone, wherever it stood.
    */
   endWithTask(
     left: LeavingCard,
     at: number,
     line: Pick<CardEnded, "line" | "said">,
+    only?: "unsent",
   ): Card | undefined {
-    return this.keep(left, { by: "host", at, ...line });
+    return this.keep(left, { by: "host", at, ...line }, only);
+  }
+
+  /** Gives an ended card still up the draft its put-off held, when nothing will bring the card back. */
+  regain(id: string, draft: LeavingDraft): void {
+    this.host?.endedDrafts?.stay(draft);
+    this.host?.endedDrafts?.ended(id);
   }
 
   /** The one keep rule. The draft goes back only after the row is marked ended, which is what its writer takes. */
-  private keep({ shown, draft }: LeavingCard, ended: CardEnded): Card | undefined {
+  private keep({ shown, draft }: LeavingCard, ended: CardEnded, only?: "unsent"): Card | undefined {
     if (!shown) return undefined;
-    const inFront = shown.seen && onStage(shown) && !shown.minimized;
+    const inFront = !only && shown.seen && onStage(shown) && !shown.minimized;
     const kept = inFront
       ? { ...shown, ended }
       : draft?.unsent

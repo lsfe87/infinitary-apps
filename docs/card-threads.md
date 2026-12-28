@@ -8,7 +8,7 @@ Captain-approved on the Lavish board on 2026-09-20 ("cards-as-threads over a dec
 This file is the one home for the feature as built (phase 1 and phase 2).
 
 Only a card's own author withdraws it.
-Minus puts decisions and pending notes aside and reads ordinary completed notes; it never chooses or ends work.
+Minus puts decisions and pending notes aside and reads ordinary completed notes; it closes an ended card with nothing unsent on it, and it never chooses or ends work.
 The first mate does not close someone else's card to relay the captain's words (`CardService.close` refuses that and names the door).
 
 ## The record

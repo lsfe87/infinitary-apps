@@ -58,7 +58,7 @@ import {
 } from "./cardThreads";
 import { costCardId } from "./costLimits";
 import { ENDED_STAYS, EndedCards } from "./endedCards";
-import { questionsEndedWith } from "./endedWithTask";
+import { cardsEndedWith, putOffsEndedWith } from "./endedWithTask";
 import { HostCardStack } from "./hostCardStack";
 import { withHostAnswerer } from "./hostCards";
 import {
@@ -204,6 +204,7 @@ export class CardService {
         const back = this.cards.get(card.id);
         if (draft && back) host.giveBackDraft?.(card.id, back.lifecycleId, draft);
       },
+      ended: (taskId, entries) => putOffsEndedWith(this.host, this.ended, taskId, entries),
     });
     this.order = new StackOrder(host, this.cards, this, {
       staged: (card) => this.view.stageVersion(card),
@@ -1399,10 +1400,11 @@ export class CardService {
    * close that delivered (`keepNotes`) keeps a crewmate's notes and the
    * Firstmate's notes: a fact outlives the task, and only a question the
    * close made moot comes down (FI3-419, FI3-1581). A crew question the
-   * captain had seen stays, marked ended (`questionsEndedWith`); a host card leaves.
+   * captain had seen stays, marked ended, and so does any crew card holding
+   * something they never sent (`cardsEndedWith`); a host card leaves.
    */
   retireTaskCards(taskId: string, reason: string, options: { keepNotes?: boolean } = {}): void {
-    const ended = questionsEndedWith(this.host.tasks, taskId, () => this.snapshot());
+    const ended = cardsEndedWith(this.host.tasks, taskId, () => this.snapshot());
     for (const [cardId, card] of [...this.cards]) {
       // A reviewer's question outlives its review's close: it is the
       // builder's to answer, and leaves when the builder does (INF-4338).

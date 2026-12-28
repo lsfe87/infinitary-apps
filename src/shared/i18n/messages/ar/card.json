@@ -424,6 +424,7 @@
   "cardCrewmateSendFailed": "تعذّر إرسال هذا السطر الآن.",
   "cardCrewmateSurface": "فرد الطاقم",
   "cardDecline": "رفض",
+  "cardEndedAsideRest": "وضع جانبًا · تحتفظ بما لم ترسله",
   "cardEndedClose": "إغلاق",
   "cardEndedCloseCard": "إغلاق البطاقة",
   "cardEndedCloseRest": "إغلاق · لا شيء فيها بانتظارك",
@@ -454,6 +455,7 @@
     "many": "{count} اختيارًا لم يُرسل. الإغلاق يحذفها.",
     "other": "{count} اختيار لم يُرسل. الإغلاق يحذفها."
   },
+  "cardEndedWithTask": "انتهت هذه البطاقة عندما أُغلقت {task}. لا شيء فيها بانتظارك.",
   "cardFileInChange": "ضمن التغيير",
   "cardFileInFolder": "حُفظ في المجلد {folder}",
   "cardFileLabel": "ملف",

@@ -56,6 +56,7 @@ import { arrivalOf } from "../settings/accountArrival";
 import { landingOf } from "../settings/settingsLanding";
 import { askWrapped } from "../settings/wrappedAsk";
 import { askThread } from "./askThread";
+import { putUnsentAside } from "./cardDrafts";
 import { readCardsAgain } from "./cardsReadAgain";
 import { picturesRefusal, takePictures, takesAnyFiles, takesPictureSets } from "./composer";
 import { pressesSoFar } from "./presses";
@@ -679,19 +680,16 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
       }
       noteCardPress([cardId]);
       const card = get().cards.find((entry) => entry.id === cardId);
-      // An ended card's minus is Close, like its button: words in the field go
-      // with it, through the same press, rather than be lost.
-      const words = withAnythingElse([], get().replyDrafts[cardId] ?? "").length > 0;
-      if (card?.ended && (words || heldIn(cardId))) {
+      const leaveEnded = async (ended: Card) => {
+        if (await putUnsentAside(get, ended)) return;
+        // Otherwise its minus is Close, like its button: what only this window holds,
+        // words an older home counts as nothing included, goes through the same press.
         // Only a home that takes the field's notes, files and pictures gets them as a press.
-        void (
-          words || homeCarries()
-            ? get().pressNote(cardId, mounted)
-            : leaveCard(card, cardId, mounted)
-        ).catch(() => {});
-        return;
-      }
-      void leaveCard(card, cardId, mounted).catch(() => {});
+        const words = withAnythingElse([], get().replyDrafts[cardId] ?? "").length > 0;
+        if (words || (heldIn(cardId) && homeCarries())) await get().pressNote(cardId, mounted);
+        else await leaveCard(ended, cardId, mounted);
+      };
+      void (card?.ended ? leaveEnded(card) : leaveCard(card, cardId, mounted)).catch(() => {});
     },
     pressNote: async (cardId, mounted, input) => {
       const thisMac = get().thisMac;

@@ -43,6 +43,13 @@ export function withdrawDraftCard(core: Core, cardId: string) {
   return { cardId };
 }
 
+/** Whether the draft card stands ended, and put aside, on the stack the phone reads. */
+export function draftCardPlace(core: Core, cardId: string) {
+  const { ended } = core.services.supervisor.cards;
+  const card = ended.stack().find((entry) => entry.id === cardId);
+  return { ended: card?.ended !== undefined, aside: card?.minimized === true };
+}
+
 /** The replies the captain sent under the draft card. */
 export const draftCardReplies = (core: Core, cardId: string) => ({
   replies: core.services.supervisor.cards

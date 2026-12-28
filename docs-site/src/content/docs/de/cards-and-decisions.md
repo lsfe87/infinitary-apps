@@ -135,7 +135,7 @@ Hattest du sie gesehen, bleibt sie vor dir, markiert mit „Durch deine Antwort 
 Wenn der Verfasser eine Karte zurückzieht oder ihre Arbeit endet, bevor du geantwortet hast, bleibt erhalten, was du darauf ausgewählt oder getippt hast, auch nach einem Neustart.
 Die Karte sagt, wie viele Auswahlen nicht gesendet sind, und zeigt **Meine Antworten senden** neben **Schließen**.
 **Meine Antworten senden** schickt sie dem Verfasser als eine Antwort; **Schließen** löscht die nicht gesendeten Auswahlen und sendet, was du getippt hast, als Antwort.
-Eine Karte, die du mit etwas Ungesendetem beiseitegelegt hast, bleibt beiseitegelegt und ist als beendet markiert.
+Du kannst eine solche Karte mit allem darauf beiseitelegen, und eine, die du schon beiseitegelegt hattest, bleibt dort und ist als beendet markiert.
 
 ## Auf einen Teil einer Karte zeigen {#pointing-at-part-of-a-card}
 

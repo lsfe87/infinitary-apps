@@ -386,6 +386,7 @@
   "cardCrewmateSendFailed": "Эту строку сейчас не удалось отправить.",
   "cardCrewmateSurface": "Член экипажа",
   "cardDecline": "Отклонить",
+  "cardEndedAsideRest": "Отложить · сохранит то, что вы не отправили",
   "cardEndedClose": "Закрыть",
   "cardEndedCloseCard": "Закрыть карточку",
   "cardEndedCloseRest": "Закрыть · здесь вас ничего не ждёт",
@@ -414,6 +415,7 @@
     "many": "{count} вариантов не отправлено. При закрытии они удалятся.",
     "other": "{count} варианта не отправлены. При закрытии они удалятся."
   },
+  "cardEndedWithTask": "Эта карточка завершена, потому что задача {task} закрыта. Здесь вас ничего не ждёт.",
   "cardFileInChange": "в изменении",
   "cardFileInFolder": "сохранён в папке {folder}",
   "cardFileLabel": "Файл",

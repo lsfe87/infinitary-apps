@@ -14,7 +14,7 @@ import type { CardSliceRead } from "../storage/cardSearch";
 import type { CardStore } from "../storage/cardStore";
 import type { TaskService } from "../tasks/taskService";
 import type { AskEnding } from "./askEnding";
-import type { CardDrafts } from "./cardDrafts";
+import type { EndedDrafts } from "./cardDrafts";
 import type { CardEvidence } from "./cardEvidence";
 import type { CardService } from "./cardService";
 import type { CardStage } from "./cardStage";
@@ -163,7 +163,7 @@ export type CardServiceHost = {
   /** A put-off card came back: what the captain left on it becomes its new opening's draft (`CardDrafts.giveBack`). */
   giveBackDraft?: (cardId: string, lifecycle: string | undefined, draft: KeptCardDraft) => void;
   /** The drafts' one writer, which keeps what the captain left unsent on a card that ends in front of them (`EndedCards`). */
-  endedDrafts?: Pick<CardDrafts, "leaving" | "stay" | "ended">;
+  endedDrafts?: EndedDrafts;
   /** The app build every observation is stamped with (docs/card-evidence.md). */
   build?: string;
   /**

@@ -736,7 +736,8 @@ its chip reads Ended,
 its thread carries the computer's app line among the messages by when it ended,
 worded in the phone's language from the fact saved beside it (`PhoneCard.endedLine`),
 and its one button and the minus both read Close,
-which the computer sends as the note's button and the card's close.
+which the computer sends as the note's button and the card's close,
+until something on it is unsent, when the minus puts it aside ("Unsent picks on the phone").
 A phone from before ended cards draws the same card as a note whose one button reads Close.
 The phone keeps recently closed cards in memory through `inf:cards:past` and also opens a past card the Mac points to with `past_card_shown`.
 A past card has its last-seen body, saved answers, inert choices with the chosen one at full contrast and an accent edge, the words sent with that choice, the notes that went with it, its pictures as thumbnails that open in the viewer and its text files as rows (`PhoneSentRows.swift`; photos by name when the card kept no link to them), its thread and Hide; it has no reply or mutation path.
@@ -896,6 +897,11 @@ Its hello lists the `card-drafts` change; a computer whose welcome does not list
   a press sends one reply with the picks,
   words and notes,
   and the card stays with Close alone.
+  Its minus puts it aside with them,
+  on both sides of the card,
+  and says so;
+  the phone first sends what still waits out the captain's pause and reads the computer's count (`PhoneCardDrafts.minusPutsAside`).
+  With nothing unsent the minus closes the card, as its Close does.
   A throw closes no such card: it springs back until the answers are sent or Close is pressed (`PhoneSwipeCardState.unsentAnswers`).
   The hello lists the `ended-card-drafts` change; from a computer that does not know it, the phone hears no count and shows Close alone, keeping its own picks.
 

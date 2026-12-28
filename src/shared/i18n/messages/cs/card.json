@@ -386,6 +386,7 @@
   "cardCrewmateSendFailed": "Tento řádek se teď nepodařilo odeslat.",
   "cardCrewmateSurface": "Člen posádky",
   "cardDecline": "Odmítnout",
+  "cardEndedAsideRest": "Dát stranou · uchová, co jste neodeslali",
   "cardEndedClose": "Zavřít",
   "cardEndedCloseCard": "Zavřít kartu",
   "cardEndedCloseRest": "Zavřít · nic na kartě na vás nečeká",
@@ -414,6 +415,7 @@
     "many": "{count} volby neodesláno. Zavřením se smažou.",
     "other": "{count} voleb neodesláno. Zavřením se smažou."
   },
+  "cardEndedWithTask": "Tato karta skončila, když se úkol {task} uzavřel. Nic na ní na vás nečeká.",
   "cardFileInChange": "ve změně",
   "cardFileInFolder": "uloženo ve složce {folder}",
   "cardFileLabel": "Soubor",

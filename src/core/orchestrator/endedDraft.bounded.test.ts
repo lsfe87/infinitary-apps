@@ -3,15 +3,17 @@
  * #1082: a person lost the unsent picks on eight cards when their author
  * withdrew them): what the captain entered on a card reads back exactly as
  * last entered, however many withdrawals, late changes and restarts come
- * between, until they close the ended card, and then nothing does. Nothing
- * but the drafts' own table holds a value of it.
+ * between, until they close the ended card, and then nothing does: its minus
+ * puts the card aside while anything is unsent. Nothing but the drafts' own
+ * table holds a value of it.
  *
  * A bounded check on the real writers (`CardStore`, `CardDrafts`,
  * `EndedCards`) over a real store, on a card in front of the captain and on
  * one they put aside: every order of up to five of a pick, the other pick,
  * words, the withdrawal, a restart and the Close; and every order of up to
- * four with its task's close as another ending, and the ended card put aside
- * and brought back. Expected values are kept by this file's own few lines,
+ * four with its task's close as another ending, on the question it asked and
+ * on a card that asked nothing, and the ended card put aside and brought
+ * back. Expected values are kept by this file's own few lines,
  * from the steps alone.
  */
 import type { Card } from "@shared/cards";
@@ -28,6 +30,7 @@ const MOVED = [
   "words",
   "withdraw",
   "task-close",
+  "task-close-note",
   "aside",
   "back",
   "restart",
@@ -105,17 +108,23 @@ describe("what the captain entered on a card that ended", () => {
         let words = "";
         let aside = place === "put aside";
         for (const step of steps) {
-          if (step === "withdraw" || step === "task-close") {
+          if (step === "withdraw" || step === "task-close" || step === "task-close-note") {
             if (state !== "open") continue;
             const left = app.ended.leaving(id);
             const kept = db.transaction(() => {
               app.store.resolve(id, "withdrawn");
               return step === "withdraw"
                 ? app.ended.end(left, { by: "crewmate", reason: "Asked again elsewhere." }, 2000)
-                : app.ended.endWithTask(left, 2000, { line: "INF-12 failed before you answered." });
+                : app.ended.endWithTask(
+                    left,
+                    2000,
+                    { line: "INF-12 closed." },
+                    step === "task-close-note" ? "unsent" : undefined,
+                  );
             })();
             app.ended.hold(id, kept);
-            state = place === "in front" || day || words ? "ended" : "gone";
+            const stands = place === "in front" && step !== "task-close-note";
+            state = stands || day || words ? "ended" : "gone";
           } else if (step === "aside" || step === "back") {
             // An open card's own move is the card service's (tests/card-moves.bounded.test.ts).
             if (state !== "ended") continue;
@@ -171,7 +180,7 @@ describe("what the captain entered on a card that ended", () => {
       }
 
     expect(cases).toBe(
-      2 * (6 + 6 ** 2 + 6 ** 3 + 6 ** 4 + 6 ** 5) + 2 * (8 + 8 ** 2 + 8 ** 3 + 8 ** 4),
+      2 * (6 + 6 ** 2 + 6 ** 3 + 6 ** 4 + 6 ** 5) + 2 * (9 + 9 ** 2 + 9 ** 3 + 9 ** 4),
     );
     expect(keptAfterEnd).toBeGreaterThan(0);
     expect(movedAside).toBeGreaterThan(0);

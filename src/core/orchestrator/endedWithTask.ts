@@ -1,11 +1,13 @@
 import type { Card } from "@shared/cards";
-import { type TaskEnding, taskEndedLineOf } from "@shared/endedCard";
+import { type TaskEnding, taskClosedLineOf, taskEndedLineOf } from "@shared/endedCard";
+import type { KeptPutOff } from "@shared/putOff";
 import { DROP_BEFORE_START } from "@shared/recordDrop";
 import { mergingClose } from "../storage/changeProjection";
 import type { TaskRecord } from "../storage/taskRecords";
 import { CLOSE_EVENT_KIND } from "../tasks/taskCloses";
 import type { TaskService } from "../tasks/taskService";
 import type { LeavingDraft } from "./cardDrafts";
+import type { CardServiceHost } from "./cardStackTypes";
 import type { EndedCards } from "./endedCards";
 import { questionsLostBy } from "./lostQuestions";
 import { reviewedTaskOf } from "./reviewCard";
@@ -40,22 +42,23 @@ function endingOf(record: TaskRecord, data: Record<string, unknown>): TaskEnding
 }
 
 /**
- * The questions a task's close leaves in front of the captain, marked ended,
- * with the line each carries (docs/card-authoring.md, "A question its task's
- * close took down"): the ones the close took down unanswered
- * (`questionsLostBy`) but the app's own. Undefined when there are none, for a
+ * The crew cards a task's close leaves with the captain, marked ended, with
+ * the line each carries (docs/card-authoring.md, "A question its task's
+ * close took down"): the questions the close took down unanswered
+ * (`questionsLostBy`), and any other card only while it holds something they
+ * entered and never sent. The app's own cards never stay. Undefined for a
  * task not closed, and for the captain's own Drop task, whose confirm line
  * named each card first. `via` marks that press on started work; a captain's
  * cancel without one, such as removing the computer the work ran on, named no
  * card.
  */
-export function questionsEndedWith(
+export function cardsEndedWith(
   tasks: Tasks,
   taskId: string,
   stage: () => readonly Card[],
 ):
   | {
-      /** Keeps `card` marked ended when it is one of them and the captain had seen it or left something unsent on it. Saved in the caller's write. */
+      /** Keeps `card` marked ended when it is one of them: a question they had seen, or any with something unsent on it. Saved in the caller's write. */
       keep(
         ended: Pick<EndedCards, "endWithTask">,
         card: Card,
@@ -67,7 +70,6 @@ export function questionsEndedWith(
   const record = tasks.get(taskId);
   if (!record?.closedReason) return undefined;
   const lost = new Set(questionsLostBy(tasks, taskId).map((question) => question.cardId));
-  if (lost.size === 0) return undefined;
   const close = tasks
     .eventsOfKinds(taskId, [CLOSE_EVENT_KIND[record.closedReason]])
     .findLast(({ data }) => data?.status === record.status && data?.reason === record.closedReason);
@@ -79,15 +81,46 @@ export function questionsEndedWith(
   )
     return undefined;
   const sentence = typeof data.closingSentence === "string" ? data.closingSentence : undefined;
-  // Read whole before any card leaves: each question is kept as the stage last showed it.
+  // Read whole before any card leaves: each card is kept as the stage last showed it.
   const last = new Map(stage().map((card) => [card.id, card]));
-  const line = taskEndedLineOf(record.key || record.id, endingOf(record, data), sentence);
+  const name = record.key || record.id;
   return {
-    keep: (ended, card, draft, at) =>
-      card.author !== "host" && lost.has(card.id)
-        ? ended.endWithTask({ shown: last.get(card.id), draft }, at, line)
-        : undefined,
+    keep: (ended, card, draft, at) => {
+      if (card.author === "host") return undefined;
+      const left = { shown: last.get(card.id), draft };
+      return lost.has(card.id)
+        ? ended.endWithTask(left, at, taskEndedLineOf(name, endingOf(record, data), sentence))
+        : ended.endWithTask(left, at, taskClosedLineOf(name, sentence), "unsent");
+    },
   };
+}
+
+/**
+ * A closed task's put-off cards, which nothing brings back now: a crew card
+ * whose put-off holds something the captain never sent stays by the same
+ * rule, aside, since they had sent it out of sight.
+ */
+export function putOffsEndedWith(
+  host: Pick<CardServiceHost, "tasks" | "cardStore" | "endedDrafts" | "now">,
+  ended: EndedCards,
+  taskId: string,
+  entries: readonly { card: Card; putOff: KeptPutOff }[],
+): void {
+  const aside = entries.map(({ card }) => ({ ...card, minimized: true as const }));
+  const stays = cardsEndedWith(host.tasks, taskId, () => aside);
+  for (const { card, putOff } of entries) {
+    const draft = host.endedDrafts?.putOff(card.id, putOff);
+    if (!stays || !draft?.unsent || card.author === "host") continue;
+    if (ended.has(card.id)) {
+      ended.regain(card.id, draft);
+      continue;
+    }
+    const kept = host.cardStore.transaction(() => {
+      host.cardStore.moveEnded(card.id, true);
+      return stays.keep(ended, card, draft, host.now());
+    });
+    if (kept) ended.hold(card.id, kept);
+  }
 }
 
 /**

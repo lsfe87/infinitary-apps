@@ -348,6 +348,7 @@
   "cardCrewmateSendFailed": "This line could not be sent right now.",
   "cardCrewmateSurface": "Crewmate",
   "cardDecline": "Decline",
+  "cardEndedAsideRest": "Put aside · keeps what you have not sent",
   "cardEndedClose": "Close",
   "cardEndedCloseCard": "Close card",
   "cardEndedCloseRest": "Close · nothing on it waits on you",
@@ -374,6 +375,7 @@
     "one": "{count} pick not sent. Close deletes it.",
     "other": "{count} picks not sent. Close deletes them."
   },
+  "cardEndedWithTask": "This card ended when {task} closed. Nothing on it waits on you.",
   "cardFileInChange": "in the change",
   "cardFileInFolder": "saved in the folder {folder}",
   "cardFileLabel": "File",

@@ -73,7 +73,12 @@ import {
   controlListener,
 } from "./phoneControlBody";
 import { clearPhoneCards, phoneCrewCardCommand, raiseGoogleQuestionCard } from "./phoneCrewCards";
-import { draftCardReplies, raiseDraftCard, withdrawDraftCard } from "./phoneDraftCard";
+import {
+  draftCardPlace,
+  draftCardReplies,
+  raiseDraftCard,
+  withdrawDraftCard,
+} from "./phoneDraftCard";
 import { raiseEndedCard, raiseTaskEndedCard } from "./phoneEndedCards";
 import { phoneGoogleControls, startPhoneGoogle } from "./phoneGoogle";
 import { phoneHeavyCards } from "./phoneHeavyCards";
@@ -1919,6 +1924,13 @@ export async function startPhoneHome(
         }
         case "POST draft-withdraw":
           result = withdrawDraftCard(core, draftCardId);
+          break;
+        case "GET draft-place":
+          result = draftCardPlace(core, draftCardId);
+          break;
+        case "POST draft-forward":
+          core.services.supervisor.cards.showOpenCard(draftCardId);
+          result = draftCardPlace(core, draftCardId);
           break;
         case "GET draft-replies":
           result = draftCardReplies(core, draftCardId);

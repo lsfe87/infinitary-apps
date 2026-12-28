@@ -47,6 +47,8 @@ type PutOffsHost = {
    * opening's draft.
    */
   raise(card: Card, draft: KeptCardDraft | undefined): void;
+  /** The task these put-offs belong to closed, so nothing brings their cards back (`putOffsEndedWith`). */
+  ended?(taskId: string, entries: readonly { card: Card; putOff: KeptPutOff }[]): void;
 };
 
 /**
@@ -118,7 +120,13 @@ export class PutOffs {
    * transaction that records the choice, with the rule that brings the card
    * back and what the captain left on the card, which comes back with it.
    */
-  keep(card: Card, action: string, until: PutOffUntil, draft?: KeptCardDraft): void {
+  keep(
+    card: Card,
+    action: string,
+    until: PutOffUntil,
+    draft?: KeptCardDraft,
+    stood?: KeptPutOff["stood"],
+  ): void {
     const now = this.host.now();
     const spec = putOffRule(until, now);
     const rule = spec && this.rules ? this.rules.create(spec, ruleWords(card), card.id) : undefined;
@@ -131,7 +139,7 @@ export class PutOffs {
       at: now,
       ...(rule ? { rule: rule.id } : {}),
       ...(task ? { task } : {}),
-      ...(draft ? { draft } : {}),
+      ...(draft ? { draft, ...(stood ? { stood } : {}) } : {}),
     };
     this.host.cardStore.keepPutOff(card.id, putOff);
     // The click cannot wait for an event rule's first look, which may cross
@@ -293,7 +301,9 @@ export class PutOffs {
   }
 
   private letGo(taskId: string): void {
-    for (const { card, putOff } of this.forTask(taskId)) this.drop(card, putOff);
+    const entries = this.forTask(taskId);
+    for (const { card, putOff } of entries) this.drop(card, putOff);
+    if (entries.length > 0) this.host.ended?.(taskId, entries);
   }
 
   private drop(card: Card, putOff: KeptPutOff): void {

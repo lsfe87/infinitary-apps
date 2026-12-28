@@ -182,6 +182,25 @@ describe("what the captain left on a card its crewmate withdrew", () => {
     expect(cards.places().places).toEqual([{ id: h.id, place: { place: "ended" } }]);
   });
 
+  // The captain's own pick for the minus of such a card: "Put the card aside with its picks; Close stays below".
+  it("goes aside with its picks on its minus while something is unsent, and closes on it once nothing is", async () => {
+    const h = await surveyUp();
+    h.enter({ answers: [FRIDAY] });
+    await h.withdraw();
+    h.supervisor.close(h.id);
+    expect(h.drawn()).toMatchObject({ minimized: true, ended: { reason: REASON } });
+    expect(h.cardDrafts.of(h.id)).toMatchObject({ answers: [FRIDAY], unsentPicks: 1 });
+    // Pressed again where it lies, as a window that had not heard the first press would.
+    h.supervisor.close(h.id);
+    expect(h.drawn()?.minimized).toBe(true);
+
+    h.supervisor.cards.showOpenCard(h.id);
+    h.supervisor.cardActions.replyFromView(h.id, { answers: [FRIDAY] }, undefined, null);
+    h.supervisor.close(h.id);
+    expect(h.drawn()).toBeUndefined();
+    expect(h.cardDrafts.read()).toEqual([]);
+  });
+
   it("counts a pick as sent in every window once the captain's command sent it", async () => {
     const h = await surveyUp();
     h.enter({ answers: [FRIDAY], words: WORDS });
@@ -265,4 +284,124 @@ describe("what the captain left on a card its crewmate withdrew", () => {
       expect(without).toContain("Closed card");
     },
   );
+});
+
+/**
+ * The captain's pick for a card that asked nothing when its task closed:
+ * "Keep any crew card that holds something unsent".
+ */
+describe("a crew card that asked nothing, when its task closes", () => {
+  const NOTE = { title: "The survey boat is booked", body: "<p>Thursday, 9:00.</p>", actions: [] };
+
+  async function noteUp() {
+    const h = await surveyUp();
+    h.supervisor.cards.takeDown(h.id, "withdrawn");
+    const id = "card-boat-note";
+    h.supervisor.cards.put({
+      ...NOTE,
+      id,
+      taskId: h.taskId,
+      author: "crewmate",
+      meta: "crewmate 1",
+      priority: 30,
+      status: "ready",
+      createdAt: Date.now(),
+    });
+    const card = h.supervisor.cards.shown(id);
+    if (!card?.offerId || !card.lifecycleId) throw new Error("the note did not go up");
+    h.supervisor.cards.seen(id, card.offerId);
+    const enter = (change: { answers?: FrameAnswer[]; words?: string }) =>
+      h.cardDrafts.change(id, {
+        since: h.cardDrafts.of(id).revision,
+        lifecycle: card.lifecycleId as string,
+        ...change,
+      });
+    const discard = async () => {
+      await h.supervisor.settling.settle.reportCardSettle(h.taskId, "discard");
+      await tick();
+    };
+    const drawn = () => {
+      h.supervisor.cards.flushBroadcast();
+      return h.cards().find((entry) => entry.id === id);
+    };
+    const key = h.tasks.get(h.taskId)?.key;
+    return { ...h, id, enter, discard, drawn, key };
+  }
+
+  it("stays, saying its task closed, while it holds words they typed, and leaves as before without", async () => {
+    const kept = await noteUp();
+    kept.enter({ words: WORDS });
+    await kept.discard();
+    expect(kept.drawn()?.ended).toMatchObject({
+      by: "host",
+      line: `This card ended when ${kept.key} closed. Nothing on it waits on you.`,
+    });
+    expect(kept.cardDrafts.of(kept.id)).toMatchObject({ words: WORDS });
+    // The crew reads it as gone, as it reads the note that left.
+    expect(kept.supervisor.cards.ended.told.has(kept.id)).toBe(false);
+    kept.supervisor.pressNote(kept.id);
+    expect(kept.cardDrafts.read()).toEqual([]);
+
+    const empty = await noteUp();
+    await empty.discard();
+    expect(empty.drawn()).toBeUndefined();
+  });
+
+  it("leaves with what was typed on it when the captain's own Drop task closed the task", async () => {
+    const h = await noteUp();
+    h.enter({ words: WORDS });
+    expect(h.supervisor.hostOps.runTaskOp(h.taskId, "stop-task")).toBeUndefined();
+    await tick();
+    expect(h.tasks.get(h.taskId)?.closedReason).toBe("cancelled");
+    expect(h.drawn()).toBeUndefined();
+    expect(h.cardDrafts.read()).toEqual([]);
+  });
+});
+
+/** Put off by its crewmate's reply, a card keeps its draft for its return; its task's close means it never returns. */
+describe("a card put off when its task closes", () => {
+  async function putOff(seen: boolean, enter: (h: Survey) => void) {
+    const h = await surveyUp();
+    enter(h);
+    if (!seen) h.supervisor.cards.setMinimized(h.id, true);
+    h.supervisor.cardActions.replyFromView(
+      h.id,
+      { text: "Ask me when I say so." },
+      undefined,
+      null,
+    );
+    await tick();
+    const message = h.supervisor.cards.thread(h.id).messages.at(-1);
+    const answer = await h.spec.onReply?.({
+      cardId: h.id,
+      text: "I will wait for your word.",
+      answersMessage: message?.id,
+      putsOff: { kind: "word" },
+    } as never);
+    expect(h.supervisor.cards.putOffs.kept(h.id), String(answer)).toBeDefined();
+    await h.supervisor.settling.settle.reportCardSettle(h.taskId, "discard");
+    await tick();
+    return h;
+  }
+  type Survey = Awaited<ReturnType<typeof surveyUp>>;
+
+  it.each([
+    { where: "still up, ended by the put-off", seen: true },
+    { where: "off the stack", seen: false },
+  ])("keeps the pick it was put off with, $where", async ({ seen }) => {
+    const h = await putOff(seen, (up) => up.enter({ answers: [FRIDAY] }));
+    expect(h.drawn()).toMatchObject({ id: h.id, ended: expect.anything() });
+    expect(h.drawn()?.minimized === true).toBe(!seen);
+    expect(h.cardDrafts.of(h.id)).toMatchObject({ answers: [FRIDAY], unsentPicks: 1 });
+    h.supervisor.pressNote(h.id);
+    expect(h.cardDrafts.read()).toEqual([]);
+  });
+
+  it("does not come back for the app's own pick", async () => {
+    const h = await putOff(false, (up) =>
+      up.cardDrafts.prefill(up.id, up.cardDrafts.of(up.id).lifecycle, [MONDAY]),
+    );
+    expect(h.drawn()).toBeUndefined();
+    expect(h.cardDrafts.read()).toEqual([]);
+  });
 });

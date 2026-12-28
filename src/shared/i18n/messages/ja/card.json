@@ -329,6 +329,7 @@
   "cardCrewmateSendFailed": "この行は今は送信できませんでした。",
   "cardCrewmateSurface": "乗組員",
   "cardDecline": "お断り",
+  "cardEndedAsideRest": "脇に置く · まだ送信していない内容は残ります",
   "cardEndedClose": "閉じる",
   "cardEndedCloseCard": "カードを閉じる",
   "cardEndedCloseRest": "閉じる · このカードであなたを待っているものはありません",
@@ -354,6 +355,7 @@
     "plural": "count",
     "other": "未送信の選択{count}件。閉じると削除されます。"
   },
+  "cardEndedWithTask": "{task} が閉じられたため、このカードは終了しました。このカードであなたを待っているものはありません。",
   "cardFileInChange": "変更に含まれる",
   "cardFileInFolder": "フォルダ {folder} に保存しました",
   "cardFileLabel": "ファイル",

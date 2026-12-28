@@ -134,6 +134,8 @@ public struct PhoneDraftLocal: Equatable, Sendable {
     final class Flight {
         let parts: Parts
         let bases: [String: Base]
+        /// Ends once the computer answered, or the request did not go.
+        var done: Task<Void, Never>?
         init(parts: Parts, bases: [String: Base]) { self.parts = parts; self.bases = bases }
     }
 
@@ -226,6 +228,18 @@ public struct PhoneDraftLocal: Equatable, Sendable {
         timers.removeValue(forKey: cardID)?.cancel()
     }
 
+    /// Sends what still waits out the captain's pause on this card and waits for the computer's answers, so what is
+    /// unsent counts a pick made a moment ago, as the Mac's `DraftSync.settle` does.
+    public func settle(_ cardID: String) async {
+        timers.removeValue(forKey: cardID)?.cancel()
+        flush(cardID)
+        while let flight = flying[cardID] {
+            await flight.done?.value
+            // A request that comes back can send the card's next group; one whose owner went never comes back.
+            if flying[cardID] === flight { return }
+        }
+    }
+
     private func schedule(_ cardID: String) {
         guard welcomed else { return }
         timers.removeValue(forKey: cardID)?.cancel()
@@ -273,7 +287,7 @@ public struct PhoneDraftLocal: Equatable, Sendable {
             for part in flight.bases.keys where again[part] == nil { again[part] = .at(since) }
             self.dirty[cardID] = again
         }
-        Task { @MainActor [weak self] in
+        flight.done = Task { @MainActor [weak self] in
             let answer: PhoneJSON
             do { answer = try await self?.deps.send(cardID, change) ?? .null }
             catch {

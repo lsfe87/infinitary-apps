@@ -367,6 +367,7 @@
   "cardCrewmateSendFailed": "Não foi possível enviar esta linha agora.",
   "cardCrewmateSurface": "Tripulante",
   "cardDecline": "Recusar",
+  "cardEndedAsideRest": "Deixar de lado · guarda o que você não enviou",
   "cardEndedClose": "Fechar",
   "cardEndedCloseCard": "Fechar cartão",
   "cardEndedCloseRest": "Fechar · nada nele aguarda você",
@@ -394,6 +395,7 @@
     "many": "{count} escolhas não enviadas. Fechar as exclui.",
     "other": "{count} escolhas não enviadas. Fechar as exclui."
   },
+  "cardEndedWithTask": "Este cartão terminou quando {task} foi encerrada. Nada nele aguarda você.",
   "cardFileInChange": "na mudança",
   "cardFileInFolder": "salvo na pasta {folder}",
   "cardFileLabel": "Arquivo",

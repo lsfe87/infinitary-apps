@@ -329,6 +329,7 @@
   "cardCrewmateSendFailed": "Không thể gửi dòng này ngay lúc này.",
   "cardCrewmateSurface": "Thủy thủ",
   "cardDecline": "Từ chối",
+  "cardEndedAsideRest": "Đặt sang một bên · giữ lại những gì bạn chưa gửi",
   "cardEndedClose": "Đóng",
   "cardEndedCloseCard": "Đóng thẻ",
   "cardEndedCloseRest": "Đóng · không có gì trên thẻ này đang chờ bạn",
@@ -354,6 +355,7 @@
     "plural": "count",
     "other": "{count} lựa chọn chưa gửi. Đóng sẽ xóa chúng."
   },
+  "cardEndedWithTask": "Thẻ này kết thúc khi {task} đóng. Không có gì trên thẻ này đang chờ bạn.",
   "cardFileInChange": "trong thay đổi",
   "cardFileInFolder": "đã lưu trong thư mục {folder}",
   "cardFileLabel": "Tệp",

@@ -135,7 +135,7 @@ If you had seen it, it stays in front of you marked "Put off until 4:30 PM by yo
 When a card's author withdraws it, or its work ends, before you answered, what you picked or typed on it stays, even after a restart.
 The card says how many picks are not sent and shows **Send my answers** beside **Close**.
 **Send my answers** sends them to its author as one reply; **Close** deletes the picks not sent, and sends what you typed as a reply.
-A card you had put aside with something unsent stays put aside, marked as ended.
+You can put such a card aside with them still on it, and one you had already put aside stays there, marked as ended.
 
 ## Pointing at part of a card
 

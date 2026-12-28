@@ -147,14 +147,11 @@ extension PhoneCardPane {
     func putAside() {
         deckBridge?.flushBeforeTap?()
         if card.isPast { onHide(); return }
-        // An ended card's minus is Close, like its button: words in the field go with it rather than be lost.
-        // INF-5608 piece 2: so do the photos and notes in it, to a computer that takes them.
-        if card.value["ended"] != .null && (!replyWords.isEmpty || carry != .nothing && !carry.holds) { pressNote(); return }
-        let label = card.value["corner"]["label"].text ?? PhoneMessages.cardLeaveAside()
         perform {
-            let prepared = try await buildSwipeRequest(.putAside(label: label))
-            let sent = await dispatchPrepared(prepared, flyOff: .downward)
-            if sent { host.chosen = true }
+            let prepared = try await buildSwipeRequest(.putAside(label: minusLabel))
+            let closes = prepared.channel == .noteDone
+            let sent = await dispatchPrepared(prepared, flyOff: closes ? .towardMain : .downward)
+            if sent { host.chosen = true; if closes { onSent() } }
         }
     }
 
@@ -362,11 +359,14 @@ extension PhoneCardPane {
             )
 
         case .putAside(let label):
-            // An ended card's minus is Close, like its button: words, photos and notes in the field go with it.
-            if card.value["ended"] != .null && (!replyWords.isEmpty || carry != .nothing && !carry.holds) {
+            let ended = !card.isPast && card.value["ended"] != .null
+            let unsent = ended ? await session.cardDrafts.minusPutsAside(card.id) : false
+            // With nothing unsent, an ended card's minus is Close, like its button: what the field holds that no draft
+            // keeps, its photos and an older computer's words and notes, goes with it.
+            if ended, !unsent, !replyWords.isEmpty || carry != .nothing && !carry.holds {
                 return try await buildSwipeRequest(.noteDone(label: label))
             }
-            if card.value["corner"] == .null {
+            if unsent || card.value["corner"] == .null {
                 return PhoneSwipePreparedSend(
                     cardID: card.id, label: label,
                     intent: .putAside(card: card.id, lifecycle: card.lifecycleID, offer: card.offerID),

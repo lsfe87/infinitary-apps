@@ -255,6 +255,19 @@ test("a withdrawn card put aside stays put aside only while it holds the captain
     };
     await expectKept();
 
+    // The minus alone does the same, and says so; only Close ends the card.
+    await expect(cardLeave(page)).toHaveAccessibleName(m.cardLeaveAside());
+    await cardLeave(page).click();
+    await expect(shownCard(page, TIDES.title)).toBeHidden();
+    await expect
+      .poll(async () => {
+        const card = await listed(page, TIDES);
+        return { aside: card?.minimized, ended: card?.ended !== undefined };
+      })
+      .toEqual({ aside: true, ended: true });
+    await page.evaluate((id) => window.infinitary.cards.show(id), TIDES.id);
+    await expectKept();
+
     // Option-click on the minus puts every card aside: the ended one goes with its pick, not closed.
     await cardLeave(page).click({ modifiers: ["Alt"] });
     await expect(shownCard(page, TIDES.title)).toBeHidden();

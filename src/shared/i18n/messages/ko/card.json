@@ -329,6 +329,7 @@
   "cardCrewmateSendFailed": "지금은 이 줄을 보낼 수 없어요.",
   "cardCrewmateSurface": "선원",
   "cardDecline": "거절",
+  "cardEndedAsideRest": "치워 두기 · 아직 보내지 않은 내용은 그대로 남아요",
   "cardEndedClose": "닫기",
   "cardEndedCloseCard": "카드 닫기",
   "cardEndedCloseRest": "닫기 · 이 카드에서 선장님을 기다리는 것이 없어요",
@@ -354,6 +355,7 @@
     "plural": "count",
     "other": "선택 {count}개 보내지 않음. 닫으면 삭제돼요."
   },
+  "cardEndedWithTask": "{task} 작업이 닫히면서 이 카드도 끝났어요. 이 카드에서 선장님을 기다리는 것이 없어요.",
   "cardFileInChange": "변경에 포함됨",
   "cardFileInFolder": "{folder} 폴더에 저장됨",
   "cardFileLabel": "파일",

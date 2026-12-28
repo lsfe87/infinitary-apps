@@ -12,6 +12,13 @@ and a card opened anew under the same id.
 `cards.ended_json` takes one addition with no migration:
 `quiet` is `true` on a card kept only for what the captain entered and has not sent,
 until they reply under it.
+
+A put-off (`cards.put_off_json`) takes one addition with no migration, `stood`:
+which of its kept picks were the app's own and the draft's last revision,
+read when its task closes and the card stays ended for what the captain never sent.
+A put-off kept before this change has none,
+so every pick it holds counts as the captain's.
+
 A card ended before this change has no rows and no `quiet`,
 and reads as it did.
 A build without the step refuses the record,

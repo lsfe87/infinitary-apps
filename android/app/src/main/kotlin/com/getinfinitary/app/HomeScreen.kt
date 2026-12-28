@@ -602,6 +602,13 @@ internal fun CardPage(
     // An ended card keeps what the person entered until they send or close it: Send my answers leads while anything waits.
     val ended = !card.isPast && !card.value["ended"].isNull
     val sendsAnswers = ended && remember(unsentPicks, reply, queuedNotes) { drafts.sendsAnswers(card.id) }
+    // The minus says what it does: Close on an ended card with nothing unsent, and aside on every other.
+    val minusLabel = when {
+        card.isPast -> PhoneCardWords.panelLeave
+        !ended -> PhoneMessages.`phoneRecordCardAside`()
+        sendsAnswers -> PhoneMessages.`cardLeaveAside`()
+        else -> card.noteDoneLabel ?: PhoneMessages.`cardEndedClose`()
+    }
     val takesAttachments by session.homeTakesChoiceAttachments.collectAsState()
     val sets by session.homeTakesPictureSets.collectAsState()
     val thread by session.threads.collectPart(card.id) { it[card.id] }
@@ -1020,12 +1027,18 @@ internal fun CardPage(
         }
     }
 
-    /** Putting a live card aside, built as [prepareChoice] builds a footer action's. */
+    /**
+     * The minus of a live card, built as [prepareChoice] builds a footer action's: it puts the card aside, or closes an
+     * ended one that holds nothing unsent, as its Close does.
+     */
     fun prepareAside(): CardSend {
         val kind = PhoneIntent.Kind.PutAside(card.id, card.lifecycleId, card.offerId)
         return {
-            CharacterReactions.pressed(card.id)
-            session.change(kind, PhoneCardRequest.`minimize`, listOf(JsonPrimitive(card.id), JsonPrimitive(true)))
+            if (ended && !drafts.minusPutsAside(card.id)) prepareNoteDone()?.invoke()
+            else {
+                CharacterReactions.pressed(card.id)
+                session.change(kind, PhoneCardRequest.`minimize`, listOf(JsonPrimitive(card.id), JsonPrimitive(true)))
+            }
         }
     }
 
@@ -1276,7 +1289,7 @@ internal fun CardPage(
             detectTapGestures { if (keyboardNow()) keyboardDown(); chrome?.showAll() }
         }) {
             CardBar(session, card, enabled = (refusal == null || card.isPast) && !faceAway, onPutAside = ::putAside,
-                count = if (tucked && chrome?.hidden == true) chrome.count else null)
+                minusLabel = minusLabel, count = if (tucked && chrome?.hidden == true) chrome.count else null)
         }
     }
 
@@ -1428,7 +1441,7 @@ internal fun CardPage(
         if (showsBack || angle > 0f) CardBack(
             session, card.title, messages, working, updated, asideEnabled = refusal == null || card.isPast,
             typing = shown && backReplyFocused && keyboardUp,
-            onReturn = { turnOver(false) }, onAside = ::putAside,
+            onReturn = { turnOver(false) }, onAside = ::putAside, asideLabel = minusLabel,
             onNote = if (CardBody.supported) revealNote else null,
             modifier = Modifier.fillMaxSize().zIndex(if (faceUp) 0f else 1f)
                 .graphicsLayer { rotationY = angle - 180f; alpha = if (angle >= 90f) 1f else 0f; cameraDistance = 12f * density }

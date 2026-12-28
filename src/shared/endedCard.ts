@@ -15,10 +15,10 @@ import type { PutOffUntil } from "./putOff.ts";
 
 /**
  * A card its author ended while the captain had it in front of them
- * (INF-3071), or a question the app took down there because its task closed
- * unanswered (INF-18590, `host`): the record ends it at once, as any
- * withdrawal, but the stack keeps drawing it, marked ended, until the captain
- * closes it. Snapshot and saved-row facts, never an author's: `CardService`
+ * (INF-3071), or one the app took down because its task closed (`host`): a
+ * question unanswered there (INF-18590), or any card holding what they never
+ * sent: the record ends it at once, as any withdrawal, but the stack keeps
+ * drawing it, marked ended, until the captain closes it. Snapshot and saved-row facts, never an author's: `CardService`
  * is the one writer.
  */
 export const cardEndedSchema = z.object({
@@ -122,7 +122,18 @@ export function taskEndedLineOf(
   ending: TaskEnding,
   sentence?: string,
 ): Pick<CardEnded, "line" | "said"> {
-  const line = taskEndedPart(task, ending);
+  return withSentence(taskEndedPart(task, ending), sentence);
+}
+
+/** The line on any other card its task's close took down, which asked nothing the close left undone. */
+export function taskClosedLineOf(
+  task: string,
+  sentence?: string,
+): Pick<CardEnded, "line" | "said"> {
+  return withSentence(saidPart("cardEndedWithTask", { task }), sentence);
+}
+
+function withSentence(line: SaidPart, sentence?: string): Pick<CardEnded, "line" | "said"> {
   const words = sentence?.trim();
   return savedLine(words ? said("cardEndedTaskSentence", { line, sentence: words }) : line);
 }
@@ -209,7 +220,17 @@ export function endedCloseOf(): NoteDone {
   return noteDoneFrom({ label: CLOSE, restWords: CLOSE_REST }, false);
 }
 
-/** The corner minus closes an ended card too. */
+/** The corner minus of an ended card holding something the captain has not sent: aside, never Close. */
+export function endedAsideCornerOf(): CardCornerWords {
+  return {
+    icon: "minus",
+    label: m.cardLeaveAside(),
+    restWords: m.cardEndedAsideRest(),
+    operation: "aside",
+  };
+}
+
+/** The corner minus of an ended card with nothing unsent on it; each view words the other one, since only it reads the draft. */
 export function endedCornerOf(): CardCornerWords {
   return {
     icon: "minus",

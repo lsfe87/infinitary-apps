@@ -348,6 +348,7 @@
   "cardCrewmateSendFailed": "Diese Zeile konnte gerade nicht gesendet werden.",
   "cardCrewmateSurface": "Crewmitglied",
   "cardDecline": "Ablehnen",
+  "cardEndedAsideRest": "Beiseitelegen · behält, was du nicht gesendet hast",
   "cardEndedClose": "Schließen",
   "cardEndedCloseCard": "Karte schließen",
   "cardEndedCloseRest": "Schließen · nichts darauf wartet auf dich",
@@ -374,6 +375,7 @@
     "one": "{count} Auswahl nicht gesendet. Schließen löscht sie.",
     "other": "{count} Auswahlen nicht gesendet. Schließen löscht sie."
   },
+  "cardEndedWithTask": "Diese Karte endete, als {task} geschlossen wurde. Nichts darauf wartet auf dich.",
   "cardFileInChange": "in der Änderung",
   "cardFileInFolder": "im Ordner {folder} gesichert",
   "cardFileLabel": "Datei",

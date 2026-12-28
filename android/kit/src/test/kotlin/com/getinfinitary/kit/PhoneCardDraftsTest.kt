@@ -433,6 +433,25 @@ class PhoneCardDraftsTest {
         assertEquals(setOf(SOUTH, crewNote("Bring the chart")), home.drafts.answers.value[CARD].list.toSet())
     }
 
+    /**
+     * Intent (the same section, and the captain's pick "Put the card aside with its picks; Close stays below"): an ended
+     * card's minus puts it aside while anything is unsent. A pick made just before the press goes to the computer first,
+     * whose count is the phone's only word that it is unsent.
+     */
+    @Test fun anEndedCardsMinusPutsItAsideWhileAPickJustMadeIsUnsentAndClosesItOnceNothingIs() = runTest {
+        val (home, kept) = typedIn("Bring the chart")
+        home.drafts.cards(listOf(card(ended = true)))
+        kept.draft = kept.draft.copy(unsentPicks = 1)
+        home.drafts.read(CARD, JsonArray(listOf(NORTH, crewNote("Bring the chart"))))
+        assertEquals(emptyList<JsonElement>(), home.sent)
+        assertTrue(home.drafts.minusPutsAside(CARD))
+        assertEquals(listOf(listOf(NORTH)), home.sent.map { it["answers"].list })
+        kept.draft = kept.draft.copy(revision = kept.draft.revision + 1, unsentPicks = 0)
+        home.drafts.heard(kept.draft)
+        assertFalse(home.drafts.minusPutsAside(CARD))
+        assertEquals(1, home.sent.size)
+    }
+
     private companion object {
         const val CARD = "card-1"
         val OPEN = open(CARD)

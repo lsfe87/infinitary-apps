@@ -101,8 +101,9 @@ extension PhoneJourney {
 
     /// An outside report: a person lost the unsent picks on eight cards when their author withdrew them (docs/ios.md, "Unsent
     /// picks on the phone"). The same decision, raised anew and withdrawn while it holds a pick and words: both stay, the foot
-    /// counts the pick and offers Send my answers beside Close, a press sends one reply and leaves the card, and Close alone
-    /// then takes the card and its draft away.
+    /// counts the pick and offers Send my answers beside Close; the minus puts the card aside, and brought back it holds
+    /// both; a press of Send my answers sends one reply and leaves the card, and Close alone then takes the card and its
+    /// draft away.
     private func verifyWithdrawnCardKeepsItsDraft() async throws {
         let raised = try await home("draft-card")
         let title = try XCTUnwrap(raised["title"] as? String)
@@ -131,6 +132,20 @@ extension PhoneJourney {
         XCTAssertEqual(keyboardInput("card-reply").value as? String, typed)
         waitUntilEnabled(send)
         picture("card-drafts-withdrawn")
+
+        let minus = app.buttons["put-aside-card"]
+        XCTAssertEqual(minus.label, "Put aside")
+        reveal(minus); tapOnPhone(minus)
+        XCTAssertTrue(cardHeading(title).waitForAbsence(timeout: 10), app.debugDescription)
+        let place = try await home("draft-place", method: "GET")
+        XCTAssertEqual(place["ended"] as? Bool, true, "The minus closed the withdrawn card: \(place)")
+        XCTAssertEqual(place["aside"] as? Bool, true, "The withdrawn card is not put aside: \(place)")
+        _ = try await home("draft-forward")
+        XCTAssertTrue(cardHeading(title).waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(send.waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertEqual(app.staticTexts["card-unsent-picks"].label, "1 pick not sent. Close deletes it.")
+        XCTAssertEqual(keyboardInput("card-reply").value as? String, typed)
+        waitUntilEnabled(send)
 
         reveal(send); tapOnPhone(send)
         XCTAssertTrue(send.waitForAbsence(timeout: 10), app.debugDescription)

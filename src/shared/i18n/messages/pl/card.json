@@ -386,6 +386,7 @@
   "cardCrewmateSendFailed": "Tej wiadomości nie udało się teraz wysłać.",
   "cardCrewmateSurface": "Członek załogi",
   "cardDecline": "Odmów",
+  "cardEndedAsideRest": "Odłóż na bok · zachowuje to, czego nie wysłano",
   "cardEndedClose": "Zamknij",
   "cardEndedCloseCard": "Zamknij kartę",
   "cardEndedCloseRest": "Zamknij · nic w tej sprawie nie czeka na ciebie",
@@ -414,6 +415,7 @@
     "many": "{count} wyborów niewysłanych. Zamknięcie je usunie.",
     "other": "{count} wyboru niewysłanego. Zamknięcie je usunie."
   },
+  "cardEndedWithTask": "Ta karta zakończyła się, gdy zadanie {task} zostało zamknięte. Nic w tej sprawie nie czeka na ciebie.",
   "cardFileInChange": "w zmianie",
   "cardFileInFolder": "zapisany w folderze {folder}",
   "cardFileLabel": "Plik",

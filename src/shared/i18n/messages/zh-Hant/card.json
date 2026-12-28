@@ -329,6 +329,7 @@
   "cardCrewmateSendFailed": "這一行現在無法送出。",
   "cardCrewmateSurface": "船員",
   "cardDecline": "拒絕",
+  "cardEndedAsideRest": "放到一旁 · 保留你還沒傳送的內容",
   "cardEndedClose": "關閉",
   "cardEndedCloseCard": "關閉卡片",
   "cardEndedCloseRest": "關閉 · 這張卡片上沒有等你處理的事",
@@ -354,6 +355,7 @@
     "plural": "count",
     "other": "{count} 項選擇尚未送出。關閉會將其刪除。"
   },
+  "cardEndedWithTask": "{task} 關閉時，這張卡片也結束了。這張卡片上沒有等你處理的事。",
   "cardFileInChange": "在這次變更中",
   "cardFileInFolder": "已儲存到檔案夾 {folder}",
   "cardFileLabel": "檔案",

@@ -95,5 +95,14 @@ export const keptPutOffSchema = z.object({
   moved: z.number().int().nonnegative().optional(),
   /** What the captain left on the card, absent when it held nothing (`keptCardDraftSchema`). */
   draft: keptCardDraftSchema.optional(),
+  /**
+   * How that draft stood on the opening it left: the questions still holding
+   * the app's own pick (Recommend defaults), and its last revision. Read only
+   * when the put-off's task closes and the card stays ended for what the
+   * captain never sent; absent after a Not until click, whose answers went.
+   */
+  stood: z
+    .object({ appPicks: z.array(z.string()), revision: z.number().int().nonnegative() })
+    .optional(),
 });
 export type KeptPutOff = z.infer<typeof keptPutOffSchema>;

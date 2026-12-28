@@ -648,6 +648,24 @@ import Testing
         #expect(home.drafts.answers["card-1"] == .array([Self.south]))
     }
 
+    /// Intent (the same section, and the captain's pick "Put the card aside with its picks; Close stays below"): an ended
+    /// card's minus puts it aside while anything is unsent. A pick made just before the press goes to the computer first,
+    /// whose count is the phone's only word that it is unsent.
+    @Test func anEndedCardsMinusPutsItAsideWhileAPickJustMadeIsUnsentAndClosesItOnceNothingIs() async {
+        let home = await joined()
+        home.answer = { _, change in
+            .object(["draft": Self.draft("card-1", revision: 2, answers: change["answers"].list, unsentPicks: 1).json])
+        }
+        home.drafts.cards([Self.card("card-1", ended: true)])
+        home.drafts.read("card-1", answers: .array([Self.south]))
+        #expect(home.sent.isEmpty)
+        #expect(await home.drafts.minusPutsAside("card-1"))
+        #expect(home.sent.map { $0.change["answers"] } == [.array([Self.south])])
+        home.drafts.heard(Self.draft("card-1", revision: 3, answers: [Self.south], unsentPicks: 0))
+        #expect(await !home.drafts.minusPutsAside("card-1"))
+        #expect(home.sent.count == 1)
+    }
+
     @Test func aChangeRefusedForItsSizeIsNotSentAgainUnchanged() async {
         let home = await joined()
         home.answer = { _, _ in .object(["refused": .string("too-large")]) }

@@ -367,6 +367,7 @@
   "cardCrewmateSendFailed": "Cette ligne n’a pas pu être envoyée pour l’instant.",
   "cardCrewmateSurface": "Équipier",
   "cardDecline": "Refuser",
+  "cardEndedAsideRest": "Mettre de côté · garde ce que vous n’avez pas envoyé",
   "cardEndedClose": "Fermer",
   "cardEndedCloseCard": "Fermer la carte",
   "cardEndedCloseRest": "Fermer · rien n’y attend plus de vous",
@@ -394,6 +395,7 @@
     "many": "{count} choix non envoyés. Fermer les supprime.",
     "other": "{count} choix non envoyés. Fermer les supprime."
   },
+  "cardEndedWithTask": "Cette carte a pris fin quand {task} a été fermée. Rien n’y attend plus de vous.",
   "cardFileInChange": "dans la modification",
   "cardFileInFolder": "enregistré dans le dossier {folder}",
   "cardFileLabel": "Fichier",

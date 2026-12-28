@@ -144,8 +144,9 @@ class CardsDraftsJourney : Journey() {
     /**
      * An outside report: a person lost the unsent picks on eight cards when their author withdrew them (docs/ios.md, "Unsent
      * picks on the phone"). The same decision, raised anew and withdrawn while it holds a pick and words: both stay, the foot
-     * counts the pick and offers Send my answers beside Close, a press sends one reply and leaves the card, and Close alone
-     * then takes the card and its draft away.
+     * counts the pick and offers Send my answers beside Close; the minus puts the card aside, and brought back it holds
+     * both; a press of Send my answers sends one reply and leaves the card, and Close alone then takes the card and its
+     * draft away.
      */
     private fun withdrawnCardKeepsItsDraft(facts: Facts) {
         val title = home("draft-card").getString("title")
@@ -170,6 +171,19 @@ class CardsDraftsJourney : Journey() {
             replyReads(typed, "The withdrawn card's field lost its words")
         }
         picture("card-drafts-withdrawn")
+        facts.check("The minus puts the withdrawn card aside, and brought back it holds its pick and words") {
+            assertEquals("Put aside", requireVisible(By.res("card-aside"), "the withdrawn card's minus").contentDescription)
+            tap(By.res("card-aside"))
+            assertTrue("The minus left the withdrawn card up\n${dump()}", waitForGone(By.res("card-title").text(title)))
+            val place = home("draft-place", method = "GET")
+            assertTrue("The minus closed the withdrawn card: $place", place.getBoolean("ended"))
+            assertTrue("The withdrawn card is not put aside: $place", place.getBoolean("aside"))
+            home("draft-forward")
+            requireVisible(By.res("card-title").text(title), "the withdrawn card brought back", REACH_MS)
+            CardNodes.reveal(device) { CardNodes.bounds(instrumentation, "card-send-answers") }
+            assertEquals("1 pick not sent. Close deletes it.", requireVisible(By.res("card-unsent-picks"), "the count of the card brought back").text)
+            replyReads(typed, "The withdrawn card's field lost its words once put aside")
+        }
         facts.check("Send my answers sends one reply with the pick and the words, and the card stays with Close alone") {
             CardNodes.reveal(device) { CardNodes.bounds(instrumentation, "card-send-answers") }
             tap(By.res("card-send-answers").enabled(true))

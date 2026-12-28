@@ -9,7 +9,7 @@ import type { CardNote } from "@shared/cardNotes";
 import { withoutQuestionWords } from "@shared/cardNoteTargets";
 import { CARD_ANSWERS_MAX_BYTES, CARD_MAX_ANSWERS, cardAnswersBytes } from "@shared/cards";
 import type { FrameAnswer } from "@shared/plugins/bridge";
-import type { KeptCardDraft } from "@shared/putOff";
+import type { KeptCardDraft, KeptPutOff } from "@shared/putOff";
 import type { StoredReviewModelPick } from "@shared/reviewModelPick";
 import { sentAnswers } from "../storage/cardEvidenceStore";
 import type { AppDatabase } from "../storage/db";
@@ -107,7 +107,10 @@ export type LeavingDraft = {
   readonly unsent: boolean;
 };
 
-function partsOf(change: CardDraftChange): Map<string, string> {
+/** What a card that ends does with its draft (`EndedCards`, `PutOffs`). */
+export type EndedDrafts = Pick<CardDrafts, "leaving" | "stay" | "ended" | "stood" | "putOff">;
+
+function partsOf(change: Partial<CardDraftChange>): Map<string, string> {
   const parts = new Map<string, string>();
   for (const answer of change.answers ?? [])
     parts.set(ANSWER + answer.name, JSON.stringify(answer));
@@ -158,6 +161,10 @@ export class CardDrafts {
   leaving(cardId: string): LeavingDraft | undefined {
     const rows = this.rows(cardId);
     if (rows.length === 0) return undefined;
+    return this.left(cardId, rows);
+  }
+
+  private left(cardId: string, rows: readonly Row[]): LeavingDraft {
     const { picks, field } = unsentIn(rows, this.sent(cardId, this.card(cardId)?.lifecycle_id));
     return { rows, unsent: picks > 0 || field };
   }
@@ -263,6 +270,39 @@ export class CardDrafts {
       ...(notes ? { notes } : {}),
       ...(reviewModel ? { reviewModel } : {}),
     };
+  }
+
+  /** What `kept` leaves out of a draft and only an ended card needs: the app's own untouched picks, and its revision. */
+  stood(cardId: string): KeptPutOff["stood"] {
+    const rows = this.rows(cardId);
+    const value = new Map(rows.map((row) => [row.part, row.value_json]));
+    return {
+      appPicks: [...value.keys()]
+        .filter((part) => part.startsWith(APP))
+        .map((part) => part.slice(APP.length))
+        .filter((name) => value.get(ANSWER + name) === value.get(APP + name)),
+      revision: rows.reduce((most, row) => Math.max(most, row.revision), 0),
+    };
+  }
+
+  /**
+   * What a put-off holds, as the draft of the same opening now ended for good:
+   * for `stay`, past every revision a window that still draws the card heard.
+   */
+  putOff(cardId: string, { draft, stood }: KeptPutOff): LeavingDraft | undefined {
+    if (!draft) return undefined;
+    const revision = (stood?.revision ?? 0) + 1;
+    const app = new Set(stood?.appPicks);
+    const parts = partsOf(draft);
+    for (const answer of draft.answers)
+      if (app.has(answer.name)) parts.set(APP + answer.name, JSON.stringify(answer));
+    const rows = [...parts].map(([part, value_json]) => ({
+      card_id: cardId,
+      part,
+      value_json,
+      revision,
+    }));
+    return this.left(cardId, rows);
   }
 
   /**

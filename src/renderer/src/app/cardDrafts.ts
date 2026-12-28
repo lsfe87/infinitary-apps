@@ -74,7 +74,20 @@ export function endedUnsent(
 let running: DraftSync | null = null;
 
 /** Sends what still waits out its pause, so what is unsent counts a pick made a moment ago. */
-export const settleDrafts = (): Promise<void> => running?.settle() ?? Promise.resolve();
+const settleDrafts = (): Promise<void> => running?.settle() ?? Promise.resolve();
+
+/**
+ * Puts an ended card aside while it holds something unsent, as its minus and
+ * Put every card aside do, since Close would delete the picks
+ * (docs/card-authoring.md, "What you left on a card that ended"). False for
+ * one holding nothing unsent, which the caller closes.
+ */
+export async function putUnsentAside(get: ShellGet, card: Card): Promise<boolean> {
+  await settleDrafts();
+  if (!endedUnsent(get(), card)) return false;
+  await window.infinitary.cards.minimize(card.id, true);
+  return true;
+}
 
 /**
  * Starts this window's side of the drafts: reads them now and at each
