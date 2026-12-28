@@ -1229,6 +1229,7 @@ async function phoneCardWordsKotlin(runner: Awaited<ReturnType<typeof openModule
     `    val riskTone: Map<String, String> = mapOf(${tones})`,
   ];
   return `${ktHeader("scripts/generate-phone-contract.ts", "src/shared/cards.ts, src/shared/risk.ts, src/shared/taskBrowser.ts, src/shared/afterMerge.ts, src/shared/cardNotes.ts and src/renderer/src/cards/", "app")}
+import com.getinfinitary.kit.PhoneFormats
 import com.getinfinitary.kit.PhoneMessages
 import com.getinfinitary.kit.PhoneWords
 
