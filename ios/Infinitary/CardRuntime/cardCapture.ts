@@ -66,6 +66,8 @@ export function cardCapture(host: Host): CardCapture {
   let view: CaptureView = NOTHING_CAPTURED;
   let levels: ReturnType<typeof setInterval> | undefined;
   let running: number | undefined;
+  /** Moves with each ask of native code and each ending, so an answer that comes after an ending is known as late. */
+  let begins = 0;
   /** Whether the body's document has been in front. */
   let opened = false;
   let early: ((inFront: boolean) => void)[] = [];
@@ -88,13 +90,23 @@ export function cardCapture(host: Host): CardCapture {
     desk = new CaptureDesk({
       media: mediaDevices,
       main: {
-        camera: () => Promise.resolve(true),
         begin: async (kinds) => {
+          const asked = ++begins;
           const started = await host.native({ type: "capture-begin", ...kinds }) as CaptureStarted;
-          if (started.ok) { running = started.id; host.capturing(true); }
+          if (!started.ok) return started;
+          // The capture ended while the system still asked the person: their yes opens nothing.
+          if (asked !== begins) { say({ type: "capture-end", id: started.id }); return { ok: false, why: "locked" }; }
+          running = started.id;
+          host.capturing(true);
           return started;
         },
-        end: (id) => { if (id === running) host.capturing(false); say({ type: "capture-end", id }); },
+        end: () => {
+          begins += 1;
+          if (running === undefined) return;
+          host.capturing(false);
+          say({ type: "capture-end", id: running });
+          running = undefined;
+        },
       },
       microphone,
       feed: isChromium() ? startFeed : startDrawnFeed,

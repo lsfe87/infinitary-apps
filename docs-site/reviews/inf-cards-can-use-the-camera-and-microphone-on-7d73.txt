@@ -31,3 +31,14 @@ reviewed zh-hans/cards-and-decisions.md #a-card-that-uses-your-camera-or-microph
 reviewed zh-hans/what-leaves-your-computer.md #a-card-that-uses-your-camera-or-microphone read=9ad9ba185075a1e7 lines=f7419891,81fa3987
 reviewed zh-hant/cards-and-decisions.md #a-card-that-uses-your-camera-or-microphone read=9b54e5193afdfe54 lines=30b7992d,e015e83e,b092026a,e4cb288a,a9f2790f,24ef68f2
 reviewed zh-hant/what-leaves-your-computer.md #a-card-that-uses-your-camera-or-microphone read=9ad9ba185075a1e7 lines=f7419891,81fa3987
+reviewed ar/cards-and-decisions.md #a-card-that-uses-your-camera-or-microphone read=71addc0f5185be66 lines=30b7992d,b092026a,01d6c2c9,79f2fbdb
+reviewed de/cards-and-decisions.md #a-card-that-uses-your-camera-or-microphone read=71addc0f5185be66 lines=30b7992d,b092026a,01d6c2c9,79f2fbdb
+reviewed es/cards-and-decisions.md #a-card-that-uses-your-camera-or-microphone read=71addc0f5185be66 lines=30b7992d,b092026a,01d6c2c9,79f2fbdb
+reviewed fr/cards-and-decisions.md #a-card-that-uses-your-camera-or-microphone read=71addc0f5185be66 lines=30b7992d,b092026a,01d6c2c9,79f2fbdb
+reviewed ja/cards-and-decisions.md #a-card-that-uses-your-camera-or-microphone read=71addc0f5185be66 lines=30b7992d,b092026a,01d6c2c9,79f2fbdb
+reviewed ko/cards-and-decisions.md #a-card-that-uses-your-camera-or-microphone read=71addc0f5185be66 lines=30b7992d,b092026a,01d6c2c9,79f2fbdb
+reviewed pt-br/cards-and-decisions.md #a-card-that-uses-your-camera-or-microphone read=71addc0f5185be66 lines=30b7992d,b092026a,01d6c2c9,79f2fbdb
+reviewed ru/cards-and-decisions.md #a-card-that-uses-your-camera-or-microphone read=71addc0f5185be66 lines=30b7992d,b092026a,01d6c2c9,79f2fbdb
+reviewed vi/cards-and-decisions.md #a-card-that-uses-your-camera-or-microphone read=71addc0f5185be66 lines=30b7992d,b092026a,01d6c2c9,79f2fbdb
+reviewed zh-hans/cards-and-decisions.md #a-card-that-uses-your-camera-or-microphone read=71addc0f5185be66 lines=30b7992d,b092026a,01d6c2c9,79f2fbdb
+reviewed zh-hant/cards-and-decisions.md #a-card-that-uses-your-camera-or-microphone read=71addc0f5185be66 lines=30b7992d,b092026a,01d6c2c9,79f2fbdb

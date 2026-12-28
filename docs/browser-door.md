@@ -194,7 +194,7 @@ A request the desktop app's own program answers is answered in the page (`answer
   and none when that tab was not just pressed,
   since a browser opens its picker only after a press (`tests/e2e/browser-door-page-file.spec.ts`);
 - no camera or microphone for a card's own code (`StackedCard.tsx`):
-  its ask is refused as in a card on a phone,
+  its ask is refused,
   since the hold that ends a capture as the computer locks or sleeps is the desktop program's;
 - no press the page gives itself,
   since a browser lets no page do that (`plugins.pressForSound` does nothing there):
