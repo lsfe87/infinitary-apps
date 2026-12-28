@@ -300,7 +300,13 @@ test("a card the captain's reply put off keeps the words typed on it afterwards 
     await promptInput(page).press("Enter");
     await expect(shownCard(page, PUT_OFF_CARD_TITLE)).toBeVisible({ timeout: 30_000 });
     await expectCardSeen(page, PUT_OFF_CARD_TITLE);
+    const savedWords = () =>
+      page.evaluate(async () =>
+        ((await window.infinitary.cards.drafts?.()) ?? []).map((draft) => draft.words),
+      );
     await field.fill(PUT_OFF_CAPTAIN_LINE);
+    // Saved first, so the window has heard a revision that the ended card's changes must pass.
+    await expect.poll(savedWords).toEqual([PUT_OFF_CAPTAIN_LINE]);
     await send.click();
     await expectEndedCard(page, PUT_OFF_CARD_TITLE, { timeout: 30_000 });
     await expect(sendAnswers(page)).toHaveCount(0);
@@ -309,10 +315,7 @@ test("a card the captain's reply put off keeps the words typed on it afterwards 
     await expect(sendAnswers(page)).toBeVisible();
     // Another place takes the focus: a field drops what an older draft says only then.
     await focusOn(promptInput(page));
-    const saved = () => page.evaluate(async () => (await window.infinitary.cards.drafts?.()) ?? []);
-    await expect
-      .poll(async () => (await saved()).map((draft) => draft.words))
-      .toEqual([BEFORE + WHILE]);
+    await expect.poll(savedWords).toEqual([BEFORE + WHILE]);
     await expect(field).toHaveValue(BEFORE + WHILE);
 
     await page.reload();

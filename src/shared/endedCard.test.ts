@@ -73,7 +73,7 @@ describe("the line on a question its task's close took down", () => {
     );
     const ended = taskClosedLineOf("INF-12", "You no longer want it.");
     expect(inLanguage("fr", () => endedLineWords(ended))).toBe(
-      "Cette carte a pris fin quand INF-12 a été fermée. Rien n’y attend plus de vous. Votre second : « You no longer want it. »",
+      "Cette carte a pris fin quand INF-12 a été fermée. Rien n’y attend plus de vous. Votre second : « You no longer want it. »",
     );
   });
 

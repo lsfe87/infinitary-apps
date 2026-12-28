@@ -14,7 +14,7 @@ import type { TaskService } from "../tasks/taskService";
 import type { LeavingDraft } from "./cardDrafts";
 import type { CardServiceHost } from "./cardStackTypes";
 import type { EndedCards } from "./endedCards";
-import { questionsLostBy } from "./lostQuestions";
+import { putOffsLost, questionsLostBy } from "./lostQuestions";
 import { reviewedTaskOf } from "./reviewCard";
 
 type Tasks = Pick<TaskService, "get" | "eventsOfKinds">;
@@ -55,12 +55,13 @@ function endingOf(record: TaskRecord, data: Record<string, unknown>): TaskEnding
  * task not closed, and for the captain's own Drop task, whose confirm line
  * named each card first. `via` marks that press on started work; a captain's
  * cancel without one, such as removing the computer the work ran on, named no
- * card.
+ * card. `lost` names the questions the close took down.
  */
 export function cardsEndedWith(
   tasks: Tasks,
   taskId: string,
   stage: () => readonly Card[],
+  lost: ReadonlySet<string> = new Set(questionsLostBy(tasks, taskId).map(({ cardId }) => cardId)),
 ):
   | {
       /** Keeps `card` marked ended when it is one of them: a question they had seen, or any with something unsent on it. Saved in the caller's write. */
@@ -74,7 +75,6 @@ export function cardsEndedWith(
   | undefined {
   const record = tasks.get(taskId);
   if (!record?.closedReason) return undefined;
-  const lost = new Set(questionsLostBy(tasks, taskId).map((question) => question.cardId));
   const close = tasks
     .eventsOfKinds(taskId, [CLOSE_EVENT_KIND[record.closedReason]])
     .findLast(({ data }) => data?.status === record.status && data?.reason === record.closedReason);
@@ -113,16 +113,22 @@ export function putOffsEndedWith(
   taskId: string,
   entries: readonly { card: Card; putOff: KeptPutOff }[],
 ): void {
-  const aside = entries.map(({ card }) => ({ ...card, minimized: true as const }));
-  const stays = cardsEndedWith(host.tasks, taskId, () => aside);
-  for (const { card, putOff } of entries) {
+  for (const entry of entries) {
+    const { card, putOff } = entry;
     if (ended.has(card.id)) {
       host.endedDrafts?.ended(card.id);
       continue;
     }
     if (putOff.action !== PUT_OFF_BY_REPLY_ACTION_ID) continue;
     const draft = host.endedDrafts?.putOff(card.id, putOff);
-    if (!stays || !draft?.unsent || card.author === "host") continue;
+    if (!draft?.unsent) continue;
+    // A reviewer's question is its builder's, whose close is what then closes the review.
+    const builder = reviewedTaskOf(card, host.tasks);
+    const by = builder && host.tasks.get(builder)?.closedReason ? builder : taskId;
+    const aside = [{ ...card, minimized: true as const }];
+    const lost = putOffsLost(host.tasks, by, [entry]);
+    const stays = cardsEndedWith(host.tasks, by, () => aside, lost);
+    if (!stays || card.author === "host") continue;
     const kept = host.cardStore.transaction(() => {
       host.cardStore.moveEnded(card.id, true);
       return stays.keep(ended, card, draft, host.now());

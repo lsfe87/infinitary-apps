@@ -181,6 +181,13 @@ it.each(taskClosedReasonSchema.options)(
           }),
         );
         cards.retireTaskCards(id, reason);
+        // The app closes a review right after the work it reads (`retireDeliveryChildren`).
+        if (kind === "its reviewer's question") {
+          supervisor.settling.closing.closeAndPurge([`${id}r`], () =>
+            tasks.close(`${id}r`, { status: "dropped", reason: "superseded", actor: "host" }),
+          );
+          cards.retireTaskCards(`${id}r`, "superseded");
+        }
 
         const own = closer.how === "the captain's Drop task" && reason === "cancelled";
         const asked =

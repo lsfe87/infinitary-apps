@@ -1694,7 +1694,9 @@ then the first mate's closing sentence when it gave one (`taskEndedLineOf`,
 so nothing here was done."
 `cardsEndedWith` (`src/core/orchestrator/endedWithTask.ts`) is the one reader of which cards stay and what their line says,
 and `CardService.retireTaskCards` the one place they end,
-but for the task's put-off cards (`putOffsEndedWith`).
+but for the task's put-off cards (`putOffsEndedWith`),
+which take the line of a question the close took down as one still up does,
+a reviewer's put-off question naming the work it asks about.
 These never stay:
 
 - any card of a task the captain dropped themselves, since the confirm line named each question first;

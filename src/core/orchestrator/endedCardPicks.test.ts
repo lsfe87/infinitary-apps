@@ -6,7 +6,7 @@
  * through the supervisor a crewmate and the captain's window reach. The rule
  * over every order of steps is endedDraft.bounded.test.ts.
  */
-import { ANYTHING_ELSE_ANSWER } from "@shared/cardAnswers";
+import { withAnythingElse } from "@shared/cardAnswers";
 import { cardMoveLines } from "@shared/cardMoveActions";
 import type { FrameAnswer } from "@shared/plugins/bridge";
 import { describe, expect, it, vi } from "vitest";
@@ -452,8 +452,7 @@ describe("a card put off when its task closes", () => {
         asTheCommand(() =>
           h.supervisor.cardActions.replyFromView(h.id, { answers: [MONDAY] }, undefined, null),
         );
-        const field = { name: ANYTHING_ELSE_ANSWER, values: [WORDS], changed: true };
-        h.supervisor.pressNote(h.id, undefined, { answers: [field] });
+        h.supervisor.pressNote(h.id, undefined, { answers: withAnythingElse([], WORDS) });
       },
     },
   ])("never comes back for what the put-off held once $how sent it", async ({ send }) => {
