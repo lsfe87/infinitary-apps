@@ -22,7 +22,7 @@ const BODY =
 export const endedWithTask: Scenario = () => asking(BODY);
 export const endedWithTaskPicks: Scenario = () =>
   asking(
-    `${BODY}<fieldset><legend>Which charts?</legend><label><input type="radio" name="charts" value="all"> All twelve</label><label><input type="radio" name="charts" value="harbor"> ${ENDED_TASK_PICK}</label></fieldset>`,
+    `${BODY}<fieldset><legend>Which charts?</legend><label><input type="radio" name="charts" value="all" data-inf-recommended> All twelve</label><label><input type="radio" name="charts" value="harbor"> ${ENDED_TASK_PICK}</label><label><input type="radio" name="charts" value="other" data-inf-write-in> Something else</label></fieldset>`,
   );
 
 function asking(cardBody: string): ReturnType<Scenario> {
