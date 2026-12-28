@@ -388,7 +388,6 @@ export class CrewTurns {
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : String(caught);
       if (this.core.disposed()) return;
-      if (refusedUnread(caught)) tellAgain(this.core, task, told);
       // Its computer must be updated before it takes this turn: the task
       // waits for that, open, and is never closed failed for it.
       const behind = computerBehind(caught);
