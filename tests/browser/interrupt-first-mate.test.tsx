@@ -114,6 +114,15 @@ test("the message box interrupts the turn the first mate runs, keeps the draft, 
   await useShellStore.getState().loadLastTurn();
   await expect.poll(interrupt).toBeNull();
   await expect.poll(() => find("[data-try-again]")?.textContent).toBe("Try again");
+
+  // Section: pressed in another window, Try again leaves this one as the message's new turn starts.
+  reply = null;
+  tell({ id: "turn-1-again", offered: true });
+  await expect.poll(() => find("[data-try-again]")).toBeNull();
+  reply = { text: "Interrupted", interrupted: true };
+  tell(null);
+  await useShellStore.getState().loadTriedAgain();
+  await expect.poll(() => find("[data-try-again]")?.textContent).toBe("Try again");
   await userEvent.click(page.getByRole("button", { name: "Try again", exact: true }));
   await expect
     .poll(() => bridge.requests("inf:firstmate:try-again"))
