@@ -10,8 +10,9 @@ import { storedReviewModelPickSchema } from "./reviewModelPick";
  * follow you"): the picks in the card's body by question, the words in the
  * card's own field, the notes waiting to go with them and the model picked on
  * its review button. A draft lasts as
- * long as its card is open or, ended, still in front of the captain, and is never read by an agent; nothing it holds
- * is sent until the captain presses a button or sends a reply.
+ * long as its card is open or, ended, still up until they close it, and is
+ * never read by an agent; nothing it holds is sent until the captain presses
+ * a button or sends a reply.
  */
 
 /** The contract change that adds drafts (`src/shared/contract-changes/card-drafts.md`). */
@@ -43,7 +44,8 @@ export const cardDraftSchema = z.strictObject({
   reviewModel: storedReviewModelPickSchema.optional(),
   /**
    * How many of the picks the captain has not sent, on an ended card only;
-   * the app's own picks and those a reply already sent do not count. Sent
+   * the app's own picks, those a reply already sent and those a put-off keeps
+   * for the card's return do not count. Sent
    * only to a client whose hello lists `ended-card-drafts`.
    */
   unsentPicks: z.number().int().nonnegative().max(CARD_MAX_ANSWERS).optional(),

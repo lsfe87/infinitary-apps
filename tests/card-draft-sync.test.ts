@@ -1,5 +1,6 @@
 import type { CardDraft, CardDraftChange, CardDraftChanged } from "@shared/cardDrafts";
 import type { Card } from "@shared/cards";
+import { PUT_OFF_BY_REPLY_ACTION_ID } from "@shared/endedCard";
 import type { FrameAnswer } from "@shared/plugins/bridge";
 import { describe, expect, it } from "vitest";
 import { CardDrafts } from "../src/core/orchestrator/cardDrafts";
@@ -189,8 +190,8 @@ function twoWindows() {
   return { at, time, desk, laptop };
 }
 
-/** Its author withdraws the card while it is in front of the captain, through the first mate's real ending. */
-function withdraw(at: Home) {
+/** Its author ends the card while it is in front of the captain, through the first mate's real ending. */
+function withdraw(at: Home, putOff = false) {
   const store = new CardStore(at.db);
   const ended = new EndedCards(
     store,
@@ -199,9 +200,23 @@ function withdraw(at: Home) {
     { tasks: { together: (write) => write() }, endedDrafts: at.drafts },
   );
   const left = ended.leaving(card.id);
+  const draft = at.drafts.kept(card.id);
   const kept = at.db.transaction(() => {
     store.resolve(card.id, "withdrawn");
-    return ended.end(left, { by: "crewmate", reason: "Asked again elsewhere." }, 2000);
+    if (putOff)
+      store.keepPutOff(card.id, {
+        action: PUT_OFF_BY_REPLY_ACTION_ID,
+        until: { kind: "word" },
+        at: 2000,
+        ...(draft ? { draft } : {}),
+      });
+    return ended.end(
+      left,
+      putOff
+        ? { by: "crewmate", putOff: { line: "Put off by your reply." } }
+        : { by: "crewmate", reason: "Asked again elsewhere." },
+      2000,
+    );
   })();
   ended.hold(card.id, kept);
   for (const w of at.windows) w.ended = true;
@@ -338,6 +353,29 @@ describe("DraftSync", () => {
   });
 
   // Intent (same plan): a home without the change leaves the window's own picks as today.
+  it("keeps what is entered on a card their reply put off, beside what it held, and counts the newer pick", async () => {
+    const { at, time, desk, laptop } = twoWindows();
+    desk.edit({ words: "Ask me tomorrow" });
+    await time.advance(DRAFT_QUIET_MS);
+    desk.edit({ answers: [pick("format", "csv")], words: "Keep the header row" });
+    await time.advance(DRAFT_QUIET_MS);
+    withdraw(at, true);
+    desk.edit({ answers: [pick("format", "json")] });
+    await time.advance(DRAFT_QUIET_MS);
+    for (const window of [desk, laptop]) {
+      expect(window.answer("format")).toEqual(["json"]);
+      expect(window.local.words).toBe("Keep the header row");
+      expect(window.unsentPicks).toBe(1);
+    }
+    desk.edit({ words: "Keep the header row, please" });
+    await time.advance(DRAFT_QUIET_MS);
+    expect(desk.local.words).toBe("Keep the header row, please");
+    expect(stored(at)).toMatchObject({
+      answers: [{ values: ["json"] }],
+      words: "Keep the header row, please",
+    });
+  });
+
   it("keeps this window's own picks and words when the first mate's computer keeps no ended card's draft", async () => {
     const { at, time, desk } = twoWindows();
     desk.edit({ answers: [pick("format", "csv")], words: "Keep the header row" });

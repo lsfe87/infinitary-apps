@@ -1,5 +1,10 @@
 import type { Card } from "@shared/cards";
-import { type TaskEnding, taskClosedLineOf, taskEndedLineOf } from "@shared/endedCard";
+import {
+  PUT_OFF_BY_REPLY_ACTION_ID,
+  type TaskEnding,
+  taskClosedLineOf,
+  taskEndedLineOf,
+} from "@shared/endedCard";
 import type { KeptPutOff } from "@shared/putOff";
 import { DROP_BEFORE_START } from "@shared/recordDrop";
 import { mergingClose } from "../storage/changeProjection";
@@ -98,7 +103,9 @@ export function cardsEndedWith(
 /**
  * A closed task's put-off cards, which nothing brings back now: a crew card
  * whose put-off holds something the captain never sent stays by the same
- * rule, aside, since they had sent it out of sight.
+ * rule, aside, since they had sent it out of sight. One still up keeps its own
+ * draft, whose count now takes in what the put-off held. A Not until click
+ * sent what it left on its put-off, so it leaves nothing unsent.
  */
 export function putOffsEndedWith(
   host: Pick<CardServiceHost, "tasks" | "cardStore" | "endedDrafts" | "now">,
@@ -109,12 +116,13 @@ export function putOffsEndedWith(
   const aside = entries.map(({ card }) => ({ ...card, minimized: true as const }));
   const stays = cardsEndedWith(host.tasks, taskId, () => aside);
   for (const { card, putOff } of entries) {
-    const draft = host.endedDrafts?.putOff(card.id, putOff);
-    if (!stays || !draft?.unsent || card.author === "host") continue;
     if (ended.has(card.id)) {
-      ended.regain(card.id, draft);
+      host.endedDrafts?.ended(card.id);
       continue;
     }
+    if (putOff.action !== PUT_OFF_BY_REPLY_ACTION_ID) continue;
+    const draft = host.endedDrafts?.putOff(card.id, putOff);
+    if (!stays || !draft?.unsent || card.author === "host") continue;
     const kept = host.cardStore.transaction(() => {
       host.cardStore.moveEnded(card.id, true);
       return stays.keep(ended, card, draft, host.now());

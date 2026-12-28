@@ -25,9 +25,9 @@ import type { AppDatabase } from "../storage/db";
  * change goes to every window as a live frame (`inf:cards:draft`), never
  * through the journal. The table's triggers delete a card's draft in the
  * same write that resolves or removes the card. A card that ended but is
- * still in front of the captain keeps its draft past that write (`leaving`,
- * `stay`) until they close it, when a trigger deletes it too. A change for a
- * card that is neither open nor ended there is refused, so a deleted draft
+ * still up, in front of the captain or put aside, keeps its draft past that
+ * write (`leaving`, `stay`) until they close it, when a trigger deletes it too.
+ * A change for a card that is neither open nor ended there is refused, so a deleted draft
  * never comes back.
  * No agent, published view, card evidence or export reads a draft: a pick
  * sends nothing until the captain presses a button. A call's voice reads and
@@ -39,9 +39,13 @@ type Row = { card_id: string; part: string; value_json: string; revision: number
 type Card = {
   resolved_at: number | null;
   lifecycle_id: string | null;
-  /** 1 while the resolved card is still in front of the captain, ended (`CardStore.markEnded`). */
+  /** 1 while the resolved card is still up, ended (`CardStore.markEnded`). */
   ended: 0 | 1;
+  /** The answers its put-off keeps for its return, as JSON, null when none is. */
+  put_off_answers: string | null;
 };
+
+type DrawnCard = Pick<Card, "lifecycle_id" | "ended" | "put_off_answers">;
 
 const ANSWER = "answer:";
 const WORDS = "words";
@@ -81,8 +85,13 @@ const sameAnswer = (a: FrameAnswer, b: FrameAnswer) =>
  * changes what the author wrote: the option the card recommends reads as
  * unchanged, though the captain picked it, and a pick taken back holds none.
  * A skipped question sent the card's own Default, never a pick of theirs.
+ * One its put-off keeps (`safe`) comes back with the card, so it is not left
+ * here either.
  */
-function unsentIn(rows: readonly Row[], sent: ReadonlyMap<string, FrameAnswer>): Unsent {
+function unsentIn(
+  rows: readonly Row[],
+  { sent, safe }: Record<"sent" | "safe", ReadonlyMap<string, FrameAnswer>>,
+): Unsent {
   const values = new Map(rows.map((row) => [row.part, row.value_json]));
   let picks = 0;
   let field = false;
@@ -93,6 +102,8 @@ function unsentIn(rows: readonly Row[], sent: ReadonlyMap<string, FrameAnswer>):
     else if (row.part.startsWith(ANSWER)) {
       const answer = value as FrameAnswer;
       if (answer.skipped || values.get(APP + answer.name) === row.value_json) continue;
+      const kept = safe.get(answer.name);
+      if (kept && sameAnswer(answer, kept)) continue;
       const before = sent.get(answer.name);
       if (before && !before.skipped ? !sameAnswer(answer, before) : holdsPick(answer)) picks += 1;
     }
@@ -129,14 +140,15 @@ export class CardDrafts {
   /** Every shown card's draft that holds anything. Only open and ended cards have rows. */
   read(): CardDraft[] {
     const rows = this.db
-      .prepare<[], Row & Pick<Card, "lifecycle_id" | "ended">>(
+      .prepare<[], Row & DrawnCard>(
         // i18n-exempt: SQL, never shown
         `SELECT d.card_id, d.part, d.value_json, d.revision, c.lifecycle_id,
-           c.ended_json IS NOT NULL AS ended
+           c.ended_json IS NOT NULL AS ended,
+           json_extract(c.put_off_json, '$.draft.answers') AS put_off_answers
          FROM card_drafts d JOIN cards c ON c.id = d.card_id ORDER BY d.card_id, d.part`,
       )
       .all();
-    const byCard = new Map<string, { card: Pick<Card, "lifecycle_id" | "ended">; rows: Row[] }>();
+    const byCard = new Map<string, { card: DrawnCard; rows: Row[] }>();
     for (const row of rows) {
       const held = byCard.get(row.card_id);
       if (held) held.rows.push(row);
@@ -165,14 +177,13 @@ export class CardDrafts {
   }
 
   private left(cardId: string, rows: readonly Row[]): LeavingDraft {
-    const { picks, field } = unsentIn(rows, this.sent(cardId, this.card(cardId)?.lifecycle_id));
+    const { picks, field } = unsentIn(rows, this.elsewhere(cardId, this.card(cardId)));
     return { rows, unsent: picks > 0 || field };
   }
 
   /**
-   * Puts a draft back on the card it was read from, now ended in front of the
-   * captain. The rows go back as they stood, each at its own revision and
-   * with the app's own picks beside it: the opening is the same one, so a
+   * Puts a draft back on the card it was read from, now ended and still up.
+   * The rows go back as they stood, each at its own revision and with the app's own picks beside it: the opening is the same one, so a
    * window that heard them reads nothing new and one that changed a part as
    * the card ended still sends that change after them.
    */
@@ -286,8 +297,8 @@ export class CardDrafts {
   }
 
   /**
-   * What a put-off holds, as the draft of the same opening now ended for good:
-   * for `stay`, past every revision a window that still draws the card heard.
+   * What a put-off holds, as the draft of the same opening whose card is not
+   * up with its own: for `stay`, past the last revision that opening reached.
    */
   putOff(cardId: string, { draft, stood }: KeptPutOff): LeavingDraft | undefined {
     if (!draft) return undefined;
@@ -401,7 +412,9 @@ export class CardDrafts {
       if ((change.lifecycle ?? null) !== (card.lifecycle_id || null)) return { refused: "closed" };
       const held = this.rows(cardId);
       const byPart = new Map(held.map((row) => [row.part, row]));
-      const revision = held.reduce((most, row) => Math.max(most, row.revision), 0) + 1;
+      // Past what the window heard too: a put-off saved by an older version gave its ended card's
+      // draft back at a lower revision than the window's, and a window drops an older answer.
+      const revision = held.reduce((most, row) => Math.max(most, row.revision), change.since) + 1;
       let moved = false;
       const passed: CardDraftPassed = {};
       for (const [part, value] of partsOf(change)) {
@@ -442,14 +455,19 @@ export class CardDrafts {
   }
 
   /** A draft as a window reads it: an ended card's says how many picks are not sent. */
-  private drawn(
-    cardId: string,
-    card: Pick<Card, "lifecycle_id" | "ended"> | undefined,
-    rows: readonly Row[],
-  ): CardDraft {
+  private drawn(cardId: string, card: DrawnCard | undefined, rows: readonly Row[]): CardDraft {
     const draft = draftOf(cardId, card?.lifecycle_id ?? null, rows);
     if (!card?.ended) return draft;
-    return { ...draft, unsentPicks: unsentIn(rows, this.sent(cardId, card.lifecycle_id)).picks };
+    return { ...draft, unsentPicks: unsentIn(rows, this.elsewhere(cardId, card)).picks };
+  }
+
+  /** The answers of this opening kept elsewhere than on the card: the last sent to each question, and those its put-off holds. */
+  private elsewhere(cardId: string, card: DrawnCard | undefined) {
+    const kept: FrameAnswer[] = JSON.parse(card?.put_off_answers ?? "[]");
+    return {
+      sent: this.sent(cardId, card?.lifecycle_id),
+      safe: new Map(kept.map((answer) => [answer.name, answer])),
+    };
   }
 
   /** The captain's last sent answer to each question of this opening, from the card's evidence. */
@@ -465,7 +483,9 @@ export class CardDrafts {
     return this.db
       .prepare<[string], Card>(
         // i18n-exempt: SQL, never shown
-        "SELECT resolved_at, lifecycle_id, ended_json IS NOT NULL AS ended FROM cards WHERE id = ?",
+        `SELECT resolved_at, lifecycle_id, ended_json IS NOT NULL AS ended,
+           json_extract(put_off_json, '$.draft.answers') AS put_off_answers
+         FROM cards WHERE id = ?`,
       )
       .get(cardId);
   }

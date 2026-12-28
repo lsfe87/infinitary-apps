@@ -13,7 +13,9 @@
  * unsent"): "Any crew card stays marked ended, wherever it stood, while it
  * holds words the captain typed and never sent, but after their own Drop
  * task; one that asked nothing says only that its task closed, and one kept
- * for its words alone never stands in for the closing note."
+ * for its words alone never stands in for the closing note." Words a Not until
+ * choice carried to the author are sent (INF-19801's approved plan: "Picks
+ * already sent with a reply ... do not count").
  *
  * Every reason a task closes with, under each way it closes, for each kind of
  * card, each way the captain had met it, with and without words typed on it,
@@ -22,7 +24,8 @@
  * record. `STAYS` and `LINE` are typed from the rule.
  */
 import type { Card, CardAction } from "@shared/cards";
-import type { KeptCardDraft } from "@shared/putOff";
+import { PUT_OFF_BY_REPLY_ACTION_ID } from "@shared/endedCard";
+import { type KeptCardDraft, keptDraftOfAnswers } from "@shared/putOff";
 import { type TaskClosedReason, taskClosedReasonSchema } from "@shared/tasks";
 import { expect, it } from "vitest";
 import {
@@ -57,10 +60,17 @@ type Kind = keyof typeof STAYS;
 const KINDS = Object.keys(STAYS) as Kind[];
 
 /** How the captain had met the card when the task closed. */
-const MET = ["never seen", "seen", "seen, then put aside", "seen, then put off"] as const;
+const MET = [
+  "never seen",
+  "seen",
+  "seen, then put aside",
+  "put aside, then put off by their reply",
+  "seen, then put off by a choice that sent a pick",
+] as const;
 type Met = (typeof MET)[number];
 
 const WORDS = "Only if the boat is back";
+const PICKED = [{ name: "day", values: ["friday"], labels: ["Friday"], changed: true }];
 
 /** Who closed the task, and how. */
 const CLOSERS = [
@@ -176,7 +186,9 @@ it.each(taskClosedReasonSchema.options)(
         const asked =
           STAYS[kind] === "always" || (STAYS[kind] === "unless merged" && !MERGED.includes(reason));
         const seen = met === "seen" && !own && asked;
-        const stays = seen || (typed && !own && kind !== "the app's approval to send");
+        // The choice sent the words typed with its pick.
+        const unsent = typed && met !== "seen, then put off by a choice that sent a pick";
+        const stays = seen || (unsent && !own && kind !== "the app's approval to send");
         const said = closer.actor === "firstmate" ? ` Your first mate: “${SENTENCE}”` : "";
         expect(
           cards.ended.stack().map((up) => [up.id, up.actions.length, up.ended?.line]),
@@ -211,10 +223,10 @@ it.each(taskClosedReasonSchema.options)(
           expect(cards.ended.stack(), `${at}, closed`).toEqual([]);
         }
       }
-    // 4 closers, 4 ways met, with words and without, 6 kinds of card; so no case was left out.
-    expect(closes).toBe(192);
+    // 4 closers, 5 ways met, with words and without, 6 kinds of card; so no case was left out.
+    expect(closes).toBe(240);
     const kinds = MERGED.includes(reason) ? 3 : 4;
-    // Seen without words, each kind that asks; with them, the 5 kinds the crew writes, each way met.
+    // Seen without words, each kind that asks; with them, the 5 kinds the crew writes, each way met but the choice.
     expect(stayed).toBe((kinds + 5 * 4) * (reason === "cancelled" ? 3 : 4));
   },
 );
@@ -233,9 +245,21 @@ function meet(
   type();
   // A put-off keeps the draft its opening leaves, read before the resolve deletes it.
   const draft = kept();
-  if (met === "seen, then put aside") cards.setMinimized(card.id, true);
-  if (met === "seen, then put off")
+  if (met === "seen, then put aside" || met === "put aside, then put off by their reply")
+    cards.setMinimized(card.id, true);
+  if (met === "put aside, then put off by their reply")
+    cards.resolve(
+      card,
+      PUT_OFF_BY_REPLY_ACTION_ID,
+      PUT_OFF_BY_REPLY_ACTION_ID,
+      undefined,
+      "crewmate",
+      undefined,
+      () => cards.putOffs.keep(card, PUT_OFF_BY_REPLY_ACTION_ID, { kind: "word" }, draft),
+      { by: "crewmate", putOff: { line: "Put off by your reply." } },
+    );
+  if (met === "seen, then put off by a choice that sent a pick")
     cards.resolve(card, "later", "later", undefined, "captain", undefined, () =>
-      cards.putOffs.keep(card, "later", { kind: "word" }, draft),
+      cards.putOffs.keep(card, "later", { kind: "word" }, keptDraftOfAnswers(PICKED, undefined)),
     );
 }

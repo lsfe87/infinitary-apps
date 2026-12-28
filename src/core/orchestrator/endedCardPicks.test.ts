@@ -379,9 +379,11 @@ describe("a card put off when its task closes", () => {
       putsOff: { kind: "word" },
     } as never);
     expect(h.supervisor.cards.putOffs.kept(h.id), String(answer)).toBeDefined();
+    return h;
+  }
+  async function closeTask(h: Survey) {
     await h.supervisor.settling.settle.reportCardSettle(h.taskId, "discard");
     await tick();
-    return h;
   }
   type Survey = Awaited<ReturnType<typeof surveyUp>>;
 
@@ -390,6 +392,7 @@ describe("a card put off when its task closes", () => {
     { where: "off the stack", seen: false },
   ])("keeps the pick it was put off with, $where", async ({ seen }) => {
     const h = await putOff(seen, (up) => up.enter({ answers: [FRIDAY] }));
+    await closeTask(h);
     expect(h.drawn()).toMatchObject({ id: h.id, ended: expect.anything() });
     expect(h.drawn()?.minimized === true).toBe(!seen);
     expect(h.cardDrafts.of(h.id)).toMatchObject({ answers: [FRIDAY], unsentPicks: 1 });
@@ -401,7 +404,48 @@ describe("a card put off when its task closes", () => {
     const h = await putOff(false, (up) =>
       up.cardDrafts.prefill(up.id, up.cardDrafts.of(up.id).lifecycle, [MONDAY]),
     );
+    await closeTask(h);
     expect(h.drawn()).toBeUndefined();
     expect(h.cardDrafts.read()).toEqual([]);
+  });
+
+  it("counts on the card still up only what was entered after the put-off, which holds the rest", async () => {
+    const h = await putOff(true, (up) => up.enter({ answers: [FRIDAY] }));
+    expect(h.cardDrafts.of(h.id)).toMatchObject({ answers: [FRIDAY], unsentPicks: 0 });
+    h.enter({ answers: [MONDAY] });
+    expect(h.cardDrafts.of(h.id)).toMatchObject({ answers: [MONDAY], unsentPicks: 1 });
+  });
+
+  it.each([
+    { ending: "its task closes", closes: true },
+    { ending: "it comes back", closes: false },
+  ])("keeps the pick and words entered after the put-off once $ending", async ({ closes }) => {
+    const h = await putOff(true, (up) => up.enter({ answers: [FRIDAY] }));
+    h.enter({ answers: [MONDAY] });
+    h.enter({ words: WORDS });
+    if (closes) await closeTask(h);
+    else h.supervisor.cards.putOffs.raiseForTask(h.taskId);
+    expect(h.drawn()?.ended === undefined).toBe(!closes);
+    expect(h.cardDrafts.of(h.id)).toMatchObject({ answers: [MONDAY], words: WORDS });
+    // What every window was last told.
+    expect(h.draftFrames.at(-1)).toMatchObject({ answers: [MONDAY], words: WORDS });
+  });
+
+  it("gives an ended card back what only its put-off kept, as an older version saved it", async () => {
+    const h = await putOff(true, (up) => up.enter({ answers: [FRIDAY] }));
+    h.supervisor.disposeAll();
+    h.db.prepare("DELETE FROM card_drafts").run();
+    const fresh = reboot({ paths: h.paths, db: h.db, workspace: h.workspace }, vi.fn(), {
+      endedCardDrafts: h.cardDrafts,
+    });
+    expect(h.cardDrafts.of(h.id)).toMatchObject({ answers: [FRIDAY], unsentPicks: 0 });
+    // A window that heard the draft further on takes the answer to its next change as news.
+    const next = h.cardDrafts.change(h.id, {
+      since: 40,
+      lifecycle: h.cardDrafts.of(h.id).lifecycle as string,
+      words: WORDS,
+    });
+    expect(next).toMatchObject({ draft: { revision: 41, words: WORDS } });
+    fresh.disposeAll();
   });
 });

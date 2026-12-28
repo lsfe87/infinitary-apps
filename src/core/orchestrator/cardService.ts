@@ -200,9 +200,11 @@ export class CardService {
       // The captain asked for its return, so Infinitary's own note comes back
       // without its mark and notifies like any card (#656).
       raise: ({ minimized: _aside, awaiting: _held, appNote: _own, ...card }, draft) => {
+        // Its ended card still up holds the newer of the two, and `put` closes it.
+        const left = this.ended.has(card.id) && host.keptDraft ? host.keptDraft(card.id) : draft;
         this.put({ ...card, priority: this.topPriority(card.priority) });
         const back = this.cards.get(card.id);
-        if (draft && back) host.giveBackDraft?.(card.id, back.lifecycleId, draft);
+        if (left && back) host.giveBackDraft?.(card.id, back.lifecycleId, left);
       },
       ended: (taskId, entries) => putOffsEndedWith(this.host, this.ended, taskId, entries),
     });

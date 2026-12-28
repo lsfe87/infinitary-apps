@@ -13,8 +13,9 @@
  * words, the withdrawal, a restart and the Close; and every order of up to
  * four with its task's close as another ending, on the question it asked and
  * on a card that asked nothing, and the ended card put aside and brought
- * back. Expected values are kept by this file's own few lines,
- * from the steps alone.
+ * back; and every order of up to four with a put-off by the captain's reply
+ * as the ending, whose card up counts only what they entered after it.
+ * Expected values are kept by this file's own few lines, from the steps alone.
  */
 import type { Card } from "@shared/cards";
 import type { FrameAnswer } from "@shared/plugins/bridge";
@@ -36,10 +37,12 @@ const MOVED = [
   "restart",
   "close",
 ] as const;
-type Step = (typeof ENTERED | typeof MOVED)[number];
+const PUT_OFF = ["thursday", "friday", "words", "put-off", "aside", "restart", "close"] as const;
+type Step = (typeof ENTERED | typeof MOVED | typeof PUT_OFF)[number];
 const RUNS: readonly { steps: readonly Step[]; bound: number }[] = [
   { steps: ENTERED, bound: 5 },
   { steps: MOVED, bound: 4 },
+  { steps: PUT_OFF, bound: 4 },
 ];
 const PLACES = ["in front", "put aside"] as const;
 
@@ -105,6 +108,7 @@ describe("what the captain entered on a card that ended", () => {
 
         let state: "open" | "ended" | "gone" = "open";
         let day: string | undefined;
+        let putOffDay: string | undefined;
         let words = "";
         let aside = place === "put aside";
         for (const step of steps) {
@@ -125,12 +129,32 @@ describe("what the captain entered on a card that ended", () => {
             app.ended.hold(id, kept);
             const stands = place === "in front" && step !== "task-close-note";
             state = stands || day || words ? "ended" : "gone";
+          } else if (step === "put-off") {
+            if (state !== "open") continue;
+            const left = app.ended.leaving(id);
+            const draft = app.drafts.kept(id);
+            const stood = app.drafts.stood(id);
+            const kept = db.transaction(() => {
+              app.store.resolve(id, "put-off-by-reply");
+              app.store.keepPutOff(id, {
+                action: "put-off-by-reply",
+                until: { kind: "word" },
+                at: 2000,
+                ...(draft ? { draft, stood } : {}),
+              });
+              const putOff = { line: "Put off by your reply." };
+              return app.ended.end(left, { by: "crewmate", putOff }, 2000);
+            })();
+            app.ended.hold(id, kept);
+            // One out of sight leaves, and its put-off holds all of it.
+            state = place === "in front" ? "ended" : "gone";
+            putOffDay = day;
           } else if (step === "aside" || step === "back") {
             // An open card's own move is the card service's (tests/card-moves.bounded.test.ts).
             if (state !== "ended") continue;
             app.ended.move(id, step === "aside");
             if (step === "back") aside = false;
-            else if (day || words) {
+            else if ((day && day !== putOffDay) || words) {
               movedAside += aside ? 0 : 1;
               aside = true;
             }
@@ -165,7 +189,7 @@ describe("what the captain entered on a card that ended", () => {
           expect(read.words, label).toBe(words);
           if (state === "ended") {
             keptAfterEnd += day || words ? 1 : 0;
-            expect(read.unsentPicks, label).toBe(day ? 1 : 0);
+            expect(read.unsentPicks, label).toBe(day && day !== putOffDay ? 1 : 0);
             expect(app.ended.get(id)?.minimized === true, label).toBe(aside);
             // No agent's read says that it stands put aside, which only unsent entries allow.
             expect(app.ended.told.get(id)?.minimized, label).toBeUndefined();
@@ -175,12 +199,16 @@ describe("what the captain entered on a card that ended", () => {
           }
         }
         cases += 1;
+        // A put-off holds what was entered so far until its card returns, which this check has none of.
+        app.store.keepPutOff(id, undefined);
         // The next order's restart reads no card of this one.
         if (state === "ended") app.ended.close(id);
       }
 
     expect(cases).toBe(
-      2 * (6 + 6 ** 2 + 6 ** 3 + 6 ** 4 + 6 ** 5) + 2 * (9 + 9 ** 2 + 9 ** 3 + 9 ** 4),
+      2 * (6 + 6 ** 2 + 6 ** 3 + 6 ** 4 + 6 ** 5) +
+        2 * (9 + 9 ** 2 + 9 ** 3 + 9 ** 4) +
+        2 * (7 + 7 ** 2 + 7 ** 3 + 7 ** 4),
     );
     expect(keptAfterEnd).toBeGreaterThan(0);
     expect(movedAside).toBeGreaterThan(0);

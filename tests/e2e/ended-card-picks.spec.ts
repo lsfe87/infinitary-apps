@@ -20,6 +20,12 @@ import {
   type WithdrawnCard,
 } from "./scenarios/endedCardPicks";
 import {
+  PUT_OFF_CAPTAIN_LINE,
+  PUT_OFF_CARD_TITLE,
+  PUT_OFF_PROMPT_MARKER,
+  threadPutOff,
+} from "./scenarios/threadPutOff";
+import {
   cardLeave,
   cardReply,
   clickInBody,
@@ -33,7 +39,7 @@ import {
   shownEntry,
   unsentLine,
 } from "./stack";
-import { pressKey, pressWindowKey, runFromSearch } from "./windowKeys";
+import { focusOn, pressKey, pressWindowKey, runFromSearch } from "./windowKeys";
 
 /**
  * What the captain entered on a card stays theirs until they send it or
@@ -274,6 +280,58 @@ test("a withdrawn card put aside stays put aside only while it holds the captain
     await expect.poll(async () => (await listed(page, TIDES))?.minimized).toBe(true);
     await page.evaluate((id) => window.infinitary.cards.show(id), TIDES.id);
     await expectKept();
+  } finally {
+    await launched.close();
+  }
+});
+
+/** Entries made on a card their own reply put off are as unsent as any other (a review of this change). */
+test("a card the captain's reply put off keeps the words typed on it afterwards until they are sent", async () => {
+  test.setTimeout(120_000);
+  const launched = await launchApp({
+    withMockProvider: true,
+    scenarios: [threadPutOff],
+    userDataDir: scratchDir("infinitary-ended-card-put-off-"),
+  });
+  const { page } = launched;
+  const { field, send } = cardReply(page);
+  try {
+    await promptInput(page).fill(`${PUT_OFF_PROMPT_MARKER} the report's export format`);
+    await promptInput(page).press("Enter");
+    await expect(shownCard(page, PUT_OFF_CARD_TITLE)).toBeVisible({ timeout: 30_000 });
+    await expectCardSeen(page, PUT_OFF_CARD_TITLE);
+    await field.fill(PUT_OFF_CAPTAIN_LINE);
+    await send.click();
+    await expectEndedCard(page, PUT_OFF_CARD_TITLE, { timeout: 30_000 });
+    await expect(sendAnswers(page)).toHaveCount(0);
+
+    await field.fill(BEFORE + WHILE);
+    await expect(sendAnswers(page)).toBeVisible();
+    // Another place takes the focus: a field drops what an older draft says only then.
+    await focusOn(promptInput(page));
+    const saved = () => page.evaluate(() => window.infinitary.cards.drafts());
+    await expect
+      .poll(async () => (await saved()).map((draft) => draft.words))
+      .toEqual([BEFORE + WHILE]);
+    await expect(field).toHaveValue(BEFORE + WHILE);
+
+    await page.reload();
+    await showCard(page, PUT_OFF_CARD_TITLE);
+    await expectEndedCard(page, PUT_OFF_CARD_TITLE);
+    await expect(field).toHaveValue(BEFORE + WHILE);
+    await sendAnswers(page).click();
+    await expect(sendAnswers(page)).toHaveCount(0);
+    await expect(field).toHaveValue("");
+    const card = (await page.evaluate(() => window.infinitary.cards.list())).find(
+      (entry) => entry.title === PUT_OFF_CARD_TITLE,
+    );
+    const thread = await page.evaluate(
+      (id) => window.infinitary.cards.thread(id),
+      card?.id as string,
+    );
+    expect(
+      thread.messages.filter((line) => line.who === "captain").map((line) => line.text),
+    ).toEqual([PUT_OFF_CAPTAIN_LINE, BEFORE + WHILE]);
   } finally {
     await launched.close();
   }

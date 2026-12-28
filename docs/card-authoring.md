@@ -226,12 +226,24 @@ its picks,
 field words,
 queued notes and that model pick,
 read before the write that resolves the card deletes it (`CardDrafts.kept`).
-Every raise, at its moment or on the captain's word, writes it as the new opening's draft (`CardDrafts.giveBack`), over any Recommend defaults pick the raise made, so every window and phone reads it with the card's new opening ("Unsent picks follow you").
+Every raise,
+at its moment or on the captain's word,
+writes it,
+or what its ended card still up has held since,
+as the new opening's draft (`CardDrafts.giveBack`),
+over any Recommend defaults pick the raise made,
+so every window and phone reads it with the card's new opening ("Unsent picks follow you").
 The put-off has no timer or sweep of its own: the moment is whatever Automation can wait for, the captain's ruling that Automation's events are the moments.
 A task's close is awaited whatever closed it, because a close is how a dependency between tasks is said everywhere else; a merge closes its task, and a dropped task brings the question back to the captain just the same.
 A put-off whose rule the captain deletes in Automation waits for their word instead.
 A word put-off comes back only when the captain asks: the first mate's `update_task` with `raise_put_off` raises the task's put-off cards on their words.
-A put-off whose own task closed is let go with its rule, and nothing is raised; the close names its question as one that went unanswered (`docs/task-record.md`, "A question a close takes down").
+A put-off whose own task closed is let go with its rule,
+and nothing is raised,
+though a card put off by the captain's reply stays,
+marked ended,
+while it holds something they never sent ("What you left on a card that ended");
+the close names its question as one that went unanswered (`docs/task-record.md`,
+"A question a close takes down").
 Authors set no reminder of their own for a put-off.
 While a card is put off, `emit_card` under its id is refused, so it never comes back before its moment.
 
@@ -1478,7 +1490,7 @@ Nothing in a draft is sent to anyone until the captain presses a button or sends
   and a change for a card that is no longer open is refused (`closed`),
   so a draft never comes back after the card closes;
   an ended card keeps its draft until the captain closes it ("What you left on a card that ended"),
-  and a put-off card's draft is kept on its put-off instead and given back when it comes back ("Not until").
+  and a put-off card's draft is kept on its put-off and given back when it comes back ("Not until").
   A draft belongs to one opening of its card (`lifecycle`, the card's `lifecycleId`; none for a card written before openings were kept): a change that names another opening than the card's own is refused as closed, and a window takes no draft of another opening.
   A window drops the picks, words and notes it holds for a card whose opening changed, while it ran or since it last saved the card's draft, before the card's body draws, so the reopened card starts with none but what the first mate's computer gave the new opening, such as a put-off card's draft.
   A change whose answers would pass what a press may send, in size (`CARD_ANSWERS_MAX_BYTES`) or in questions (`CARD_MAX_ANSWERS`), is refused whole (`too-large`); the window sends it again only once it changes, and the card's other changes still go.
@@ -1634,11 +1646,15 @@ an outside report of eight cards whose unsent picks went when their author withd
   the footer shows Send my answers on the first choice key and Close on the second,
   with a line saying how many picks are not sent and that Close deletes them.
   Send my answers is one reply on the ordinary reply path, to the card's author, or to the first mate once its task has closed; the card stays up for the answer, then shows Close alone.
-- A card its author put off by the captain's reply keeps its draft on the put-off instead, so its ended card has nothing to send ("Not until").
+- A card its author put off by the captain's reply comes back with what they left ("Not until"),
+  so its ended card still up keeps the draft too, but counts only a pick newer than the put-off's.
+  What they enter there after the put-off is unsent like any other,
+  and the card comes back with the ended card's draft while that card is up, since it is the newer one (`CardService`, the put-offs' `raise`).
   When its task closes first,
   nothing brings the card back,
-  so `putOffsEndedWith` gives the draft to the ended card still up,
-  or keeps the card ended and put aside when the captain had closed or never seen it.
+  so the ended card still up counts all of it (`putOffsEndedWith`),
+  and one the captain had closed or never seen stays ended and put aside.
+  A Not until choice sent its answers, so a card it put off holds nothing unsent then.
 - No agent can tell that anything was left.
   The draft stays in `card_drafts`,
   never on the card,
@@ -1654,7 +1670,7 @@ an outside report of eight cards whose unsent picks went when their author withd
   a withdrawal,
   a late change,
   a restart and a close up to its bound,
-  and a shorter bound with a task's close, on a question and on a card that asked nothing, and the ended card put aside and brought back.
+  and shorter bounds with a task's close, on a question and on a card that asked nothing, the ended card put aside and brought back, and a put-off by the captain's reply.
   `endedWithTask.bounded.test.ts` runs every way a task closes over every kind of card, with words typed on it and without.
 
 `close_card`'s description tells every author to revise the card when they want to ask its question again, since a revision keeps what was entered on it.
@@ -1684,7 +1700,7 @@ These never stay:
 
 These stay only while they hold something the captain entered and has not sent:
 
-- a question they never saw, put aside or put off;
+- a question they never saw, put aside or put off by their reply;
 - a merge card once the work merged;
 - a note, and a step only the captain can do.
 

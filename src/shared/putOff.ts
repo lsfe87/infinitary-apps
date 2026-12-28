@@ -98,8 +98,8 @@ export const keptPutOffSchema = z.object({
   /**
    * How that draft stood on the opening it left: the questions still holding
    * the app's own pick (Recommend defaults), and its last revision. Read only
-   * when the put-off's task closes and the card stays ended for what the
-   * captain never sent; absent after a Not until click, whose answers went.
+   * when the ended card takes that draft back, such as when the put-off's task
+   * closes; absent after a Not until click, whose answers went.
    */
   stood: z
     .object({ appPicks: z.array(z.string()), revision: z.number().int().nonnegative() })

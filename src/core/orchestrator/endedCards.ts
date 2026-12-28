@@ -30,6 +30,9 @@ export type CardEnding = {
   putOff?: Pick<CardEnded, "line" | "said"> | undefined;
 };
 
+const inFrontOf = (card: Card | undefined): boolean =>
+  Boolean(card?.seen && onStage(card) && !card.minimized);
+
 /**
  * Cards that ended while the captain had seen them, as the stage last showed
  * them, with how they ended: by their author (INF-3071), or a question by its
@@ -49,7 +52,7 @@ export class EndedCards {
   private readonly cards = new Map<string, Card>();
 
   constructor(
-    private readonly store: Pick<CardStore, "markEnded" | "listEnded" | "moveEnded">,
+    private readonly store: Pick<CardStore, "markEnded" | "listEnded" | "moveEnded" | "putOffOf">,
     /** The open stack: its snapshot and its push. */
     private readonly open: {
       snapshot(): Card[];
@@ -72,8 +75,17 @@ export class EndedCards {
 
   /** The ended cards a restart finds: only resolved rows, so none is back on the stack. */
   restore(): void {
-    for (const { card, ended } of this.store.listEnded())
+    for (const { card, ended } of this.store.listEnded()) {
       this.cards.set(card.id, { ...card, ended });
+      this.regain(card.id);
+    }
+  }
+
+  /** A put-off saved before ended cards kept their drafts holds the only copy, so its card still up takes it back. */
+  private regain(id: string): void {
+    const putOff = this.draftOf(id) ? undefined : this.store.putOffOf(id);
+    const draft = putOff && this.host?.endedDrafts?.putOff(id, putOff);
+    if (draft) this.host?.endedDrafts?.stay(draft);
   }
 
   get size(): number {
@@ -149,8 +161,8 @@ export class EndedCards {
    * entered and have not sent (`draft`, from `leaving`); undefined for any
    * other, which leaves as before. Saved in the caller's write.
    * A card the captain's reply settled (`settled`, #454) says so in its line;
-   * one it put off (`putOff`, INF-13176) says what brings it back, and keeps
-   * no draft: that went with the put-off, and comes back with the card.
+   * one it put off (`putOff`, INF-13176) says what brings it back, and stays
+   * only when it was in front: its put-off keeps what was entered so far.
    */
   end(
     left: LeavingCard | undefined,
@@ -160,7 +172,8 @@ export class EndedCards {
     const why = (settled?.reason ?? reason)?.trim();
     const line = putOff ?? (settled && why ? settledLineOf(why) : endedLineOf(by, why));
     const ended = { by, ...(why ? { reason: why } : {}), at, ...line };
-    return this.keep({ shown: left?.shown, draft: putOff ? undefined : left?.draft }, ended);
+    const { shown, draft } = left ?? {};
+    return this.keep({ shown, draft: putOff && !inFrontOf(shown) ? undefined : draft }, ended);
   }
 
   /**
@@ -177,21 +190,15 @@ export class EndedCards {
     return this.keep(left, { by: "host", at, ...line }, only);
   }
 
-  /** Gives an ended card still up the draft its put-off held, when nothing will bring the card back. */
-  regain(id: string, draft: LeavingDraft): void {
-    this.host?.endedDrafts?.stay(draft);
-    this.host?.endedDrafts?.ended(id);
-  }
-
   /** The one keep rule. The draft goes back only after the row is marked ended, which is what its writer takes. */
   private keep({ shown, draft }: LeavingCard, ended: CardEnded, only?: "unsent"): Card | undefined {
     if (!shown) return undefined;
-    const inFront = !only && shown.seen && onStage(shown) && !shown.minimized;
-    const kept = inFront
-      ? { ...shown, ended }
-      : draft?.unsent
-        ? { ...shown, ended: { ...ended, quiet: true as const } }
-        : undefined;
+    const kept =
+      !only && inFrontOf(shown)
+        ? { ...shown, ended }
+        : draft?.unsent
+          ? { ...shown, ended: { ...ended, quiet: true as const } }
+          : undefined;
     this.store.markEnded(shown.id, kept?.ended);
     if (kept && draft) this.host?.endedDrafts?.stay(draft);
     return kept;

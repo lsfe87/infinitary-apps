@@ -1,8 +1,8 @@
 import type { Migration } from "../migration";
 
 /**
- * An ended card keeps its `card_drafts` rows while it stays in front of the
- * captain (docs/saved-data/ended-card-drafts.md). This trigger deletes them in
+ * An ended card keeps its `card_drafts` rows until the captain closes it
+ * (docs/saved-data/ended-card-drafts.md). This trigger deletes them in
  * the write that ends that: the captain's Close and a card opened anew under
  * its id both clear `ended_json`. `CardDrafts` is the only writer of the rows.
  * Dropping the trigger reverses it.
