@@ -920,8 +920,9 @@ describe("outside intake replay seats' tools", () => {
         "list/permission-maintainer-1",
       ]);
       // 6 hours before the previous round, since GitHub's side has an issue alone that long.
-      expect(printed[2]).toContain("/issues/comments?since=2026-12-04T11:00:00Z&");
-      expect(printed[4]).toContain("/runs?created=%3E%3D2026-12-04T11:00:00Z&");
+      const read = (file: string) => printed.find((line) => line.endsWith(`> list/${file}`));
+      expect(read("comments-1")).toContain("/issues/comments?since=2026-12-04T11:00:00Z&");
+      expect(read("pushes-1")).toContain("/runs?created=%3E%3D2026-12-04T11:00:00Z&");
       // The last, steps finished since the previous round, is INF-15909's plan, part intake-send:
       // a round lists items with news in the task record.
       // The reads owed-items.mjs prints run in the seat's shell against its own task record.

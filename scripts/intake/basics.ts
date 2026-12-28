@@ -40,7 +40,7 @@ const CHANGES = "release-notes/changes/";
 const SITE_WORDS = "docs-site/words/";
 /** The most a file read as text may hold; main's own largest is a twentieth of it. */
 const MOST_BYTES = 8 * 1024 * 1024;
-/** The most one read of files may hold together, so no change's files end the run for the others; main's own are a quarter of it. */
+/** The most one read of a pull request's files may hold together, so none ends the run for the others. Main's own files grow with no limit. */
 const MOST_READ = 128 * 1024 * 1024;
 const AT_ONCE = 8;
 
@@ -105,8 +105,8 @@ export class Objects {
     });
   }
 
-  /** The bytes of each object; one past MOST_BYTES is left out, by its size and before it is read. */
-  async blobs(oids: readonly string[]): Promise<Map<string, Buffer>> {
+  /** The bytes of each object; one past MOST_BYTES is left out, by its size and before it is read. More than `most` together throws. */
+  async blobs(oids: readonly string[], most = MOST_READ): Promise<Map<string, Buffer>> {
     if (oids.length === 0) return new Map();
     const { out } = await this.run(["cat-file", "--batch-check=%(objectname) %(objecttype) %(objectsize)"], `${[...new Set(oids)].join("\n")}\n`);
     const wanted: string[] = [];
@@ -118,7 +118,7 @@ export class Objects {
       wanted.push(oid);
       total += Number(size);
     }
-    if (total > MOST_READ) throw new Error(`its files hold ${total} bytes, more than this reads`);
+    if (total > most) throw new Error(`its files hold ${total} bytes, more than this reads`);
     if (wanted.length === 0) return new Map();
     return new Promise((resolve, reject) => {
       const child = spawn("git", ["cat-file", "--batch"], { cwd: this.folder, stdio: ["pipe", "pipe", "ignore"] });
@@ -159,9 +159,9 @@ export class Objects {
   }
 
   /** Regular files as text, by path; a link, a submodule or an oversized file is absent. */
-  async texts(files: readonly Change[]): Promise<Map<string, string>> {
+  async texts(files: readonly Change[], most = MOST_READ): Promise<Map<string, string>> {
     const regular = files.filter((file) => file.mode.startsWith("100"));
-    const bytes = await this.blobs(regular.map((file) => file.oid));
+    const bytes = await this.blobs(regular.map((file) => file.oid), most);
     return new Map(
       regular.flatMap((file) => {
         const held = bytes.get(file.oid);
@@ -303,7 +303,7 @@ export type Main = {
 };
 
 export async function readMain(objects: Objects, sha: string): Promise<Main> {
-  const files = await objects.texts(await objects.files(sha, [CATALOGS, "docs-site", "release-notes/changes", "release-notes/history"]));
+  const files = await objects.texts(await objects.files(sha, [CATALOGS, "docs-site", "release-notes/changes", "release-notes/history"]), Infinity);
   const ledger = [...files].flatMap(([path, text]) => {
     if (!/^release-notes\/(changes|history)\/[^/]+\.json$/.test(path)) return [];
     return [{ path, file: parseNoteFile(parsed(text), path).file, selfCovering: path.startsWith(CHANGES) }];
@@ -424,7 +424,7 @@ export async function missingFrom(objects: Objects, main: Main, pull: SavedPull)
     else merged.set(path, text);
   }
   if (clashing.length > 0) {
-    const before = await objects.texts(await objects.files(base, clashing.map((file) => file.path)));
+    const before = await objects.texts(await objects.files(base, clashing.map((file) => file.path)), Infinity);
     const theirs = await objects.texts(clashing);
     for (const { path } of clashing) {
       const text = mergedCatalog(before.get(path), main.files.get(path), theirs.get(path));

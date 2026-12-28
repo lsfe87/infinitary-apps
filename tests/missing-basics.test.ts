@@ -286,6 +286,18 @@ describe("reading git", () => {
     await expect(new Objects(folder).blobs(many)).rejects.toThrow("more than this reads");
   });
 
+  // The review of this change: main's own files count against no limit, or its growth alone would end every run.
+  it("reads main whole, past what a pull request's files may hold", async () => {
+    const grown = Object.fromEntries(
+      Array.from({ length: 17 }, (_, at) => [
+        `docs-site/grown-${at}.txt`,
+        String.fromCharCode(97 + at).repeat(8 * 1024 * 1024),
+      ]),
+    );
+    const read = await readMain(new Objects(folder), commit(main.sha, grown));
+    expect([...read.files.keys()]).toEqual(expect.arrayContaining(Object.keys(grown)));
+  });
+
   // Found by this file's own break checks: one such pipe ended the whole run.
   it("outlives a git that ends before it reads its input", async () => {
     const read = new Objects(folder).run(["rev-parse", "HEAD"], "x".repeat(4 * 1024 * 1024));
@@ -349,6 +361,7 @@ describe("a pull request's files", () => {
     // The next pull request of the same run is judged as if this one had not been there.
     expect(await missing(commit(main.sha, exclusion("after-it")))).toEqual({});
     expect(Object.keys(Object.prototype)).toEqual([]);
+    // A message named constructor.assign lands here where the layout check keys a plain object.
     expect(Object.keys(Object)).toEqual([]);
   });
 });
