@@ -61,6 +61,7 @@ import { refusalsToStop } from "./refusalsToStop";
 import { implausibleReport } from "./reportPlausibility";
 import type { ReportSortResult } from "./reportSort";
 import { filedFacts, ReportSorting } from "./reportSorting";
+import { refusedUnread, type ToldPrompt, tellAgain } from "./unreadPrompt";
 import { approvalLeftOut, boundLeftOut, endTurnLeftOut, releaseLeftOut } from "./useOnHold";
 import {
   batchWakeKind,
@@ -226,6 +227,7 @@ export class CrewTurns {
     // after a renewed conversation's reason, so the crewmate checks and
     // reports again instead of redoing the work.
     const kept = this.keptReportToTell(task);
+    const told: ToldPrompt = { kept: kept !== undefined };
     // A fold since the last input is told ahead of the words that came after it.
     const fold = this.core.sessions.foldToTell(task);
     // A retry leaves out the words its conversation already holds from the
@@ -348,7 +350,8 @@ export class CrewTurns {
             ? { read: current.read, serves: Boolean(assignment || !current.text) }
             : undefined,
         );
-      if (fold && task.fold) task.fold = handedFold(task.fold, served);
+      if (fold && task.fold) told.fold = task.fold = handedFold(task.fold, served);
+      told.served = served;
       task.turnedIn = conversation;
       // Kept guidance is noted delivered once the session took it. A session on another computer
       // took it only when its read names this prompt's order (`CrewSteer.readInput`): its answer
@@ -372,6 +375,7 @@ export class CrewTurns {
       else await task.session?.prompt(served);
       this.core.facts.yesWaitEnded(task.id);
       if (this.core.disposed()) return;
+      if (promptUnread) tellAgain(this.core, task, told);
       if (task.turn.closing) {
         this.core.sessions.finish(task, "cancelled");
       } else {
@@ -383,6 +387,7 @@ export class CrewTurns {
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : String(caught);
       if (this.core.disposed()) return;
+      if (refusedUnread(caught)) tellAgain(this.core, task, told);
       // Its computer must be updated before it takes this turn: the task
       // waits for that, open, and is never closed failed for it.
       const behind = computerBehind(caught);

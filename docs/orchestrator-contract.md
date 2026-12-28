@@ -627,6 +627,7 @@ Each input the first mate is served opens with one context, and a context carrie
   so a line after every such fold would let a turn that never fits fold without end (`CrewSessions.hearFold`,
   issue #1509).
   Only the steered line's own read tells the fold, since a request can begin before a steer is taken, so a steered line the turn ended without is told on the next turn, never handed back as guidance.
+  A prompt that told the fold and came back unread leaves it to tell again (`docs/inbox.md`, "The honest retry").
   Until it is read the fold is kept on the task record by the conversation's resume token (`TaskTurns.holdFold`, `foldTold`), so the same conversation reopened after a quit, an update, a move or a stop still tells it on its first turn.
   A renewed conversation hears none, since it starts from its brief with the restart's own reason.
   A conversation on a computer that does not report its folds hears on every turn after its first that it may have folded, with the same reread.
