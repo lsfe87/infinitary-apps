@@ -1088,7 +1088,7 @@ function sentLines(
       const carried = steers.filter(
         (steer) => rows.includes(steer.data?.inboxId) && (unnoted(steer) || noted.includes(steer)),
       );
-      const context = Math.max(end, text.length - length);
+      const context = text.length;
       const lane = text.slice(end, context);
       const shown = trimHidden(
         hideObserveText(
