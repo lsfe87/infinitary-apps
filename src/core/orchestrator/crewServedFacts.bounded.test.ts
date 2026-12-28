@@ -86,14 +86,11 @@ const tellsFold = (task: TaskRuntime) =>
 
 function hand(state: State, quiet: boolean): State {
   const task = { ...state.task };
-  const blocks = Object.fromEntries(
-    FACTS.map((fact) => [
-      fact,
-      serves(state, fact) && !(quiet && fact === "assignment") ? textOf(state, fact) : undefined,
-    ]),
-  ) as ServedBlocks;
   const carried = new Map<string, string>();
-  for (const fact of FACTS) if (blocks[fact]) carried.set(fact, blocks[fact]);
+  for (const fact of FACTS)
+    if (serves(state, fact) && !(quiet && fact === "assignment"))
+      carried.set(fact, textOf(state, fact));
+  const blocks = Object.fromEntries(carried) as ServedBlocks;
   if (blocks.assignment) carried.set("review", blocks.assignment);
   const tells = tellsFold(task);
   if (tells) carried.set("fold", `fold ${state.folds}`);
