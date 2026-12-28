@@ -280,7 +280,7 @@ export class CardThreadStore {
         this.db,
         // i18n-exempt: SQL, never shown to a person
         `SELECT 1 FROM cards c CROSS JOIN card_messages m ON m.card_id = c.id
-         WHERE c.task_id = ? AND m.who = 'captain' AND m.at <= ? LIMIT 1`,
+         WHERE ? <> '' AND m.who = 'captain' AND m.at <= ? LIMIT 1`,
       ).get(taskId, by) !== undefined
     );
   }

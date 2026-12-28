@@ -383,7 +383,7 @@ export class RunCards {
       const finished = this.finished.get(ruleId) ?? [];
       for (const [cardId, row] of before) {
         // A row still open left for a card of its own, so it has not finished.
-        if (asking.has(cardId) || this.host.get(cardId)) continue;
+        if (asking.has(cardId)) continue;
         finished.push({ ...row, how: this.answered.get(cardId) ?? m.cardRunRowLeft() });
         this.answered.delete(cardId);
       }
