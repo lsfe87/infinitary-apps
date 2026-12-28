@@ -582,6 +582,7 @@ async function main() {
       const kept = classResults(testClass);
       const run = { testClass, arguments: deviceArguments, ports: [...new Set(ports)], follow };
       const code = await runOnDevice(testClass, run, watch, kept, scratch);
+      adb("pull", "/sdcard/Android/data/com.getinfinitary.app/files/journey-pictures", kept);
       const watched = await watch.stop();
       recordPass(testClass, code);
       const unfinished = runUnfinished(testClass, keptReports(kept));
