@@ -7,10 +7,12 @@
  * but the drafts' own table holds a value of it.
  *
  * A bounded check on the real writers (`CardStore`, `CardDrafts`,
- * `EndedCards`) over a real store: every order of up to five of a pick, the
- * other pick, words, the withdrawal, a restart and the Close, on a card in
- * front of the captain and on one they put aside. Expected values are kept by
- * this file's own few lines, from the steps alone.
+ * `EndedCards`) over a real store, on a card in front of the captain and on
+ * one they put aside: every order of up to five of a pick, the other pick,
+ * words, the withdrawal, a restart and the Close; and every order of up to
+ * four with its task's close as another ending, and the ended card put aside
+ * and brought back. Expected values are kept by this file's own few lines,
+ * from the steps alone.
  */
 import type { Card } from "@shared/cards";
 import type { FrameAnswer } from "@shared/plugins/bridge";
@@ -20,9 +22,22 @@ import { openInMemoryDatabase } from "../storage/db";
 import { CardDrafts } from "./cardDrafts";
 import { EndedCards } from "./endedCards";
 
-const STEPS = ["thursday", "friday", "words", "withdraw", "restart", "close"] as const;
-type Step = (typeof STEPS)[number];
-const BOUND = 5;
+const ENTERED = ["thursday", "friday", "words", "withdraw", "restart", "close"] as const;
+const MOVED = [
+  "friday",
+  "words",
+  "withdraw",
+  "task-close",
+  "aside",
+  "back",
+  "restart",
+  "close",
+] as const;
+type Step = (typeof ENTERED | typeof MOVED)[number];
+const RUNS: readonly { steps: readonly Step[]; bound: number }[] = [
+  { steps: ENTERED, bound: 5 },
+  { steps: MOVED, bound: 4 },
+];
 const PLACES = ["in front", "put aside"] as const;
 
 const MARK = "kept-by-the-captain";
@@ -50,19 +65,22 @@ const card = (id: string, aside: boolean): Card => ({
 });
 
 function* orders(): Generator<Step[]> {
-  let last: Step[][] = [[]];
-  for (let length = 1; length <= BOUND; length += 1) {
-    last = last.flatMap((before) => STEPS.map((step) => [...before, step]));
-    yield* last;
+  for (const { steps, bound } of RUNS) {
+    let last: Step[][] = [[]];
+    for (let length = 1; length <= bound; length += 1) {
+      last = last.flatMap((before) => steps.map((step) => [...before, step]));
+      yield* last;
+    }
   }
 }
 
-describe("what the captain entered on a card its author withdrew", () => {
+describe("what the captain entered on a card that ended", () => {
   it("reads back as last entered until they close it, then nothing, and only the drafts hold it", () => {
     // One store for every order, each on a card of its own: migrating a database per order takes too long.
     const db = openInMemoryDatabase();
     let cases = 0;
     let keptAfterEnd = 0;
+    let movedAside = 0;
     for (const place of PLACES)
       for (const steps of orders()) {
         const id = `card-${cases}`;
@@ -85,20 +103,28 @@ describe("what the captain entered on a card its author withdrew", () => {
         let state: "open" | "ended" | "gone" = "open";
         let day: string | undefined;
         let words = "";
+        let aside = place === "put aside";
         for (const step of steps) {
-          if (step === "withdraw") {
+          if (step === "withdraw" || step === "task-close") {
             if (state !== "open") continue;
             const left = app.ended.leaving(id);
             const kept = db.transaction(() => {
               app.store.resolve(id, "withdrawn");
-              return app.ended.end(
-                left,
-                { by: "crewmate", reason: "Asked again elsewhere." },
-                2000,
-              );
+              return step === "withdraw"
+                ? app.ended.end(left, { by: "crewmate", reason: "Asked again elsewhere." }, 2000)
+                : app.ended.endWithTask(left, 2000, { line: "INF-12 failed before you answered." });
             })();
             app.ended.hold(id, kept);
             state = place === "in front" || day || words ? "ended" : "gone";
+          } else if (step === "aside" || step === "back") {
+            // An open card's own move is the card service's (tests/card-moves.bounded.test.ts).
+            if (state !== "ended") continue;
+            app.ended.move(id, step === "aside");
+            if (step === "back") aside = false;
+            else if (day || words) {
+              movedAside += aside ? 0 : 1;
+              aside = true;
+            }
           } else if (step === "restart") {
             app = start();
             app.ended.restore();
@@ -131,6 +157,9 @@ describe("what the captain entered on a card its author withdrew", () => {
           if (state === "ended") {
             keptAfterEnd += day || words ? 1 : 0;
             expect(read.unsentPicks, label).toBe(day ? 1 : 0);
+            expect(app.ended.get(id)?.minimized === true, label).toBe(aside);
+            // No agent's read says that it stands put aside, which only unsent entries allow.
+            expect(app.ended.told.get(id)?.minimized, label).toBeUndefined();
             expect(JSON.stringify([app.ended.get(id), app.ended.stack()]), label).not.toContain(
               MARK,
             );
@@ -141,8 +170,11 @@ describe("what the captain entered on a card its author withdrew", () => {
         if (state === "ended") app.ended.close(id);
       }
 
-    expect(cases).toBe(2 * (6 + 6 ** 2 + 6 ** 3 + 6 ** 4 + 6 ** 5));
+    expect(cases).toBe(
+      2 * (6 + 6 ** 2 + 6 ** 3 + 6 ** 4 + 6 ** 5) + 2 * (8 + 8 ** 2 + 8 ** 3 + 8 ** 4),
+    );
     expect(keptAfterEnd).toBeGreaterThan(0);
+    expect(movedAside).toBeGreaterThan(0);
     // Every table but the drafts' own, whole: a card's row, its evidence, its events and every published view.
     const tables = db
       .prepare<[], { name: string }>(

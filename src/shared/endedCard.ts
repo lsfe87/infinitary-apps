@@ -209,7 +209,7 @@ export function endedCloseOf(): NoteDone {
   return noteDoneFrom({ label: CLOSE, restWords: CLOSE_REST }, false);
 }
 
-/** The corner minus closes an ended card too: nothing on it can wait. */
+/** The corner minus closes an ended card too. */
 export function endedCornerOf(): CardCornerWords {
   return {
     icon: "minus",

@@ -55,10 +55,13 @@ class PhoneCardDraftsTest {
      * a part changed after a request's `since` keeps the newer value, and every part taken moves to one new revision.
      */
     private class Kept(var draft: PhoneCardDraft) {
+        /** The card ended, and this computer keeps no ended card's draft. */
+        var closed = false
         private val revisions = mutableMapOf<String, Int>()
 
         /** The computer's answer to the phone's `inf:cards:draft` request. */
         fun change(asked: JsonElement): JsonElement {
+            if (closed) return json(mapOf("refused" to "closed"))
             val since = asked["since"].numeric?.toInt() ?: 0
             fun current(part: String) = (revisions[part] ?: 0) <= since
             val taken = asked["answers"].list.filter { current("answer:" + it["name"].text) }
@@ -414,6 +417,20 @@ class PhoneCardDraftsTest {
         assertEquals(setOf(SOUTH, crewNote("Bring the chart")), home.drafts.answers.value[CARD].list.toSet())
         assertEquals("After the morning tide", home.drafts.words.value[CARD])
         assertFalse(home.drafts.sendsAnswers(CARD))
+    }
+
+    /** Intent (the same section): such a computer refuses words typed after the card ended, and the phone keeps them. */
+    @Test fun wordsTypedAfterACardEndedStayWhenTheComputerKeepsNoDraftForIt() = runTest {
+        val (home, kept) = typedIn("Bring the chart")
+        home.drafts.cards(listOf(card(ended = true)))
+        kept.closed = true
+        home.drafts.type(CARD, "After the morning tide")
+        home.quiet()
+        assertEquals(1, home.sent.size)
+        home.drafts.welcome(emptyList())
+        home.quiet()
+        assertEquals("After the morning tide", home.drafts.words.value[CARD])
+        assertEquals(setOf(SOUTH, crewNote("Bring the chart")), home.drafts.answers.value[CARD].list.toSet())
     }
 
     private companion object {

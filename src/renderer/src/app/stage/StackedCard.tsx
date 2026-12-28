@@ -94,6 +94,7 @@ import type { CardKindContribution } from "../../plugins/contributions";
 import { startFirstmateMove } from "../../settings/firstmateMove";
 import { settingsPlaceWords } from "../../settings/placeWords";
 import type { CardMount } from "../cardActions";
+import { endedUnsent } from "../cardDrafts";
 import { mainMessageRefusal } from "../composer";
 import { useCommandKeys } from "../keyHints";
 import { pressInputOf } from "../pressInput";
@@ -470,16 +471,12 @@ export function StackedCard({
   const noteWords = noteDone && wordedNoteDone(noteDone);
   const pressNote = useShellStore((s) => s.pressNote);
   // An ended card keeps what the captain entered until they send or close it
-  // (docs/card-authoring.md, "What you left on a card that ended"). Its count is there only
-  // where the first mate's computer keeps it; words and notes read from this window at once.
-  const unsentPicks = useShellStore((s) => (card.ended ? s.unsentPicks[card.id] : undefined));
-  const wordsWait = useShellStore((s) => (s.replyDrafts[card.id] ?? "").trim() !== "");
+  // (docs/card-authoring.md, "What you left on a card that ended").
+  const unsentPicks = useShellStore((s) => s.unsentPicks[card.id] ?? 0);
+  const unsent = useShellStore((s) => endedUnsent(s, card));
   const sendReply = useShellStore((s) => s.sendReply);
   const sending = useShellStore((s) => s.sendingReplies[card.id] === true);
-  const sendsAnswers =
-    noteDone !== undefined &&
-    unsentPicks !== undefined &&
-    (unsentPicks > 0 || wordsWait || notesFirst);
+  const sendsAnswers = noteDone !== undefined && unsent;
   // Send my answers takes the first key while it shows, and Close the second.
   const doneAt = sendsAnswers ? 1 : 0;
   const doneKey = choiceKeys[doneAt];

@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { CardDrafts } from "../../src/core/orchestrator/cardDrafts";
 import { CardStore } from "../../src/core/storage/cardStore";
 import { openDatabase } from "../../src/core/storage/db";
+import { NOTE_COMMENT_LABEL } from "../../src/shared/cardNotes";
 import * as m from "../../src/shared/i18n/messages.generated";
 import { scratchDir } from "../helpers/scratchDirs";
 import { cardBody } from "./frames";
@@ -26,11 +27,13 @@ import {
   expectEndedCard,
   expectNoCard,
   noteDone,
+  sendAnswers,
   showCard,
   shownCard,
   shownEntry,
+  unsentLine,
 } from "./stack";
-import { pressWindowKey } from "./windowKeys";
+import { pressKey, pressWindowKey, runFromSearch } from "./windowKeys";
 
 /**
  * What the captain entered on a card stays theirs until they send it or
@@ -46,6 +49,7 @@ import { pressWindowKey } from "./windowKeys";
  */
 const BEFORE = "After the morning ";
 const WHILE = "tide, and keep the header row";
+const NOTE = "Is it free on Friday too?";
 
 function seedCard(dir: string, card: WithdrawnCard, body: string, action: string) {
   const db = openDatabase(dir);
@@ -91,9 +95,6 @@ const radio = (page: Page, card: WithdrawnCard, name: string) =>
   cardBody(page, card.title).getByRole("radio", { name, exact: true });
 const tideTable = (page: Page) =>
   cardBody(page, SURVEY.title).getByRole("checkbox", { name: "Keep the tide table", exact: true });
-const unsentLine = (page: Page) => shownEntry(page).locator("[data-card-unsent-picks]");
-const sendAnswers = (page: Page) =>
-  shownEntry(page).getByRole("button", { name: m.cardEndedSendAnswers() });
 
 test("a card its author withdraws keeps the picks and words entered on it until they are sent and the card is closed", async () => {
   test.setTimeout(180_000);
@@ -151,8 +152,17 @@ test("a card its author withdraws keeps the picks and words entered on it until 
       await expectKept(launched.page);
     });
 
-    await test.step("the first key sends them as one reply, and the card stays with Close alone", async () => {
+    await test.step("the first key sends them with a queued note as one reply, and the card stays with Close alone", async () => {
       const { app, page } = launched;
+      const body = cardBody(page, SURVEY.title).locator("body");
+      await runFromSearch(app, page, "cards.point-at");
+      await pressKey(body, "ArrowDown");
+      await pressKey(body, "Enter");
+      const comment = page.getByRole("textbox", { name: NOTE_COMMENT_LABEL });
+      await comment.fill(NOTE);
+      await pressKey(comment, "Enter");
+      await expect(shownEntry(page).locator("[data-card-thread]")).toContainText(NOTE);
+      await expectKept(page);
       expect(provider.allRequestBodies().filter((body) => body.includes(WHILE))).toEqual([]);
       await pressWindowKey(app, "1", ["meta"]);
       await expect(sendAnswers(page)).toHaveCount(0);
@@ -168,6 +178,7 @@ test("a card its author withdraws keeps the picks and words entered on it until 
       expect(replies).toHaveLength(1);
       expect(replies[0]).toMatchObject({
         text: BEFORE + WHILE,
+        notes: [expect.objectContaining({ comment: NOTE })],
         answers: expect.arrayContaining([
           expect.objectContaining({ name: "harbour", values: ["south-basin"] }),
           expect.objectContaining({ name: "tide", values: ["yes"] }),
@@ -236,10 +247,20 @@ test("a withdrawn card put aside stays put aside only while it holds the captain
     await expect(shownCard(page, TIDES.title)).toBeHidden();
 
     await page.evaluate((id) => window.infinitary.cards.show(id), TIDES.id);
-    await expectEndedCard(page, TIDES.title);
-    await expect(radio(page, TIDES, "Coast guard")).toBeChecked();
-    await expect(unsentLine(page)).toHaveText(m.cardEndedUnsentPicks({ count: 1 }));
-    await expect(sendAnswers(page)).toBeVisible();
+    const expectKept = async () => {
+      await expectEndedCard(page, TIDES.title);
+      await expect(radio(page, TIDES, "Coast guard")).toBeChecked();
+      await expect(unsentLine(page)).toHaveText(m.cardEndedUnsentPicks({ count: 1 }));
+      await expect(sendAnswers(page)).toBeVisible();
+    };
+    await expectKept();
+
+    // Option-click on the minus puts every card aside: the ended one goes with its pick, not closed.
+    await cardLeave(page).click({ modifiers: ["Alt"] });
+    await expect(shownCard(page, TIDES.title)).toBeHidden();
+    await expect.poll(async () => (await listed(page, TIDES))?.minimized).toBe(true);
+    await page.evaluate((id) => window.infinitary.cards.show(id), TIDES.id);
+    await expectKept();
   } finally {
     await launched.close();
   }

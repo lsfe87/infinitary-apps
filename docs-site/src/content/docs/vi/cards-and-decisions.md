@@ -134,7 +134,7 @@ Nếu bạn đã xem thẻ, nó vẫn ở trước mặt bạn với dòng "Đã
 
 Khi người viết rút lại thẻ, hoặc công việc của thẻ kết thúc, trước khi bạn trả lời, những gì bạn đã chọn hoặc gõ trên thẻ vẫn còn, kể cả sau khi khởi động lại.
 Thẻ cho biết còn bao nhiêu lựa chọn chưa gửi và hiện **Gửi các câu trả lời của tôi** bên cạnh **Đóng**.
-**Gửi các câu trả lời của tôi** gửi chúng cho người viết trong một câu trả lời; **Đóng** xóa chúng.
+**Gửi các câu trả lời của tôi** gửi chúng cho người viết trong một câu trả lời; **Đóng** xóa các lựa chọn chưa gửi và gửi những gì bạn đã gõ dưới dạng câu trả lời.
 Thẻ bạn đã đặt sang một bên khi còn điều chưa gửi vẫn nằm ở đó, được đánh dấu là đã kết thúc.
 
 ## Chỉ vào một phần của thẻ {#pointing-at-part-of-a-card}

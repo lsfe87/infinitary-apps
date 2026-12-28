@@ -134,7 +134,7 @@ Si ya la habías visto, sigue delante de ti marcada «Pospuesta por tu respuesta
 
 Cuando el autor retira una tarjeta, o su trabajo termina, antes de que respondas, lo que elegiste o escribiste en ella se conserva, incluso tras reiniciar.
 La tarjeta dice cuántas opciones están sin enviar y muestra **Enviar mis respuestas** junto a **Cerrar**.
-**Enviar mis respuestas** las envía a su autor en una sola respuesta; **Cerrar** las elimina.
+**Enviar mis respuestas** las envía a su autor en una sola respuesta; **Cerrar** elimina las opciones sin enviar y envía lo que escribiste como respuesta.
 Una tarjeta que habías apartado con algo sin enviar sigue apartada, marcada como terminada.
 
 ## Señalar una parte de una tarjeta {#pointing-at-part-of-a-card}

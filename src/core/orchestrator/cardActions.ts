@@ -215,6 +215,9 @@ export class CardActions {
     // field the draft keeps stays.
     if (!throughNow() && (!askedFromAView() || askingViewLists(CARD_DRAFTS_CHANGE)))
       this.core.options.emptyCardField?.(thread.cardId);
+    // The answers it sent are sent all the same, so an ended card counts them no more.
+    else if (this.core.cards.ended.has(thread.cardId))
+      this.core.options.endedCardDrafts?.ended(thread.cardId);
     return thread;
   }
 

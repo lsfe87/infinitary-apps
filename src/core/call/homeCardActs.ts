@@ -73,7 +73,7 @@ export function homeCallCardDoors(
   return {
     cards: homeCallCards({
       places: () => supervisor.cards.places(),
-      // The card service's open cards hold every card its places name, with no database read.
+      // Read from the open cards, with no database read: an ended card is not among them, so the voice names none.
       card: (cardId) => supervisor.cards.get(cardId),
       task: (taskId) => tasks.get(taskId),
     }),

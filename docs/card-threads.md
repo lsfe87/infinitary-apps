@@ -231,7 +231,7 @@ Every open card has one place, and every reader says it in the same words, so no
 The card service reads it once (`CardService.place`, `cardPlaceOf` in `src/core/orchestrator/cardPlace.ts`) from the card's saved wait, its `StageHold` and the automation card that draws it (`RunCards.showing`), the same facts the views' stack draws from (`stagedVersion`, `EndedCards.stack`, `visibleCards`):
 
 - `on_stack`: the stack draws it;
-- `aside`: the captain put it aside (`Card.minimized`, `StageHold.aside`);
+- `aside`: the captain put it aside (`Card.minimized`, `StageHold.aside`), with `ended` on an ended card kept there for what they have not sent, which the first mate's moves never list;
 - `waiting`: held off the stack for a story note's merge (`StageHold.forMerge`; "When a card reaches the stage"), for its writer's close-out, named as the first mate's turn end or the crewmate on its task reporting or ending its turn (`StageHold.writer`, else the card's author), or for its author's answer to a reply an older version sent it away on;
 - `inside`: a row of an automation card (`docs/automation.md`, "A run's card"), which the views draw only inside that card, so it takes that card's place, named beside it;
 - `ended`: closed by its author, or with its task before the captain answered, after they saw it, drawn marked ended until the captain closes it (`EndedCards`).

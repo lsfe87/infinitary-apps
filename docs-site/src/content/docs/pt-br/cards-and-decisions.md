@@ -134,7 +134,7 @@ Se você já o tinha visto, ele fica na sua frente marcado como "Adiado pela sua
 
 Quando o autor retira um cartão, ou o trabalho dele termina, antes de você responder, o que você escolheu ou digitou nele continua lá, mesmo depois de reiniciar.
 O cartão diz quantas escolhas não foram enviadas e mostra **Enviar minhas respostas** ao lado de **Fechar**.
-**Enviar minhas respostas** as envia ao autor em uma única resposta; **Fechar** as exclui.
+**Enviar minhas respostas** as envia ao autor em uma única resposta; **Fechar** exclui as escolhas não enviadas e envia o que você digitou como resposta.
 Um cartão que você deixou de lado com algo não enviado continua de lado, marcado como encerrado.
 
 ## Apontar para uma parte de um cartão {#pointing-at-part-of-a-card}

@@ -1555,7 +1555,13 @@ Prefer closing an obsolete card over stacking a correction, and prefer revising 
 ### A card its author ended while the captain had seen it
 
 The record ends a withdrawn card at once, whoever ended it: its row resolves, its gate lifts, its question counts as unanswered, and every reader in the crew reads it as closed (INF-3071).
-When the captain had seen the card in its current lifecycle, and it was on the stage and not put aside, the stack keeps drawing it in its place, marked ended, until the captain closes it; one they never saw leaves as before.
+When the captain had seen the card in its current lifecycle,
+and it was on the stage and not put aside,
+the stack keeps drawing it in its place,
+marked ended,
+until the captain closes it;
+any other leaves as before,
+unless it holds what they entered and have not sent ("What you left on a card that ended").
 `EndedCards` (`src/core/orchestrator/endedCards.ts`) holds those cards, saved on the resolved row's `ended_json` so a restart keeps them, and only `EndedCards.stack`, the stack the views read and are pushed, adds them; `CardService.snapshot` never does.
 An ended card carries `ended` (who ended it, the reason, when, and the thread's app line from `endedLineOf` in `src/shared/endedCard.ts`, saved in English beside the fact it was worded from, which each view words in its own language), no actions, a note's one button reading Close, and a corner that closes it too.
 Close tells nobody: the past card still reads "Withdrawn by its author".
@@ -1587,8 +1593,11 @@ an outside report of eight cards whose unsent picks went when their author withd
 - A card that is put aside, off the stage or not seen since it opened stays only when it holds the captain's own unsent entries.
   One put aside stays put aside, marked ended, and comes back as any card put aside does.
   One without them leaves, as before.
+- Put every card aside puts such an ended card aside too, where its own minus closes it, and closes an ended card with nothing unsent (`putEndedAside`, `src/renderer/src/app/stackActions.ts`).
+  `EndedCards.move` takes an ended card aside only while it holds something unsent.
+  A card whose field holds only files or pictures, which no draft keeps, stays on the stack.
   A pick Recommend defaults made (`app:` rows) is not the captain's own and keeps nothing.
-- `CardDraft.unsentPicks` counts the picks that differ from the newest answers the captain sent under this opening of the card (`CardEvidenceStore.sentAnswers`).
+- `CardDraft.unsentPicks` counts the picks that differ from the newest answers the captain sent under this opening of the card (`sentAnswers`, `src/core/storage/cardEvidenceStore.ts`).
   While it is above zero,
   or the field holds words or a note is queued,
   the footer shows Send my answers on the first choice key and Close on the second,
@@ -1603,8 +1612,13 @@ an outside report of eight cards whose unsent picks went when their author withd
   the card's evidence,
   a published view or an export,
   and `close_card` answers the same whether a card held something or not;
-  an ended card that stays only for what it holds is said to have left (`EndedCards.told`).
-- `endedDraft.bounded.test.ts` runs every order of a pick, a withdrawal, a late change, a restart and a close up to its bound.
+  an ended card that stays only for what it holds is said to have left, one put aside after it ended reads as still in front (`EndedCards.told`),
+  and the first mate's card moves leave an ended card put aside out of the cards off the stack (`offStack`, `src/shared/cardMoveActions.ts`).
+- `endedDraft.bounded.test.ts` runs every order of a pick,
+  a withdrawal,
+  a late change,
+  a restart and a close up to its bound,
+  and a shorter bound with a task's close and the ended card put aside and brought back.
 
 `close_card`'s description tells every author to revise the card when they want to ask its question again, since a revision keeps what was entered on it.
 
@@ -1612,7 +1626,11 @@ an outside report of eight cards whose unsent picks went when their author withd
 
 A task can end before the captain answers its question: it fails, another task takes it over, or someone else closes it.
 The record closes that question with the task (`docs/task-record.md`, "A question a close takes down").
-When the captain had seen it, and it was on the stage and not put aside, the stack keeps drawing it by the rule above, ended by the app (`ended.by` `host`).
+When the captain had seen it,
+and it was on the stage and not put aside,
+or when it holds what they entered and have not sent ("What you left on a card that ended"),
+the stack keeps drawing it by the rule above,
+ended by the app (`ended.by` `host`).
 Its line names the task,
 how it ended and that nothing on the card was done,
 then the first mate's closing sentence when it gave one (`taskEndedLineOf`,
@@ -1623,7 +1641,7 @@ so nothing here was done."
 These do not stay:
 
 - the captain's own Drop task, whose confirm line named each question first;
-- a card they never saw, put aside or put off;
+- a card they never saw or put aside that holds nothing of theirs unsent, and a card put off;
 - the app's own cards, such as an approval;
 - a merge card once the work merged;
 - a note, and a step only the captain can do.

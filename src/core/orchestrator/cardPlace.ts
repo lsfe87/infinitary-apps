@@ -51,7 +51,7 @@ export function cardPlaceOf(id: string, reads: PlaceReads): CardPlace | undefine
     const card = reads.ended(id);
     const ended = card?.ended;
     if (!ended) return undefined;
-    if (card.minimized) return { place: "aside" };
+    if (card.minimized) return { place: "aside", ended: true };
     return ended.by === "host" ? { place: "ended", withTask: true } : { place: "ended" };
   }
   const holderId = reads.holder(id);

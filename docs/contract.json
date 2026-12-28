@@ -51612,6 +51612,10 @@
                             "place": {
                               "type": "string",
                               "const": "aside"
+                            },
+                            "ended": {
+                              "type": "boolean",
+                              "const": true
                             }
                           },
                           "required": [
@@ -51748,6 +51752,10 @@
                                 "place": {
                                   "type": "string",
                                   "const": "aside"
+                                },
+                                "ended": {
+                                  "type": "boolean",
+                                  "const": true
                                 }
                               },
                               "required": [

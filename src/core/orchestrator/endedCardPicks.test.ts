@@ -6,6 +6,7 @@
  * through the supervisor a crewmate and the captain's window reach. The rule
  * over every order of steps is endedDraft.bounded.test.ts.
  */
+import { cardMoveLines } from "@shared/cardMoveActions";
 import type { FrameAnswer } from "@shared/plugins/bridge";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -17,6 +18,7 @@ import {
   setup,
   tick,
 } from "../../../tests/helpers/crewHarness";
+import { asTheCommand } from "../askedFromTheCommand";
 import { threadEndedCard } from "./captainWakes";
 
 fakeCrewTimersEachTest();
@@ -143,13 +145,78 @@ describe("what the captain left on a card its crewmate withdrew", () => {
     });
     const restored = () => fresh.cards.ended.stack().find((entry) => entry.id === h.id);
     expect(restored()).toMatchObject({ minimized: true, ended: { reason: REASON } });
-    expect(fresh.cards.places().places).toEqual([{ id: h.id, place: { place: "aside" } }]);
+    expect(fresh.cards.places().places).toEqual([
+      { id: h.id, place: { place: "aside", ended: true } },
+    ]);
     fresh.cards.showOpenCard(h.id);
     expect(restored()?.ended).toBeDefined();
     expect(restored()?.minimized).toBeUndefined();
     fresh.pressNote(h.id);
     expect(h.cardDrafts.read()).toEqual([]);
     fresh.disposeAll();
+  });
+
+  // The key and the minus's Option-click put every card aside, an ended one with them.
+  it("is put aside after it ended while something is unsent, unseen by the crew, and stays in front once nothing is", async () => {
+    const h = await surveyUp();
+    h.enter({ answers: [FRIDAY] });
+    await h.withdraw();
+    const { cards } = h.supervisor;
+    const crewReads = () =>
+      JSON.stringify({
+        place: cards.place(h.id),
+        told: cards.ended.told.get(h.id),
+        offStack: cardMoveLines["card-aside"].readValue(cards.places()),
+      });
+    const before = crewReads();
+    cards.setMinimized(h.id, true);
+    expect(h.drawn()).toMatchObject({ minimized: true, ended: { reason: REASON } });
+    expect(cards.places().places).toEqual([{ id: h.id, place: { place: "aside", ended: true } }]);
+    expect(h.cardDrafts.of(h.id)).toMatchObject({ answers: [FRIDAY], unsentPicks: 1 });
+    expect(crewReads()).toBe(before);
+
+    cards.setMinimized(h.id, false);
+    h.supervisor.cardActions.replyFromView(h.id, { answers: [FRIDAY] }, undefined, null);
+    cards.setMinimized(h.id, true);
+    expect(h.drawn()?.minimized).toBeUndefined();
+    expect(cards.places().places).toEqual([{ id: h.id, place: { place: "ended" } }]);
+  });
+
+  it("counts a pick as sent in every window once the captain's command sent it", async () => {
+    const h = await surveyUp();
+    h.enter({ answers: [FRIDAY], words: WORDS });
+    await h.withdraw();
+    asTheCommand(() =>
+      h.supervisor.cardActions.replyFromView(h.id, { answers: [FRIDAY] }, undefined, null),
+    );
+    // The words in the field are not what the command sent, so they stay.
+    expect(h.draftFrames.at(-1)).toMatchObject({ cardId: h.id, words: WORDS, unsentPicks: 0 });
+  });
+
+  it("stays through its task's close, and goes as one reply", async () => {
+    const h = await surveyUp();
+    h.enter({ answers: [FRIDAY], words: WORDS });
+    await h.supervisor.settling.settle.reportCardSettle(h.taskId, "discard");
+    await tick();
+    expect(h.drawn()).toMatchObject({ ended: { by: "host" } });
+    expect(h.cardDrafts.of(h.id)).toMatchObject({
+      answers: [FRIDAY],
+      words: WORDS,
+      unsentPicks: 1,
+    });
+    h.supervisor.cardActions.replyFromView(
+      h.id,
+      { text: WORDS, answers: [FRIDAY] },
+      undefined,
+      null,
+    );
+    expect(h.supervisor.cards.thread(h.id).messages.at(-1)).toMatchObject({
+      who: "captain",
+      text: WORDS,
+      answers: [{ values: ["friday"] }],
+    });
+    expect(h.cardDrafts.of(h.id)).toMatchObject({ words: "", unsentPicks: 0 });
+    expect(h.drawn()?.ended).toBeDefined();
   });
 
   it("leaves with a card put aside that holds only the app's own picks", async () => {

@@ -633,6 +633,21 @@ import Testing
         #expect(!home.drafts.sendsAnswers("card-1"))
     }
 
+    /// Intent (the same section): such a computer refuses words typed after the card ended, and the phone keeps them.
+    @Test func wordsTypedAfterACardEndedStayWhenTheComputerKeepsNoDraftForIt() async {
+        let home = await joined()
+        home.answer = { _, _ in .object(["refused": .string("closed")]) }
+        home.drafts.cards([Self.card("card-1", ended: true)])
+        home.drafts.type("card-1", words: "After the morning tide")
+        home.drafts.read("card-1", answers: .array([Self.south]))
+        await home.pause()
+        #expect(home.sent.count == 1)
+        home.drafts.welcome([])
+        await home.pause()
+        #expect(home.drafts.words["card-1"] == "After the morning tide")
+        #expect(home.drafts.answers["card-1"] == .array([Self.south]))
+    }
+
     @Test func aChangeRefusedForItsSizeIsNotSentAgainUnchanged() async {
         let home = await joined()
         home.answer = { _, _ in .object(["refused": .string("too-large")]) }

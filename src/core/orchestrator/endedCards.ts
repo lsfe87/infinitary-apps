@@ -48,7 +48,7 @@ export class EndedCards {
   private readonly cards = new Map<string, Card>();
 
   constructor(
-    private readonly store: Pick<CardStore, "markEnded" | "listEnded" | "bringBack">,
+    private readonly store: Pick<CardStore, "markEnded" | "listEnded" | "moveEnded">,
     /** The open stack: its snapshot and its push. */
     private readonly open: {
       snapshot(): Card[];
@@ -87,12 +87,18 @@ export class EndedCards {
     return this.cards.get(id);
   }
 
-  /** The ended cards as every reader in the crew sees them: one kept only for unsent entries reads as gone. */
+  /**
+   * The ended cards as every reader in the crew sees them: one kept only for
+   * unsent entries reads as gone, and one put aside after it ended reads as
+   * if it still stood where it ended, since only unsent entries let it move.
+   */
   readonly told = {
     has: (id: string): boolean => this.told.get(id) !== undefined,
     get: (id: string): Card | undefined => {
       const card = this.cards.get(id);
-      return card?.ended?.quiet ? undefined : card;
+      if (!card || card.ended?.quiet) return undefined;
+      const { minimized: _aside, ...inFront } = card;
+      return inFront;
     },
   };
 
@@ -112,17 +118,27 @@ export class EndedCards {
   leaving(id: string): LeavingCard {
     return {
       shown: this.open.snapshot().find((card) => card.id === id),
-      draft: this.host?.endedDrafts?.leaving(id),
+      draft: this.draftOf(id),
     };
   }
 
-  /** The captain brings back an ended card they had put aside. */
-  bringBack(id: string): void {
+  /** What a card holds of the captain's, as its ending or its move needs it. */
+  draftOf(id: string): LeavingDraft | undefined {
+    return this.host?.endedDrafts?.leaving(id);
+  }
+
+  /**
+   * The captain puts an ended card aside or brings it back. One holding
+   * nothing of theirs unsent never goes aside: nothing would bring them back
+   * to it, and its Close costs nothing.
+   */
+  move(id: string, aside: boolean): void {
     const card = this.cards.get(id);
-    if (!card?.minimized) return;
+    if (!card || Boolean(card.minimized) === aside) return;
+    if (aside && !this.draftOf(id)?.unsent) return;
     const { minimized: _was, ...rest } = card;
-    this.store.bringBack(id);
-    this.cards.set(id, rest);
+    this.store.moveEnded(id, aside);
+    this.cards.set(id, aside ? { ...rest, minimized: true } : rest);
     this.open.scheduleBroadcast();
   }
 

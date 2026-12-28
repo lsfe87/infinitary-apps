@@ -17,6 +17,7 @@ import {
 import { requestCharacterNotice } from "../character/emoteSignal";
 import { changesOff } from "../devices/viewWords";
 import { leaveCard } from "./cardActions";
+import { endedUnsent, settleDrafts } from "./cardDrafts";
 import { readCardsAgain } from "./cardsReadAgain";
 import { forgetConversationVisit } from "./conversationVisit";
 import { pressesSoFar } from "./presses";
@@ -508,6 +509,27 @@ export function cardsPutAside(s: AsideState): Card[] {
  */
 export function cardsHeldAside(s: AsideState): Card[] {
   return asideCards(s, true);
+}
+
+/**
+ * An ended card's part of Put every card aside. Its minus is Close, which
+ * deletes the picks not sent, so one holding something unsent is put aside
+ * instead (docs/card-authoring.md, "What you left on a card that ended").
+ * One whose field holds what only this window keeps - files, pictures, or
+ * words an older home counts as nothing - stays on the stack: aside there
+ * or closed, they would be lost.
+ */
+async function putEndedAside(get: ShellGet, card: Card): Promise<unknown> {
+  await settleDrafts();
+  const s = get();
+  const { id } = card;
+  if (endedUnsent(s, card)) return window.infinitary.cards.minimize(id, true);
+  const held =
+    (s.replyDrafts[id] ?? "").trim() !== "" ||
+    [s.replyNotes[id], s.replyPastes[id], s.replyFiles[id], s.replyImages[id]].some(
+      (kept) => kept !== undefined && kept.length > 0,
+    );
+  return held ? undefined : leaveCard(card, id, card);
 }
 
 function asideCards(s: AsideState, held: boolean): Card[] {
@@ -1039,8 +1061,10 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
       // The stage drops once: every card leaves this window's stack now.
       get().applyCards(get().cards, "window");
       if (ids.length === 0) return;
-      // Then each goes through its own minus's request, as one card's does.
-      const requests = cards.map((card) => leaveCard(card, card.id, card));
+      // Then each goes through its own minus's request, as one card's does, except an ended one with something unsent.
+      const requests = cards.map((card) =>
+        card.ended ? putEndedAside(get, card) : leaveCard(card, card.id, card),
+      );
       void Promise.allSettled(requests).then(() => {
         set((now) => ({
           goingAsideCardIds: now.goingAsideCardIds.filter((id) => !ids.includes(id)),
