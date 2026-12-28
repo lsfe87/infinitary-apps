@@ -25,7 +25,7 @@ const REASON = "I asked this again on another card.";
 const SURVEY = {
   id: "survey-start",
   title: "Which day should the survey start?",
-  body: '<fieldset><legend>Start day</legend><label><input type="radio" name="day" value="monday"> Monday</label><label><input type="radio" name="day" value="friday"> Friday</label></fieldset>',
+  body: '<fieldset><legend>Start day</legend><label><input type="radio" name="day" value="monday" required data-inf-recommended> Monday</label><label><input type="radio" name="day" value="friday" required> Friday</label><label><input type="radio" name="day" value="other" required data-inf-write-in> Something else</label></fieldset>',
   asking: true,
   actions: [
     { id: "start", label: "Start on that day", default: true },

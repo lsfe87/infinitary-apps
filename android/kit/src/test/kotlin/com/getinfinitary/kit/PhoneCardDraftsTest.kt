@@ -405,14 +405,13 @@ class PhoneCardDraftsTest {
      * are, and the phone offers Close alone.
      */
     @Test fun anEndedCardWithNoDraftOnTheComputerKeepsWhatThePhoneHolds() = runTest {
-        val (home, kept) = typedIn("Bring the chart")
+        val (home) = typedIn("Bring the chart")
         home.drafts.type(CARD, "After the morning tide")
         home.quiet()
-        val picks = kept.draft.answers
         home.drafts.cards(listOf(open(CARD, ended = true)))
         home.drafts.welcome(emptyList())
         home.quiet()
-        assertEquals(JsonArray(picks), home.drafts.answers.value[CARD])
+        assertEquals(setOf(SOUTH, crewNote("Bring the chart")), home.drafts.answers.value[CARD].list.toSet())
         assertEquals("After the morning tide", home.drafts.words.value[CARD])
         assertFalse(home.drafts.sendsAnswers(CARD))
     }
