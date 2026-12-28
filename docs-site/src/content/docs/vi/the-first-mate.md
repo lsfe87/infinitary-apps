@@ -56,7 +56,7 @@ Chạm và giữ tin nhắn để chọn **Hoàn tác tin nhắn gần nhất c�
 
 ### Ngắt thuyền phó của bạn {#interrupt-your-first-mate}
 
-Nếu thuyền phó của bạn có vẻ bị kẹt, hãy tự dừng lại.
+Nếu thuyền phó của bạn có vẻ bị kẹt, hãy tự mình dừng thuyền phó.
 Trong khi thuyền phó xử lý tin nhắn của bạn, một nút hình vuông nằm ở cuối ô tin nhắn, ngay trước nút gọi hoặc nút gửi.
 Nhấn vào nút đó, nhấn ⌃C (Ctrl+C trên Linux và Windows) trong ô tin nhắn, hoặc dùng **Ngắt thuyền phó của bạn** trong tìm kiếm lệnh.
 Thuyền phó dừng trong vài giây và không hoàn tác những gì đã làm, còn nội dung bạn đang gõ vẫn giữ nguyên.
