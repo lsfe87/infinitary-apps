@@ -156,8 +156,9 @@ class BrowserJourney : SecretsJourney() {
             // The request's own steps and its reply, behind the line under the page.
             tap(By.res("browser-card"))
             requireVisible(By.res("browser-card-reply"), "the request's reply")
-            seeText("The harbour site asks for your password and the code it texts you.", 20_000)
+            seeText(STEPS, 20_000)
             CardNodes.awaitSettled()
+            eventually("The request's steps are in the sheet and never drawn") { written(STEPS) }
             picture("browser-card-sheet$look")
             tap(By.res("browser-card-close"))
             if (!waitForGone(By.res("browser-card-reply"))) fail("The request's sheet stayed\n${dump()}")
@@ -357,6 +358,19 @@ class BrowserJourney : SecretsJourney() {
     /** Each channel within what the picture's own compression moves a flat color by. */
     private fun near(color: Int, wanted: Int): Boolean = listOf(16, 8, 0).all { abs((color shr it and 0xff) - (wanted shr it and 0xff)) <= 6 }
 
+    /**
+     * The glass shows `words`, not only the accessibility tree: a card's body is a web page, which reports its words
+     * before it paints them.
+     */
+    private fun written(words: String): Boolean {
+        val place = placeOf(By.text(words)) ?: return false
+        val shot = CardNodes.screen(instrumentation) ?: return false
+        if (!place.intersect(0, 0, shot.width, shot.height)) return false
+        val pixels = IntArray(place.width() * place.height())
+        shot.getPixels(pixels, 0, place.width(), place.left, place.top, place.width(), place.height())
+        return pixels.count { !near(it, pixels[0]) } > pixels.size / 50
+    }
+
     /** How many pixels of `place` wear the site's button color, which nothing of the app's does. */
     private fun ofTheSite(place: Rect): Int {
         val shot = CardNodes.screen(instrumentation) ?: throw AssertionError("The screen gave no picture")
@@ -481,5 +495,6 @@ class BrowserJourney : SecretsJourney() {
         const val COMPOSED = 4
         const val SIGN_IN = "card-action-sign-in"
         const val POLL_MS = 250L
+        const val STEPS = "The harbour site asks for your password and the code it texts you."
     }
 }
