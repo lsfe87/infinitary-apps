@@ -330,6 +330,7 @@ export const DESKTOP_SUITES = [
   "standby-peers.spec.ts",
   "standby-secrets.spec.ts",
   "standby-take-over.spec.ts",
+  "start-anyway.spec.ts",
   "status-command.spec.ts",
   "stay-awake.spec.ts",
   "story-destinations.spec.ts",
