@@ -32,6 +32,14 @@ import { firstmateSeat } from "../../../tests/helpers/firstmateTools";
 import { threadEndedCard } from "./captainWakes";
 import { ENDED_STAYS, EndedCards } from "./endedCards";
 
+/** A card store that keeps no ended card and no put-off. */
+const noEndedRows = {
+  markEnded: () => {},
+  listEnded: () => [],
+  moveEnded: () => {},
+  putOffOf: () => undefined,
+};
+
 fakeCrewTimersEachTest();
 
 const TITLE = "Plan: how a program starts its crewmates";
@@ -295,10 +303,7 @@ describe("a card its author ends after the captain saw it (INF-3071)", () => {
       createdAt: 1,
       seen: true,
     });
-    const ended = new EndedCards(
-      { markEnded: () => {}, listEnded: () => [], moveEnded: () => {} },
-      { snapshot: () => [], scheduleBroadcast: () => {} },
-    );
+    const ended = new EndedCards(noEndedRows, { snapshot: () => [], scheduleBroadcast: () => {} });
     for (const [id, strip] of [
       ["with-facts", facts],
       ["line-only", undefined],
@@ -318,10 +323,7 @@ describe("a card its author ends after the captain saw it (INF-3071)", () => {
     const folds = "<details><summary>Spec</summary><p>Each part follows the pattern.</p></details>";
     const steps =
       '<section class="inf-plan-steps" data-inf-plan-steps><p class="inf-plan-steps-k">Steps only you can do</p><ul><li><strong>Ask Google to verify the app</strong></li></ul></section>';
-    const ended = new EndedCards(
-      { markEnded: () => {}, listEnded: () => [], moveEnded: () => {} },
-      { snapshot: () => [], scheduleBroadcast: () => {} },
-    );
+    const ended = new EndedCards(noEndedRows, { snapshot: () => [], scheduleBroadcast: () => {} });
     const shown: Card = {
       id: "plan",
       taskId: "gemini-plan",
@@ -346,14 +348,11 @@ describe("a card its author ends after the captain saw it (INF-3071)", () => {
   it("draws what only the views show on the stack, and leaves the snapshot without it", () => {
     const open = { id: "merge", taskId: "footer", body: "<p>Ours</p>", createdAt: 1 } as Card;
     const snapshot = [open];
-    const ended = new EndedCards(
-      { markEnded: () => {}, listEnded: () => [], moveEnded: () => {} },
-      {
-        snapshot: () => snapshot,
-        scheduleBroadcast: () => {},
-        drawn: (card) => ({ ...card, body: `${card.body}<details>Theirs</details>` }),
-      },
-    );
+    const ended = new EndedCards(noEndedRows, {
+      snapshot: () => snapshot,
+      scheduleBroadcast: () => {},
+      drawn: (card) => ({ ...card, body: `${card.body}<details>Theirs</details>` }),
+    });
     expect(ended.stack()[0]?.body).toBe("<p>Ours</p><details>Theirs</details>");
     expect(snapshot[0]?.body).toBe("<p>Ours</p>");
   });

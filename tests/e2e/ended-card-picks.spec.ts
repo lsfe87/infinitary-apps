@@ -309,7 +309,7 @@ test("a card the captain's reply put off keeps the words typed on it afterwards 
     await expect(sendAnswers(page)).toBeVisible();
     // Another place takes the focus: a field drops what an older draft says only then.
     await focusOn(promptInput(page));
-    const saved = () => page.evaluate(() => window.infinitary.cards.drafts());
+    const saved = () => page.evaluate(async () => (await window.infinitary.cards.drafts?.()) ?? []);
     await expect
       .poll(async () => (await saved()).map((draft) => draft.words))
       .toEqual([BEFORE + WHILE]);
