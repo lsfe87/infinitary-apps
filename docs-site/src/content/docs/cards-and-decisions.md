@@ -132,6 +132,11 @@ The card leaves Waiting on you, and the same card comes back by itself at that m
 Your picks and anything you typed come back with it.
 If you had seen it, it stays in front of you marked "Put off until 4:30 PM by your reply", or whatever brings it back, with one **Close**.
 
+When a card's author withdraws it, or its work ends, before you answered, what you picked or typed on it stays, even after a restart.
+The card says how many picks are not sent and shows **Send my answers** beside **Close**.
+**Send my answers** sends them to its author as one reply; **Close** deletes them.
+A card you had put aside with something unsent stays put aside, marked as ended.
+
 ## Pointing at part of a card
 
 To say which part of a card your words are about, point at it.

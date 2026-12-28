@@ -132,6 +132,11 @@ La carte quitte En attente de vous, et la même carte revient d’elle-même à 
 Vos choix et tout ce que vous aviez tapé reviennent avec elle.
 Si vous l’aviez vue, elle reste devant vous, marquée « Reportée par votre réponse jusqu’à 16:30 », ou ce qui la fait revenir, avec un seul **Fermer**.
 
+Quand l’auteur d’une carte la retire, ou que son travail se termine, avant votre réponse, ce que vous y avez choisi ou tapé reste, même après un redémarrage.
+La carte dit combien de choix ne sont pas envoyés et affiche **Envoyer mes réponses** à côté de **Fermer**.
+**Envoyer mes réponses** les envoie à son auteur en une seule réponse ; **Fermer** les supprime.
+Une carte mise de côté avec quelque chose de non envoyé reste de côté, marquée comme terminée.
+
 ## Désigner une partie d’une carte {#pointing-at-part-of-a-card}
 
 Pour dire de quelle partie d’une carte parlent vos mots, désignez-la.

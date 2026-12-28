@@ -132,6 +132,11 @@ O cartão sai de Aguardando você, e o mesmo cartão volta sozinho nesse momento
 Suas escolhas e o que você digitou voltam com ele.
 Se você já o tinha visto, ele fica na sua frente marcado como "Adiado pela sua resposta até 16:30", ou o que o traz de volta, com um único **Fechar**.
 
+Quando o autor retira um cartão, ou o trabalho dele termina, antes de você responder, o que você escolheu ou digitou nele continua lá, mesmo depois de reiniciar.
+O cartão diz quantas escolhas não foram enviadas e mostra **Enviar minhas respostas** ao lado de **Fechar**.
+**Enviar minhas respostas** as envia ao autor em uma única resposta; **Fechar** as exclui.
+Um cartão que você deixou de lado com algo não enviado continua de lado, marcado como encerrado.
+
 ## Apontar para uma parte de um cartão {#pointing-at-part-of-a-card}
 
 Para dizer de qual parte de um cartão as suas palavras falam, aponte para ela.

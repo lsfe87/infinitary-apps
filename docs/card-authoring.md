@@ -1346,7 +1346,9 @@ The host side (`src/shared/plugins/bridge.ts`, `FrameController`, `StackedCard` 
 - Reading an ordinary completed note acknowledges its message and gives a live crewmate author its next turn, without completing the task.
   A crewmate that already declared its work finished gets no turn, unless words rode the press: the first mate is woken for its close instead (`IdleLadder.finishedRead`, INF-2718).
   A marked saved answer instead keeps its acknowledgement and task ending for explicit Done on the note or its record.
-  An author's withdrawal or an explicit task ending can still retire a card and its draft.
+  An author's withdrawal or an explicit task ending ends a card the captain had seen,
+  which keeps its draft until they send it or close it ("What you left on a card that ended");
+  a card they never opened or picked on leaves with nothing to keep.
 
 What this gives up against host-drawn questions, stated so nobody rediscovers it: two authors' questions can look different, nothing lints a missing recommendation, an option without a bound `<label>` reads as its value alone, and a Something else row's words are the author's to get right.
 The frame stylesheet dresses a plain `fieldset`, `legend`, radio and checkbox rows and a `textarea` on-brand; an author restyles them freely.
@@ -1468,7 +1470,11 @@ Nothing in a draft is sent to anyone until the captain presses a button or sends
   `words`,
   `notes` or `review-model` (JSON null once a window takes the button back to Auto),
   each with the draft revision that last changed it.
-  The table's triggers delete a card's draft in the same write that resolves or removes the card, and a change for a card that is no longer open is refused (`closed`), so a draft never comes back after the card closes; a put-off card's draft is kept on its put-off instead and given back when it comes back ("Not until").
+  The table's triggers delete a card's draft in the same write that resolves or removes the card,
+  and a change for a card that is no longer open is refused (`closed`),
+  so a draft never comes back after the card closes;
+  an ended card keeps its draft until the captain closes it ("What you left on a card that ended"),
+  and a put-off card's draft is kept on its put-off instead and given back when it comes back ("Not until").
   A draft belongs to one opening of its card (`lifecycle`, the card's `lifecycleId`; none for a card written before openings were kept): a change that names another opening than the card's own is refused as closed, and a window takes no draft of another opening.
   A window drops the picks, words and notes it holds for a card whose opening changed, while it ran or since it last saved the card's draft, before the card's body draws, so the reopened card starts with none but what the first mate's computer gave the new opening, such as a put-off card's draft.
   A change whose answers would pass what a press may send, in size (`CARD_ANSWERS_MAX_BYTES`) or in questions (`CARD_MAX_ANSWERS`), is refused whole (`too-large`); the window sends it again only once it changes, and the card's other changes still go.
@@ -1560,6 +1566,46 @@ A crewmate's wake for a reply typed under an ended card says it has ended, so th
 A crewmate's sign-off (`reply` with `signs_off`, `docs/card-threads.md` "Signing off") ends its answering card the same way, with no reason: `CardThreads.signOff` hands `CardService.resolve` its `ends`, so the crewmate's last line stays readable in the thread above the ended line.
 A decision its author marked as settled by the captain's reply (`settles`, `docs/card-threads.md` "Settled by your reply") ends the same way, its ended line "Settled by your reply" with the author's words in place of the withdrawal's (`settledLineOf`).
 `close_card`'s reason is the line the captain reads, so its parameter asks for one plain line written for them, and its answer says when the card stays up.
+
+### What you left on a card that ended
+
+What the captain entered on a card - picks,
+words in its field,
+queued notes and a review model pick - lasts until they send it or close the card,
+however the card ended (INF-19801's approved plan;
+an outside report of eight cards whose unsent picks went when their author withdrew them).
+
+- `EndedCards.keep` is the one rule for every ending: a withdrawal, a sign-off, a settlement by the captain's reply and a task's close.
+  In the write that resolves the card it puts the card's `card_drafts` rows back as they were, so every window reads them under the same revision and opening, and a restart keeps them.
+  They go when the captain closes the ended card, when the card's row goes and when its id opens anew.
+- While the ended card is up, `CardDrafts` takes changes to it as it does for an open card, so words typed as the card ends are kept.
+  A window never blanks what it holds for an ended card because the draft was refused or missing:
+  a first mate's computer from before this rule keeps no such draft,
+  and the window then keeps its own picks and shows Close alone,
+  as before.
+- A card that is put aside, off the stage or not seen since it opened stays only when it holds the captain's own unsent entries.
+  One put aside stays put aside, marked ended, and comes back as any card put aside does.
+  One without them leaves, as before.
+  A pick Recommend defaults made (`app:` rows) is not the captain's own and keeps nothing.
+- `CardDraft.unsentPicks` counts the picks that differ from the newest answers the captain sent under this opening of the card (`CardEvidenceStore.sentAnswers`).
+  While it is above zero,
+  or the field holds words or a note is queued,
+  the footer shows Send my answers on the first choice key and Close on the second,
+  with a line saying how many picks are not sent and that Close deletes them.
+  Send my answers is one reply on the ordinary reply path, to the card's author, or to the first mate once its task has closed; the card stays up for the answer, then shows Close alone.
+- A card its author put off by the captain's reply keeps its draft on the put-off instead, so its ended card has nothing to send ("Not until").
+- No agent can tell that anything was left.
+  The draft stays in `card_drafts`,
+  never on the card,
+  `ended_json`,
+  `EndedCards.get`,
+  the card's evidence,
+  a published view or an export,
+  and `close_card` answers the same whether a card held something or not;
+  an ended card that stays only for what it holds is said to have left (`EndedCards.told`).
+- `endedDraft.bounded.test.ts` runs every order of a pick, a withdrawal, a late change, a restart and a close up to its bound.
+
+`close_card`'s description tells every author to revise the card when they want to ask its question again, since a revision keeps what was entered on it.
 
 ### A question its task's close took down
 

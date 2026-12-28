@@ -132,6 +132,11 @@ Die Karte verlässt „Wartet auf dich“, und dieselbe Karte kommt zu diesem Ze
 Deine Auswahl und alles, was du getippt hast, kommen mit ihr zurück.
 Hattest du sie gesehen, bleibt sie vor dir, markiert mit „Durch deine Antwort verschoben bis 16:30“ oder dem, was sie zurückbringt, und einem **Schließen**.
 
+Wenn der Verfasser eine Karte zurückzieht oder ihre Arbeit endet, bevor du geantwortet hast, bleibt erhalten, was du darauf ausgewählt oder getippt hast, auch nach einem Neustart.
+Die Karte sagt, wie viele Auswahlen nicht gesendet sind, und zeigt **Meine Antworten senden** neben **Schließen**.
+**Meine Antworten senden** schickt sie dem Verfasser als eine Antwort; **Schließen** löscht sie.
+Eine Karte, die du mit etwas Ungesendetem beiseitegelegt hast, bleibt beiseitegelegt und ist als beendet markiert.
+
 ## Auf einen Teil einer Karte zeigen {#pointing-at-part-of-a-card}
 
 Um zu sagen, um welchen Teil einer Karte es dir geht, zeig darauf.

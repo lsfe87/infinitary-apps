@@ -887,7 +887,17 @@ Its hello lists the `card-drafts` change; a computer whose welcome does not list
   Another screen's change to a question being typed in the body waits there until its field lets go, by the bridge's own rule (`docs/card-authoring.md`, "Unsent picks follow you"); while it waits, the body's reading still shows the words typed before it arrived, and the phone counts that first reading as no change of its own, so however long the captain pauses there those words never go back over the waiting change.
   Every reading reaches the rules, one that matches the answers the phone already holds too, since only the body's reading ends that hold; words typed in the card's own field do not (`PhoneDraftSync`; Android's kit does the same, `PhoneCardDraftsTest`).
 - A part changed while the computer is out of reach keeps the revision the phone had then, in memory only, so it goes on return unless another screen changed the same part meanwhile; a draft is never written to the phone's saved connection file, so a phone that quits first loses what it had not sent.
-- A change refused as `closed` lets the card's draft go, and one refused as `too-large` goes again only once it changes, as on the Mac.
+- A change refused as `closed` lets the card's draft go, unless the card ended and is still up, and one refused as `too-large` goes again only once it changes, as on the Mac.
+- An ended card keeps its draft until the captain sends it or closes the card (`docs/card-authoring.md`, "What you left on a card that ended").
+  While something is not sent,
+  its foot says how many picks are not sent and that Close deletes them,
+  Close steps back and Send my answers leads (`card-unsent-picks`,
+  `card-send-answers`);
+  a press sends one reply with the picks,
+  words and notes,
+  and the card stays with Close alone.
+  A throw closes no such card: it springs back until the answers are sent or Close is pressed (`PhoneSwipeCardState.unsentAnswers`).
+  The hello lists the `ended-card-drafts` change; from a computer that does not know it, the phone hears no count and shows Close alone, keeping its own picks.
 
 ### The review button's model menu
 

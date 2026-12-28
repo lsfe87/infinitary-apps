@@ -1,0 +1,11 @@
+reviewed es/cards-and-decisions.md #the-reply-field-and-the-thread read=d68fa16dabfd608f lines=13be742a,0d7aa9f1,82e89492,e9951a75
+reviewed fr/cards-and-decisions.md #the-reply-field-and-the-thread read=d68fa16dabfd608f lines=13be742a,0d7aa9f1,82e89492,e9951a75
+reviewed ar/cards-and-decisions.md #the-reply-field-and-the-thread read=d68fa16dabfd608f lines=13be742a,0d7aa9f1,82e89492,e9951a75
+reviewed de/cards-and-decisions.md #the-reply-field-and-the-thread read=d68fa16dabfd608f lines=13be742a,0d7aa9f1,82e89492,e9951a75
+reviewed ja/cards-and-decisions.md #the-reply-field-and-the-thread read=d68fa16dabfd608f lines=13be742a,0d7aa9f1,82e89492,e9951a75
+reviewed ru/cards-and-decisions.md #the-reply-field-and-the-thread read=d68fa16dabfd608f lines=13be742a,0d7aa9f1,82e89492,e9951a75
+reviewed ko/cards-and-decisions.md #the-reply-field-and-the-thread read=d68fa16dabfd608f lines=13be742a,0d7aa9f1,82e89492,e9951a75
+reviewed pt-br/cards-and-decisions.md #the-reply-field-and-the-thread read=d68fa16dabfd608f lines=13be742a,0d7aa9f1,82e89492,e9951a75
+reviewed vi/cards-and-decisions.md #the-reply-field-and-the-thread read=d68fa16dabfd608f lines=13be742a,0d7aa9f1,82e89492,e9951a75
+reviewed zh-hans/cards-and-decisions.md #the-reply-field-and-the-thread read=d68fa16dabfd608f lines=13be742a,0d7aa9f1,82e89492,e9951a75
+reviewed zh-hant/cards-and-decisions.md #the-reply-field-and-the-thread read=d68fa16dabfd608f lines=13be742a,0d7aa9f1,82e89492,e9951a75

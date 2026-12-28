@@ -132,6 +132,11 @@ La tarjeta sale de Esperándote, y la misma tarjeta vuelve sola en ese momento c
 Lo que elegiste y lo que escribiste vuelven con ella.
 Si ya la habías visto, sigue delante de ti marcada «Pospuesta por tu respuesta hasta las 16:30», o lo que la haga volver, con un solo **Cerrar**.
 
+Cuando el autor retira una tarjeta, o su trabajo termina, antes de que respondas, lo que elegiste o escribiste en ella se conserva, incluso tras reiniciar.
+La tarjeta dice cuántas opciones están sin enviar y muestra **Enviar mis respuestas** junto a **Cerrar**.
+**Enviar mis respuestas** las envía a su autor en una sola respuesta; **Cerrar** las elimina.
+Una tarjeta que habías apartado con algo sin enviar sigue apartada, marcada como terminada.
+
 ## Señalar una parte de una tarjeta {#pointing-at-part-of-a-card}
 
 Para decir de qué parte de una tarjeta hablan tus palabras, señálala.
