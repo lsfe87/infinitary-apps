@@ -59,6 +59,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -124,6 +125,7 @@ import com.getinfinitary.kit.PhoneSwipeDecision
 import com.getinfinitary.kit.get
 import com.getinfinitary.kit.list
 import com.getinfinitary.kit.text
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.JsonArray
@@ -553,11 +555,32 @@ private fun PhoneBrowserSurface(
         modifier = modifier,
     )
     LaunchedEffect(view) { snapshotFlow { ime.getBottom(density) }.collect { view?.keyboardReaches(it) } }
-    // The person's own hide, with Back or the keyboard's key, reaches the app only as the keyboard leaving.
+    KeyboardLeaves(up = keyboardUp, wanted = held && keyboard) { onKeyboard(false) }
+}
+
+/** How long a keyboard asked for while the last one was still closing may take to come. It comes within 0.7 s on a slow tablet. */
+internal const val KEYBOARD_RETURNS_MS = 2_000L
+
+/**
+ * Tells [left] once the person hid the wanted keyboard, with Back or the keyboard's own key: that hide reaches the app
+ * only as the keyboard leaving. The app's own hide is heard the same way, and late, so with the keyboard asked for again
+ * by then its leaving is that hide's end, and only a keyboard that does not come back counts as left.
+ */
+@Composable
+internal fun KeyboardLeaves(up: Boolean, wanted: Boolean, left: () -> Unit) {
+    val wants by rememberUpdatedState(wanted)
+    val tell by rememberUpdatedState(left)
     var wasUp by remember { mutableStateOf(false) }
-    LaunchedEffect(keyboardUp) {
-        if (wasUp && !keyboardUp && held && keyboard) onKeyboard(false)
-        wasUp = keyboardUp
+    var closing by remember { mutableStateOf(false) }
+    LaunchedEffect(wanted) { if (!wanted && up) closing = true }
+    LaunchedEffect(up) {
+        val leaves = wasUp && !up
+        wasUp = up
+        if (!leaves) return@LaunchedEffect
+        val ours = closing
+        closing = false
+        if (ours && wants) delay(KEYBOARD_RETURNS_MS)
+        if (wants) tell()
     }
 }
 
