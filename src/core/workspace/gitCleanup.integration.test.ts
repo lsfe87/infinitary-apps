@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -12,7 +13,7 @@ import { dirname, join } from "node:path";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { APP_GIT_IDENTITY, cleanupsSettled, git, holdCleanups, withWorktreeFiles } from "./git";
-import { tooManyLooseObjects } from "./gitCleanup";
+import { cleanUp, tooManyLooseObjects } from "./gitCleanup";
 
 // This file chains real git and is not about the utility-QoS clamp (tests/helpers/unclampedQos.ts).
 vi.mock("../utilityQos", async (importOriginal) =>
@@ -71,7 +72,8 @@ function byHand(dir: string, ...args: string[]): string {
 /**
  * A project whose last fetches each left a pack, so git's cleanup is due at the next one.
  * The strategy is pinned because git 2.54's default one fails on a stale lock only where
- * it has old history to drop, while the one before it fails at every cleanup.
+ * it has old history to drop, while the one before it fails at every cleanup, as the
+ * limit on old history pinned here has the cleanup do on every git.
  */
 function projectDueForCleanup(): string {
   const root = realpathSync(scratchDir("infinitary-cleanup-"));
@@ -82,12 +84,28 @@ function projectDueForCleanup(): string {
   byHand(project, "config", "fetch.unpackLimit", "1");
   byHand(project, "config", "gc.autoPackLimit", "1");
   byHand(project, "config", "maintenance.strategy", "gc");
+  byHand(project, "config", "maintenance.reflog-expire.auto", "-1");
   for (const message of ["second", "third", "fourth"]) {
     byHand(origin, "commit", "--quiet", "--allow-empty", "-m", message);
     if (message !== "fourth") byHand(project, ...FETCH);
   }
   return project;
 }
+
+/** The arguments of every git program `file`, a trace of git's own, names, in the order they started. */
+const startedIn = (file: string): string[][] =>
+  existsSync(file)
+    ? readFileSync(file, "utf8")
+        .split("\n")
+        .filter((line) => line.includes('"event":"start"'))
+        .map((line) => (JSON.parse(line) as { argv: string[] }).argv)
+    : [];
+
+/** The git programs that rewrite a project's packs or drop its objects, which can take many minutes. */
+const LONG_JOBS = ["gc", "repack", "pack-objects", "prune-packed"];
+const isLong = (argv: string[]) =>
+  argv.some((word) => LONG_JOBS.includes(word)) || (argv.includes("prune") && !isCopyPrune(argv));
+const isCopyPrune = (argv: string[]) => argv.includes("worktree") && argv.includes("prune");
 
 /** How many `git maintenance run` programs git's trace saw end. */
 function cleanupsEnded(): number {
@@ -126,14 +144,16 @@ function cleanups(): Cleanup[] {
 /** The project's git folder once for each of the two passes one cleanup runs. */
 const passes = (project: string) => [join(project, ".git"), join(project, ".git")];
 
-const cleaned = (project: string) =>
-  vi.waitFor(() => expect(packs(project)).toBe(1), { interval: 50 });
+const cleaned = async (project: string) => {
+  await cleanupsSettled();
+  expect(packs(project)).toBe(1);
+};
 
 it("cleans up after a fetch, in a program the fetch did not start", async () => {
   const project = projectDueForCleanup();
   await fetched(project, { timeoutMs: 30_000 });
   await cleaned(project);
-  // One pass outside the queue worktree commands take, one inside it (`WITHOUT_WORKTREE_PRUNING`).
+  // One pass outside the queue worktree commands take, one inside it (`cleanUp`).
   expect(cleanups()).toEqual(
     passes(project).map((folder) => ({ project: folder, byTheFetch: false })),
   );
@@ -168,23 +188,128 @@ it("starts none where the repository or the fetch asks for none", async () => {
 // INF-17856: git 2.54's default cleanup deleted the folder `git worktree add`
 // had just made under .git/worktrees, before the lock that marks it as being
 // made, and the add failed.
-it("leaves the folder of a working copy git is still making while a fetch's cleanup runs", async () => {
-  const project = projectDueForCleanup();
-  // The strategy git 2.54 makes the default, which prunes such a folder on git 2.53 as well.
-  byHand(project, "config", "maintenance.strategy", "geometric");
-  const starting = join(project, ".git/worktrees/starting");
-  await withWorktreeFiles(project, async () => {
-    mkdirSync(starting, { recursive: true });
-    await fetched(project);
-    // The pass outside the queue ends while the add still holds it; the other waits for the add.
-    await vi.waitFor(() => expect(cleanupsEnded()).toBe(1), { interval: 50 });
+it.each(["geometric", "gc"])(
+  "leaves the folder of a working copy git is still making while a fetch's cleanup runs by the %s strategy",
+  async (strategy) => {
+    const project = projectDueForCleanup();
+    byHand(project, "config", "maintenance.strategy", strategy);
+    const starting = join(project, ".git/worktrees/starting");
+    await withWorktreeFiles(project, "a start", async () => {
+      mkdirSync(starting, { recursive: true });
+      await fetched(project);
+      // The pass outside the queue ends while the add still holds it; the other waits for the add.
+      await vi.waitFor(() => expect(cleanupsEnded()).toBe(1), { interval: 50 });
+      expect(existsSync(starting)).toBe(true);
+      expect(cleanupsEnded()).toBe(1);
+      // As the add does next, which keeps a later prune from taking the folder.
+      writeFileSync(join(starting, "locked"), "initializing");
+    });
+    await vi.waitFor(() => expect(cleanupsEnded()).toBe(2), { interval: 50 });
     expect(existsSync(starting)).toBe(true);
-    expect(cleanupsEnded()).toBe(1);
-    // As the add does next, which keeps a later prune from taking the folder.
-    writeFileSync(join(starting, "locked"), "initializing");
+  },
+);
+
+// INF-21647: under the strategy the app's own git sets, a full gc ran in the queue
+// every new and deleted working copy waits in, and held them for up to 19 minutes.
+it("repacks while a start holds the worktree queue, and never in the queue itself", async () => {
+  const project = projectDueForCleanup();
+  let outside = 0;
+  await withWorktreeFiles(project, "a start", async () => {
+    await fetched(project);
+    await vi.waitFor(() => expect(cleanupsEnded()).toBe(1), { interval: 50 });
+    expect(packs(project)).toBe(1);
+    outside = startedIn(trace).length;
   });
-  await vi.waitFor(() => expect(cleanupsEnded()).toBe(2), { interval: 50 });
-  expect(existsSync(starting)).toBe(true);
+  await cleanupsSettled();
+  expect(cleanupsEnded()).toBe(2);
+  expect(startedIn(trace).slice(0, outside).some(isLong)).toBe(true);
+  expect(startedIn(trace).slice(outside).filter(isLong)).toEqual([]);
+});
+
+/**
+ * The rule both faults come down to (INF-17856, INF-21647), on real git: whatever
+ * git and cleanup settings a project has, its cleanup prunes working copies only in
+ * the worktree queue, and rewrites or drops objects only outside it. Every
+ * combination of the settings that choose git's jobs, with the git installed here
+ * and with the same git answering as one too old to merge packs without `gc`.
+ */
+it("prunes working copies only in the worktree queue, and repacks only outside it, by every setting", async () => {
+  const broken: string[] = [];
+  const cleanedUp: string[] = [];
+  const due = projectDueForCleanup();
+  byHand(due, ...FETCH);
+  byHand(due, "config", "--unset", "maintenance.strategy");
+  const cleanUpWith = async (
+    version: string | undefined,
+    settings: { strategy?: string; "gc.enabled"?: string; "gc.auto"?: string },
+  ) => {
+    const setup = [version ?? "this git", ...Object.entries(settings).flat()].join(" ");
+    const root = realpathSync(scratchDir("infinitary-cleanup-"));
+    const gitFolder = join(root, "project/.git");
+    cpSync(join(due, ".git"), gitFolder, { recursive: true });
+    for (const [name, value] of Object.entries(settings))
+      byHand(gitFolder, "config", name === "gc.auto" ? name : `maintenance.${name}`, value);
+    const starting = join(gitFolder, "worktrees/starting");
+    mkdirSync(starting, { recursive: true });
+    const traces = { outside: join(root, "outside.json"), queued: join(root, "queued.json") };
+    let place: keyof typeof traces = "outside";
+    await cleanUp(gitFolder, {
+      run: async (args) =>
+        version && args[0] === "version"
+          ? version
+          : git(gitFolder, args, { env: { GIT_TRACE2_EVENT: traces[place] } }),
+      queued: async (prune) => {
+        if (!existsSync(starting)) broken.push(`${setup}: pruned a copy outside the queue`);
+        place = "queued";
+        await prune();
+        place = "outside";
+      },
+    });
+    if (startedIn(traces.outside).some(isCopyPrune))
+      broken.push(`${setup}: ran a prune of working copies outside the queue`);
+    if (startedIn(traces.queued).some(isLong)) broken.push(`${setup}: repacked in the queue`);
+    if (packs(dirname(gitFolder)) === 1 && !existsSync(starting)) cleanedUp.push(setup);
+  };
+  const setups = [undefined, "git version 2.43.0"].flatMap((version) =>
+    [{}, { strategy: "gc" }, { strategy: "incremental" }, { strategy: "geometric" }].flatMap(
+      (strategy) =>
+        [{}, { "gc.enabled": "true" }, { "gc.enabled": "false" }].flatMap((gc) =>
+          [{}, { "gc.auto": "0" }].map((limit) => ({
+            version,
+            settings: { ...strategy, ...gc, ...limit },
+          })),
+        ),
+    ),
+  );
+  expect(setups).toHaveLength(48);
+  await Promise.all(setups.map(({ version, settings }) => cleanUpWith(version, settings)));
+  expect(broken).toEqual([]);
+  // Git's own cleanup turned off stays off; asked for, it does both halves on either git.
+  expect(cleanedUp).toEqual(
+    expect.arrayContaining(["this git strategy gc", "this git strategy incremental"]),
+  );
+  expect(cleanedUp).toContain("git version 2.43.0");
+  expect(cleanedUp).not.toContain("this git strategy gc gc.enabled false");
+  expect(cleanedUp).not.toContain("this git strategy gc gc.auto 0");
+  expect(cleanedUp).not.toContain("git version 2.43.0 gc.auto 0");
+}, 60_000);
+
+// INF-21647: nothing recorded what the waiting starts and closes had waited for.
+it("logs what held the worktree queue for five seconds or more, and nothing shorter", async () => {
+  const said = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const project = projectDueForCleanup();
+  let clock = 0;
+  vi.spyOn(performance, "now").mockImplementation(() => clock);
+  const holdFor = (ms: number, what: string) =>
+    withWorktreeFiles(project, what, async () => {
+      clock += ms;
+    });
+  await holdFor(4_999, "a short step");
+  expect(said).not.toHaveBeenCalled();
+  await holdFor(12_000, "a long step");
+  expect(said.mock.calls).toEqual([
+    [`[workspace] a long step held the worktree queue of ${join(project, ".git")} for 12 s`],
+  ]);
 });
 
 // INF-13489: a launch holds the cleanups while it names saved work again, which
@@ -226,7 +351,8 @@ it("does not start a cleanup that failed over at the next fetch, whichever worki
   await fetched(later);
   await cleaned(later);
   expect(cleanups().map(({ project: folder }) => folder)).toEqual([
-    ...passes(project),
+    // Its first pass failed on the lock, which ends that cleanup.
+    join(project, ".git"),
     ...passes(later),
   ]);
 });
@@ -293,10 +419,7 @@ it("does not clean up again at the next fetch when only objects nothing names ar
 
   await fetched(project);
   await cleanupsSettled();
-  const collected = () =>
-    readFileSync(trace, "utf8")
-      .split("\n")
-      .filter((line) => line.includes('"event":"start"') && /"gc","--auto"/.test(line)).length;
+  const collected = () => startedIn(trace).filter((argv) => argv.includes("repack")).length;
   expect(collected()).toBe(1);
 
   await fetched(project);

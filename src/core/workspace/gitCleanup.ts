@@ -1,5 +1,6 @@
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
+import { removeLeftOverLocks } from "./gitLeftOverLocks";
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -77,36 +78,176 @@ export class GitCleanups {
 }
 
 /**
- * Git's cleanup tasks that can delete a folder under `.git/worktrees`. `git
- * worktree add` makes its folder there before the lock that marks it as being
- * made, and a prune between the two takes the empty folder for a dead copy's,
- * whatever its expiry, and fails the add (INF-17856). `gc` prunes on every git;
- * `worktree-prune`, in git 2.54's default strategy, runs whenever one such
- * folder is there. So the app runs the cleanup in two passes: these tasks in
- * the queue every worktree command takes (`withWorktreeFiles` in `git.ts`),
- * the rest outside it, where a long repack holds no task's start. Each pass
- * runs only the tasks the project's strategy enables; a task name an older git
- * lacks is a setting it never reads.
+ * The jobs git's own `gc` stands for, as `git maintenance` names each alone,
+ * all but its prune of working copies (`worktree-prune`). Git 2.54's default
+ * strategy names the same ones.
  */
-const PRUNING_TASKS = ["gc", "worktree-prune"];
-const OTHER_TASKS = [
-  "prefetch",
-  "loose-objects",
-  "incremental-repack",
-  "geometric-repack",
-  "commit-graph",
-  "pack-refs",
-  "reflog-expire",
-  "rerere-gc",
-];
+const GC_JOBS = ["geometric-repack", "commit-graph", "pack-refs", "reflog-expire", "rerere-gc"];
+const OTHER_JOBS = ["prefetch", "loose-objects", "incremental-repack"];
 
-const disabled = (tasks: readonly string[]): string[] =>
-  tasks.flatMap((task) => ["-c", `maintenance.${task}.enabled=false`]);
+const enabled = (value: boolean, tasks: readonly string[]): string[] =>
+  tasks.flatMap((task) => ["-c", `maintenance.${task}.enabled=${value}`]);
 
-/** Settings before `git maintenance run` that leave out every task able to prune a working copy's folder. */
-export const WITHOUT_WORKTREE_PRUNING: readonly string[] = disabled(PRUNING_TASKS);
-/** Settings before `git maintenance run` that leave it only the tasks able to prune a working copy's folder. */
-export const ONLY_WORKTREE_PRUNING: readonly string[] = disabled(OTHER_TASKS);
+/** The first git whose `git maintenance` can merge packs without `gc`. */
+const GEOMETRIC_REPACK_SINCE = 52;
+/** The first git whose own default strategy is `geometric`, not `gc`. */
+const GEOMETRIC_DEFAULT_SINCE = 54;
+
+/** The y of a git 2.y; a version it cannot read counts as the oldest, whose commands every git has. */
+function minorOf(said: string): number {
+  const [, major, minor] = /^git version (\d+)\.(\d+)/.exec(said) ?? [];
+  if (Number(major) > 2) return Number.POSITIVE_INFINITY;
+  return Number(minor ?? 0);
+}
+
+/**
+ * Cleans a project up as its own settings ask, in two passes.
+ *
+ * `git worktree add` makes its folder under `.git/worktrees` before the lock
+ * that marks it as being made, and a prune between the two takes the empty
+ * folder for a dead copy's, whatever its expiry, and fails the add
+ * (INF-17856). So the prune runs in the queue every worktree command takes
+ * (`queued`), and it runs there alone: a repack can take many minutes, and in
+ * the queue it held every start and close of the project's tasks (INF-21647).
+ *
+ * Git's `gc` does both, so it runs in neither pass. Where the project's
+ * settings ask for it, as those of the git the app brings do, its jobs are
+ * named one by one instead, under the limit `gc` keeps (`gc.auto`, where 0 or
+ * less turns it off). A git too old to merge packs by such a job gets the
+ * commands its `gc --auto` would have run.
+ */
+export async function cleanUp(
+  gitFolder: string,
+  {
+    run,
+    queued,
+  }: {
+    /** Runs one git command on the project, and answers what it said. */
+    run: (args: string[]) => Promise<string>;
+    /** Runs `prune` in the queue every worktree command of the project takes. */
+    queued: (prune: () => Promise<void>) => Promise<void>;
+  },
+): Promise<void> {
+  const setting = async (type: "bool" | "int" | undefined, name: string, otherwise: string) =>
+    (
+      await run([
+        "config",
+        ...(type ? [`--type=${type}`] : []),
+        `--default=${otherwise}`,
+        "--get",
+        name,
+      ])
+    ).trim();
+  // Git reads this setting only where a command of its own starts the cleanup.
+  if ((await setting("bool", "maintenance.auto", "true")) === "false") return;
+  const minor = minorOf(await run(["version"]));
+  const named = minor >= GEOMETRIC_REPACK_SINCE;
+  const strategy = named
+    ? await setting(
+        undefined,
+        "maintenance.strategy",
+        minor >= GEOMETRIC_DEFAULT_SINCE ? "geometric" : "gc",
+      )
+    : "gc";
+  const limit = Number(await setting("int", "gc.auto", "6700"));
+  const byDefault = String(strategy.toLowerCase() !== "geometric");
+  const wantsGc =
+    limit > 0 && (await setting("bool", "maintenance.gc.enabled", byDefault)) === "true";
+
+  // Before git 2.47 the cleanup puts itself in the background unless told not to, and says nothing of how it ended.
+  const maintain = (settings: readonly string[]) =>
+    run([
+      ...enabled(false, ["gc"]),
+      ...settings,
+      "-c",
+      "gc.autoDetach=false",
+      "maintenance",
+      "run",
+      "--auto",
+      "--quiet",
+    ]);
+  const byHand =
+    wantsGc && !named
+      ? await olderGc(gitFolder, limit, (name, otherwise) => setting(undefined, name, otherwise))
+      : undefined;
+
+  await clearingLocks(gitFolder, async () => {
+    await maintain([
+      ...enabled(false, ["worktree-prune"]),
+      ...(wantsGc && named
+        ? [...enabled(true, GC_JOBS), "-c", `maintenance.geometric-repack.auto=${limit}`]
+        : []),
+    ]);
+    for (const command of byHand?.commands ?? []) await run(command);
+  });
+  await queued(() =>
+    clearingLocks(gitFolder, async () => {
+      await maintain([
+        ...enabled(false, [...GC_JOBS, ...OTHER_JOBS]),
+        ...(wantsGc && named ? enabled(true, ["worktree-prune"]) : []),
+      ]);
+      if (byHand) await run(byHand.prune);
+    }),
+  );
+  await packLeftLooseObjects(gitFolder, limit, run);
+}
+
+/** Runs one pass, and once more when it failed on locks a stopped git left. */
+async function clearingLocks(gitFolder: string, pass: () => Promise<void>): Promise<void> {
+  try {
+    await pass();
+  } catch (caught) {
+    // Read only once a cleanup failed: a project with many branches has a file for each.
+    const removed = await removeLeftOverLocks(gitFolder);
+    if (removed.length === 0) throw caught;
+    console.warn(
+      `[workspace] cleaning up ${gitFolder}: removed ${removed.join(", ")}, left by a stopped git; trying again`,
+    );
+    await pass();
+  }
+}
+
+/**
+ * What `git gc --auto` runs on a git before 2.52, in its order, with its prune
+ * of working copies apart; undefined while it is not due. Like it, too many
+ * packs become one, and too many loose objects alone become one more pack.
+ */
+async function olderGc(
+  gitFolder: string,
+  limit: number,
+  setting: (name: string, otherwise: string) => Promise<string>,
+): Promise<{ commands: string[][]; prune: string[] } | undefined> {
+  const manyPacks = await tooManyPacks(gitFolder, Number(await setting("gc.autoPackLimit", "50")));
+  if (!manyPacks && !(await tooManyLooseObjects(gitFolder, limit))) return undefined;
+  const expiry = await setting("gc.pruneExpire", "2.weeks.ago");
+  const copyExpiry = await setting("gc.worktreePruneExpire", "3.months.ago");
+  return {
+    commands: [
+      ["pack-refs", "--all", "--prune"],
+      ["reflog", "expire", "--all"],
+      [
+        ...["repack", "-d", "-l", "--quiet"],
+        ...(manyPacks ? ["--cruft", `--cruft-expiration=${expiry}`] : ["--no-write-bitmap-index"]),
+      ],
+      ["prune", `--expire=${expiry}`],
+      ["rerere", "gc"],
+      ["commit-graph", "write", "--reachable", "--no-progress"],
+    ],
+    prune: ["worktree", "prune", `--expire=${copyExpiry}`],
+  };
+}
+
+/** Git's own test for too many packs (`too_many_packs` in its `builtin/gc.c`), where 0 or less turns it off. */
+async function tooManyPacks(gitFolder: string, limit: number): Promise<boolean> {
+  if (limit <= 0) return false;
+  const names = new Set(
+    await readdir(join(gitFolder, "objects", "pack")).catch((): string[] => []),
+  );
+  const packs = [...names].filter(
+    (name) => name.endsWith(".pack") && !names.has(name.replace(/pack$/, "keep")),
+  );
+  return packs.length > limit;
+}
 
 /**
  * Git's own test for too many loose objects (`too_many_loose_objects` in its
@@ -130,11 +271,11 @@ export async function tooManyLooseObjects(gitFolder: string, limit: number): Pro
  * removes only loose copies a pack holds, and the old ones go when git next
  * repacks the whole project.
  */
-export async function packLeftLooseObjects(
+async function packLeftLooseObjects(
   gitFolder: string,
+  limit: number,
   run: (args: string[]) => Promise<string>,
 ): Promise<void> {
-  const limit = Number(await run(["config", "--type=int", "--default=6700", "--get", "gc.auto"]));
   if (!(await tooManyLooseObjects(gitFolder, limit))) return;
   await run(["maintenance", "run", "--task=loose-objects", "--quiet"]);
   await run(["prune-packed", "--quiet"]);
