@@ -43,6 +43,7 @@ test("pictures of Runs in", async ({}, testInfo) => {
       name: "runs-in-virtual-machine",
       dir: testInfo.outputPath("demo"),
     });
+    expect("the pictures", "only a failed journey keeps its files").toBe("kept");
   } finally {
     await app.close();
   }
