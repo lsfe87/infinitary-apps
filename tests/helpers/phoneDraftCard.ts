@@ -1,14 +1,17 @@
 import type { Core } from "@core/index";
 import { clearPhoneCards } from "./phoneCrewCards";
 
-/** INF-5445 piece 2: a decision with two required questions, whose draft the phone shares with every other screen. */
-export async function raiseDraftCard(core: Core) {
+/**
+ * INF-5445 piece 2: a decision with two required questions, whose draft the phone shares with every other screen. The core
+ * refuses a question the captain answered under its old id or title, so each one after the first (`earlier`) is a new card.
+ */
+export async function raiseDraftCard(core: Core, earlier: number) {
   await clearPhoneCards(core);
-  const title = "Book the harbour survey";
+  const title = earlier ? `Book harbour survey ${earlier + 1}` : "Book the harbour survey";
   const part = "The harbour survey needs two answers before the crew books the boat.";
   // The core names the card itself (`card-fm-` before the id given), and every draft command reads it by that name.
   const cardId = core.services.supervisor.addFirstmateCard({
-    id: "phone-draft-card",
+    id: earlier ? `phone-draft-card-${earlier + 1}` : "phone-draft-card",
     title,
     body: `<p>${part}</p>
               <fieldset data-inf-options-only><legend>Which day should the survey run?</legend>
