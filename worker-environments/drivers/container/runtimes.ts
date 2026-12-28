@@ -2,7 +2,8 @@ import { spawn } from "node:child_process";
 import { arch, totalmem } from "node:os";
 import { type Isolation, type Platform, providerFailed, refused } from "../../lib/protocol.ts";
 
-export type RuntimeName = "docker" | "podman" | "container";
+export type EngineName = "docker" | "podman" | "container";
+export type RuntimeName = EngineName | "wsl" | "hyperv";
 
 /** What the runtime's computer has, and which limits it can hold a container to. */
 export type RuntimeHost = {
@@ -11,6 +12,8 @@ export type RuntimeHost = {
   memoryMiB: number;
   limitsCpus: boolean;
   limitsMemory: boolean;
+  /** Whether it can give an environment a network. Absent, it can. */
+  hasNetwork?: boolean;
 };
 
 export type Mount = { source: string; path: string };
@@ -44,12 +47,20 @@ export interface Runtime {
   readonly name: RuntimeName;
   readonly isolation: Isolation;
   readonly wholeCpus: boolean;
+  /** Whether a folder of the host's can stand inside under its own path. Absent, it can. */
+  readonly shares?: boolean;
   host(): Promise<RuntimeHost>;
   create(container: NewContainer): Promise<void>;
   start(handle: string): Promise<void>;
   inspect(name: string): Promise<Found | undefined>;
   list(label: string, value: string): Promise<Found[]>;
-  run(handle: string, script: string, args?: readonly string[]): Promise<Output>;
+  /** `asKeeper` runs it as the first process's own user, where that is not the image's. */
+  run(
+    handle: string,
+    script: string,
+    args?: readonly string[],
+    asKeeper?: boolean,
+  ): Promise<Output>;
   remove(handle: string): Promise<void>;
 }
 
@@ -58,7 +69,12 @@ export type Output = { code: number; stdout: string; stderr: string };
 /** The environment the runtime's own program runs in; absent, this process's. */
 export type RuntimeEnv = () => NodeJS.ProcessEnv;
 
-function call(command: string, args: readonly string[], env?: RuntimeEnv): Promise<Output> {
+/** Runs a program to its end. */
+export function output(
+  command: string,
+  args: readonly string[],
+  env?: RuntimeEnv,
+): Promise<Output> {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, {
       stdio: ["ignore", "pipe", "pipe"],
@@ -74,14 +90,24 @@ function call(command: string, args: readonly string[], env?: RuntimeEnv): Promi
   });
 }
 
-const lastLine = (text: string) => text.trim().split("\n").at(-1) ?? "";
+export const lastLine = (text: string) => text.trim().split("\n").at(-1) ?? "";
+
+/** Whether a process of this computer still runs. */
+export function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
 
 const ABSENT = /no such (?:container|object)|not found/i;
 const NO_IMAGE =
   /not found|no such image|manifest|access denied|unauthorized|invalid reference|does not exist|name unknown|unable to find image/i;
 
 abstract class CommandLine {
-  abstract readonly name: RuntimeName;
+  abstract readonly name: EngineName;
   readonly #env: RuntimeEnv | undefined;
 
   constructor(env?: RuntimeEnv) {
@@ -89,7 +115,7 @@ abstract class CommandLine {
   }
 
   protected call(args: readonly string[]): Promise<Output> {
-    return call(this.name, args, this.#env);
+    return output(this.name, args, this.#env);
   }
 
   protected async must(args: readonly string[]): Promise<string> {
@@ -294,7 +320,7 @@ class AppleContainers extends CommandLine {
   }
 }
 
-export const RUNTIMES: Record<RuntimeName, (env?: RuntimeEnv) => Runtime> = {
+export const RUNTIMES: Record<EngineName, (env?: RuntimeEnv) => Runtime> = {
   docker: (env) => new Docker(env),
   podman: (env) => new Podman(env),
   container: (env) => new AppleContainers(env),

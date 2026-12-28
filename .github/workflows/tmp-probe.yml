@@ -1,0 +1,71 @@
+name: probe windows guests
+on:
+  push:
+    branches: [tmp/probe-windows-guests]
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: { node-version: 24 }
+      - run: sudo -E env "PATH=$PATH" timeout 90 bash probe/linux.sh
+  wsl:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: { persist-credentials: false, sparse-checkout: worker-environments }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: { node-version: 24 }
+      - run: wsl --version; wsl --update --web-download; wsl --version
+        shell: pwsh
+        timeout-minutes: 3
+      - run: |
+          $d="worker-environments/drivers/windows/main.ts"
+          $env:WORKENV_DRIVER_STATE="$env:RUNNER_TEMP\s"
+          node worker-environments/kit/run.ts --report "$env:RUNNER_TEMP/report.json" -- node "$pwd/$d" --runtime wsl
+          "exit $LASTEXITCODE"
+          Get-ChildItem -Recurse $env:RUNNER_TEMP\s -Filter *.log | % { $_.FullName; Get-Content $_.FullName }
+          wsl -l -v
+        shell: pwsh
+        timeout-minutes: 9
+  hyperv:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: { persist-credentials: false, sparse-checkout: worker-environments }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: { node-version: 24 }
+      - run: |
+          New-VMSwitch -Name nat -SwitchType Internal | Out-Null
+          New-NetIPAddress -IPAddress 192.168.77.1 -PrefixLength 24 -InterfaceAlias "vEthernet (nat)" | Out-Null
+          New-NetNat -Name nat -InternalIPInterfaceAddressPrefix 192.168.77.0/24 | Out-Null
+          Install-WindowsFeature DHCP | Out-Null
+          Add-DhcpServerv4Scope -Name nat -StartRange 192.168.77.10 -EndRange 192.168.77.200 -SubnetMask 255.255.255.0
+          Set-DhcpServerv4OptionValue -ScopeId 192.168.77.0 -Router 192.168.77.1 -DnsServer 1.1.1.1 -Force
+          Set-DhcpServerv4Binding -InterfaceAlias "vEthernet (nat)" -BindingState $true
+          "WORKENV_HYPERV_SWITCH=nat" >> $env:GITHUB_ENV
+        shell: powershell
+        timeout-minutes: 5
+      - run: |
+          $d="worker-environments/drivers/windows"
+          $f="$d/hyperv.ts"
+          $t=[IO.File]::ReadAllText("$pwd/$f"); $n=$t.Replace('$vm.Id.ToString()`;','$b=[string][char]92; Set-VMComPort -VM $vm -Number 1 -Path ($b+$b+"."+$b+"pipe"+$b+"serial"+(Get-Random -Maximum 1000000)); $vm.Id.ToString()`;'); [IO.File]::WriteAllText("$pwd/$f",$n)
+          Select-String -Path $f -Pattern Set-VMComPort
+          $env:WORKENV_DRIVER_STATE="$env:RUNNER_TEMP\s"
+          $job=Start-ThreadJob { $seen=@{}; while($true){ foreach($p in [IO.Directory]::GetFiles("\\.\pipe\","serial*")){ if(!$seen[$p]){ $seen[$p]=1; Start-ThreadJob -ThrottleLimit 50 -ArgumentList $p,$using:env:RUNNER_TEMP { param($p,$t) $n=[IO.Path]::GetFileName($p); $c=New-Object IO.Pipes.NamedPipeClientStream('.',$n,'In'); $c.Connect(5000); $f=[IO.File]::Open("$t\$n.txt",'Create','Write','ReadWrite'); $b=New-Object byte[] 4096; while(($k=$c.Read($b,0,4096)) -gt 0){$f.Write($b,0,$k);$f.Flush()} } | Out-Null } } Start-Sleep -Milliseconds 300 } }
+          node worker-environments/kit/run.ts --report "$env:RUNNER_TEMP/report.json" -- node "$pwd/$d/main.ts" --runtime hyperv
+          "exit $LASTEXITCODE"
+          Receive-Job $job
+          Get-WinEvent -MaxEvents 15 -LogName Microsoft-Windows-Hyper-V-Worker-Admin,Microsoft-Windows-Hyper-V-VMMS-Admin -ErrorAction SilentlyContinue | % { $_.TimeCreated.ToString() + ' ' + $_.Message }
+          Get-VM | Format-Table Name,State,Uptime
+          Get-ChildItem $env:RUNNER_TEMP\serial*.txt | Select-Object -First 1 | % { $_.FullName; Get-Content $_ | Select-Object -Last 200 }
+          Get-ChildItem -Recurse $env:RUNNER_TEMP\s -Include *.vhdx | Format-Table FullName,Length
+        shell: pwsh
+        timeout-minutes: 15
