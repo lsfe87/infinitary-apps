@@ -135,14 +135,17 @@ Outside intake hand-off, while it is on, is the same yes at each hand-off of Git
 Outside intake thank-yous, while it is on, is the maintainer's standing yes to start one thank-you send task for each release of the project's repository that GitHub tells it was published,
 and the one round that task asks for ("A round for waiting tasks").
 None allows a reply, check start or merge.
-A reply goes out with no click in three ways only:
+A reply goes out with no click in four ways only:
 from a send or picks task, or a review sending its own clear `changes-requested` reply, on the intake direction ("The intake direction"),
 and,
 while `GITHUB_REPLIES` is true,
 from GitHub's side as a bug's first reply that its gate passed and that leaves the issue open ("On GitHub"),
 and,
 while `GITHUB_THANKS` is true,
-from GitHub's side as a thank-you for shipped work or the reply that part of it shipped ("Thanked on GitHub").
+from GitHub's side as a thank-you for shipped work or the reply that part of it shipped ("Thanked on GitHub"),
+and,
+on an `accepted` pull request,
+from GitHub's scripts as the request for missing basics while `GITHUB_ASKS_BASICS` is true, or as the timer's comment that gives a reviewed version back ("Missing basics").
 A run starts only on a review's pass of that exact version,
 on the maintainer's click on a review's run card,
 or on a pass or click it already carries ("Check starts"),
@@ -2745,7 +2748,9 @@ Both are on.
 
 In the last two it leaves an issue labeled `pr-welcome` to the rounds with no word.
 
-Either way, pull requests, closed items, later replies, picks, reviews and merges are the local rounds' alone.
+Either way, pull requests, closed items, later replies, picks, reviews and merges are the local rounds' alone,
+but for two comments that scripts with no model post on an `accepted` pull request:
+the request for missing basics and the one with which the timer gives a reviewed version back ("Missing basics").
 Thank-yous go out from a workflow of their own ("Thanked on GitHub").
 A bug's reproduction runs on GitHub too, and its reply and fix stay the local rounds' ("Reproduced on GitHub").
 
