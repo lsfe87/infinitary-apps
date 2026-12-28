@@ -66,7 +66,7 @@ An agent inside adds an optional profile: a task file in, a result file out, and
 | `workspace.source` | The host folder a shared workspace shows; required with `shared`, refused with `inside` | |
 | `folders` | More folders of the host, each a `source` that appears inside at its `path` | none |
 | `setup` | Shell commands the driver runs once in the workspace, after create and before any worker | none run |
-| `lease` | Seconds after which the environment stops itself unless renewed | no lease |
+| `lease` | Seconds after which the environment stops itself unless renewed, counted from when it is ready; one whose create or start nobody finished ends some time after | no lease |
 | `labels` | `owner` is required, and the others are the orchestrator's own | refused without `owner` |
 
 What a command writes in a shared workspace or folder must belong to the person outside, so a driver whose provider would give it to another user runs commands as the person's own.
