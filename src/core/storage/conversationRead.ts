@@ -171,8 +171,8 @@ export function readConversation(
   const rounds: ConversationRound[] = [];
   let before: ConversationCursor | undefined = request.before;
   // A round whose card is gone, a press of a button the card never declared or
-  // of the quiet card's Interrupt draws nothing: read on until the page is full
-  // or nothing is left.
+  // one that only interrupts draws nothing: read on until the page is full or
+  // nothing is left.
   for (;;) {
     const { pending, more } = nextPage(db, before, request.projectId, limit - rounds.length);
     for (const item of pending) {
@@ -305,7 +305,7 @@ function roundOf(
   const files = choiceFiles(item.row.payload_json);
   // A round here would push the message that waits for Try again out of the
   // strip, which an interrupt from the message box leaves in place.
-  if (interruptsFirstmate(item.row.payload_json) && !sent && files.length === 0) return undefined;
+  if (onlyInterrupts(item.row.payload_json)) return undefined;
   return {
     id,
     at,
@@ -356,11 +356,15 @@ function pressedByVoice(payload: string): boolean {
   }
 }
 
-/** Whether the button was the quiet card's Interrupt. */
-function interruptsFirstmate(payload: string): boolean {
+/** Whether the press was the quiet card's Interrupt and sent nothing from the card's field. */
+function onlyInterrupts(payload: string): boolean {
   try {
-    const parsed = JSON.parse(payload) as { effect?: { op?: unknown } | null };
-    return parsed.effect?.op === INTERRUPT_FIRSTMATE_OP;
+    const { effect, answers, carried } = JSON.parse(payload) as {
+      effect?: { op?: unknown } | null;
+      answers?: unknown;
+      carried?: unknown;
+    };
+    return effect?.op === INTERRUPT_FIRSTMATE_OP && !answers && !carried;
   } catch {
     return false;
   }

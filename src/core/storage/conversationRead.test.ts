@@ -1,4 +1,4 @@
-import type { Card } from "@shared/cards";
+import { type Card, withAnythingElse } from "@shared/cards";
 import type { ConversationRound } from "@shared/conversation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
@@ -143,6 +143,43 @@ describe("the conversation's read", () => {
       ],
       more: false,
     });
+  });
+
+  // Intent: docs/composer.md, the conversation holds "the captain's acts":
+  // what the card's field sent with Interrupt is one, and its round is the
+  // only way back to it.
+  it.each([
+    ["words", withAnythingElse([], "use the other branch"), undefined],
+    ["a file", undefined, { sentFiles: [{ name: "build.log", bytes: 2_048 }] }],
+    [
+      "a note",
+      undefined,
+      {
+        notes: [
+          {
+            start: 0,
+            key: "p:0",
+            kind: "paragraph",
+            excerpt: "No word for 21 minutes.",
+            comment: "it was waiting on a build",
+            line: 1,
+          },
+        ],
+      },
+    ],
+  ])("keeps the press of the quiet card's Interrupt that sent %s", (_, answers, carried) => {
+    const { db, cards, tick } = fixture();
+    cards.hostCards.addFirstmateQuietCard("<p>No word for 21 minutes.</p>", "turn-1");
+    tick();
+    const card = cards.get("card-fm-quiet") as Card;
+    cards.resolve(card, "interrupt", card.actions[0]?.id ?? "", answers, "captain", {
+      source: "chrome",
+      ...(carried ? { carried } : {}),
+    });
+
+    expect(readConversation(db).rounds.map(summary)).toEqual([
+      "choice Your first mate has gone quiet: Interrupt",
+    ]);
   });
 
   // INF-15545: what a call's voice pressed or said under a card draws with the voice mark, like a message said on a call.
