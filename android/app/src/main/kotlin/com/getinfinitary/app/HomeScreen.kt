@@ -1516,7 +1516,7 @@ internal fun CardChoices(
     if (noteLabel != null && unsentPicks != null && unsentPicks > 0) {
         Text(
             PhoneMessages.`cardEndedUnsentPicks`(`count` = unsentPicks), style = PhoneFonts.caption, color = LocalPalette.current.secondary,
-            modifier = Modifier.padding(horizontal = PhoneTheme.space4).testTag("card-unsent-picks"),
+            modifier = Modifier.padding(start = PhoneTheme.space4, end = PhoneTheme.space4, top = PhoneTheme.space2).testTag("card-unsent-picks"),
         )
     }
     // Choices that do not fit one line wrap onto the next, each line at the trailing edge, as the iPhone's row does.

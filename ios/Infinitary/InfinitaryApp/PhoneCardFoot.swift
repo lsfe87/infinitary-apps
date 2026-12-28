@@ -139,6 +139,7 @@ extension PhoneCardPane {
                 if sendsAnswers && unsentPicks > 0 {
                     Text(PhoneMessages.cardEndedUnsentPicks(count: unsentPicks))
                         .font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary).accessibilityIdentifier("card-unsent-picks")
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 PhoneChoiceRow {
                     Button { if !endsTypingInstead() { pressNote() } } label: {
