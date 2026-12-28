@@ -75,7 +75,7 @@ import { resolveCommitName, sessionCommitName } from "../workspace/commitName";
 import type { ProjectContributions } from "../workspace/projectContributions";
 import type { RepoRegistry } from "../workspace/repoRegistry";
 import type { WorkspaceService } from "../workspace/workspaceService";
-import type { CardDrafts } from "./cardDrafts";
+import type { CardDrafts, EndedDrafts } from "./cardDrafts";
 import type { ChangeDelivery } from "./changeDelivery";
 import { CrewSupervisor } from "./crewSupervisor";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
@@ -279,10 +279,7 @@ export function startHomeCrew({
   /** Late-bound like it: a crew change, whose counts the presentation's pass announces. */
   crewCountsPass: () => void;
   notifier: Pick<ReturnType<typeof cardNotifiers>, "observe">;
-  cardDrafts: Pick<
-    CardDrafts,
-    "prefill" | "replied" | "kept" | "giveBack" | "leaving" | "stay" | "ended"
-  >;
+  cardDrafts: Pick<CardDrafts, "prefill" | "replied" | "kept" | "giveBack"> & EndedDrafts;
   emit: CoreEventSink;
   /** Late-bound: the first launch is built after the crew. */
   onCardsChanged: () => void;

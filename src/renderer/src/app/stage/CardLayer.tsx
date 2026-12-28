@@ -82,6 +82,7 @@ import {
 } from "../../plugins/frames/frameController";
 import { giveFocusBack, takeFocusFromFrame } from "../../plugins/frames/frameFocus";
 import { ConversationCard } from "../ConversationCard";
+import { endedUnsent } from "../cardDrafts";
 import { type CardStage, lendCardStage, notifyCardStage } from "../cardStage";
 import { dictationKeyTakenByPointer } from "../dictationKey";
 import { useCommandKeys } from "../keyHints";
