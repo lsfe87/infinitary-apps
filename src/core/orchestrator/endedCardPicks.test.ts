@@ -6,6 +6,7 @@
  * through the supervisor a crewmate and the captain's window reach. The rule
  * over every order of steps is endedDraft.bounded.test.ts.
  */
+import { ANYTHING_ELSE_ANSWER } from "@shared/cardAnswers";
 import { cardMoveLines } from "@shared/cardMoveActions";
 import type { FrameAnswer } from "@shared/plugins/bridge";
 import { describe, expect, it, vi } from "vitest";
@@ -360,7 +361,11 @@ describe("a crew card that asked nothing, when its task closes", () => {
 
 /** Put off by its crewmate's reply, a card keeps its draft for its return; its task's close means it never returns. */
 describe("a card put off when its task closes", () => {
-  async function putOff(seen: boolean, enter: (h: Survey) => void) {
+  async function putOff(
+    seen: boolean,
+    enter: (h: Survey) => void,
+    enterAfterReply?: (h: Survey) => void,
+  ) {
     const h = await surveyUp();
     enter(h);
     if (!seen) h.supervisor.cards.setMinimized(h.id, true);
@@ -371,6 +376,7 @@ describe("a card put off when its task closes", () => {
       null,
     );
     await tick();
+    enterAfterReply?.(h);
     const message = h.supervisor.cards.thread(h.id).messages.at(-1);
     const answer = await h.spec.onReply?.({
       cardId: h.id,
@@ -429,6 +435,71 @@ describe("a card put off when its task closes", () => {
     expect(h.cardDrafts.of(h.id)).toMatchObject({ answers: [MONDAY], words: WORDS });
     // What every window was last told.
     expect(h.draftFrames.at(-1)).toMatchObject({ answers: [MONDAY], words: WORDS });
+  });
+
+  it.each([
+    {
+      how: "Send my answers",
+      send: (h: Survey) => {
+        const reply = { text: WORDS, answers: [MONDAY] };
+        h.supervisor.cardActions.replyFromView(h.id, reply, undefined, null);
+        h.supervisor.pressNote(h.id);
+      },
+    },
+    {
+      how: "the captain's command and the Close that carries the field's words",
+      send: (h: Survey) => {
+        asTheCommand(() =>
+          h.supervisor.cardActions.replyFromView(h.id, { answers: [MONDAY] }, undefined, null),
+        );
+        const field = { name: ANYTHING_ELSE_ANSWER, values: [WORDS], changed: true };
+        h.supervisor.pressNote(h.id, undefined, { answers: [field] });
+      },
+    },
+  ])("never comes back for what the put-off held once $how sent it", async ({ send }) => {
+    const h = await putOff(
+      true,
+      (up) => up.enter({ answers: [FRIDAY] }),
+      (up) => up.enter({ words: WORDS }),
+    );
+    h.enter({ answers: [MONDAY] });
+    send(h);
+    expect(h.supervisor.cards.thread(h.id).messages.at(-1)).toMatchObject({ text: WORDS });
+    await closeTask(h);
+    expect(h.drawn()).toBeUndefined();
+    expect(h.cardDrafts.read()).toEqual([]);
+  });
+
+  it("comes back after their Close with the pick they sent last, and without the words they sent", async () => {
+    const h = await putOff(
+      true,
+      (up) => up.enter({ answers: [FRIDAY] }),
+      (up) => up.enter({ words: WORDS }),
+    );
+    h.supervisor.cardActions.replyFromView(
+      h.id,
+      { text: WORDS, answers: [MONDAY] },
+      undefined,
+      null,
+    );
+    h.supervisor.pressNote(h.id);
+    h.supervisor.cards.putOffs.raiseForTask(h.taskId);
+    expect(h.drawn()?.ended).toBeUndefined();
+    expect(h.cardDrafts.of(h.id)).toMatchObject({ answers: [MONDAY], words: "" });
+  });
+
+  it("keeps the put-off's words when the captain's command sent only a pick", async () => {
+    const h = await putOff(
+      true,
+      (up) => up.enter({ answers: [FRIDAY] }),
+      (up) => up.enter({ words: WORDS }),
+    );
+    asTheCommand(() =>
+      h.supervisor.cardActions.replyFromView(h.id, { answers: [MONDAY] }, undefined, null),
+    );
+    h.supervisor.pressNote(h.id);
+    h.supervisor.cards.putOffs.raiseForTask(h.taskId);
+    expect(h.cardDrafts.of(h.id)).toMatchObject({ answers: [MONDAY], words: WORDS });
   });
 
   it("gives an ended card back what only its put-off kept, as an older version saved it", async () => {

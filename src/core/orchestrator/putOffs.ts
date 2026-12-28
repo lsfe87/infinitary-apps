@@ -1,5 +1,10 @@
-import type { Card } from "@shared/cards";
-import type { KeptCardDraft, KeptPutOff, PutOffUntil } from "@shared/putOff";
+import type { Card, CardAnswer } from "@shared/cards";
+import {
+  type KeptCardDraft,
+  type KeptPutOff,
+  keptDraftOfAnswers,
+  type PutOffUntil,
+} from "@shared/putOff";
 import { cutText } from "@shared/textCut";
 import { appEventSource } from "../integrations/appEvents";
 import type { CardStore } from "../storage/cardStore";
@@ -154,6 +159,30 @@ export class PutOffs {
 
   kept(cardId: string): KeptPutOff | undefined {
     return this.host.cardStore.putOffOf(cardId);
+  }
+
+  /**
+   * A reply left the ended card of a put-off, still up: the put-off holds what
+   * was sent in place of what it held, so neither its return nor its task's
+   * close reads the older entries as unsent. `field` says the reply took the
+   * card's field whole. A question the put-off never held is not added, so
+   * what it holds stays within what a card may keep.
+   */
+  sent(cardId: string, answers: readonly CardAnswer[], field: boolean): void {
+    const putOff = this.kept(cardId);
+    if (!putOff?.draft) return;
+    const { words, notes, reviewModel, answers: held } = putOff.draft;
+    const newer = new Map(answers.map((answer) => [answer.name, answer]));
+    const left = keptDraftOfAnswers(
+      held.map((answer) => newer.get(answer.name) ?? answer),
+      reviewModel,
+    );
+    const draft: KeptCardDraft = {
+      ...(left ?? { answers: [] }),
+      ...(words && !field ? { words } : {}),
+      ...(notes && !field ? { notes } : {}),
+    };
+    this.host.cardStore.keepPutOff(cardId, { ...putOff, draft });
   }
 
   /** Every card put off now. */

@@ -327,6 +327,7 @@ export class CardReplies {
       undefined,
       carried?.attachedFiles,
     );
+    this.core.cards.putOffs.sent(cardId, [], true);
   }
 
   /**

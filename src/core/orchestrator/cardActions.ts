@@ -213,8 +213,10 @@ export class CardActions {
     // captain's command sends words typed elsewhere, a call's voice words it
     // heard, and a view that keeps no drafts sent a field of its own, so the
     // field the draft keeps stays.
-    if (!throughNow() && (!askedFromAView() || askingViewLists(CARD_DRAFTS_CHANGE)))
-      this.core.options.emptyCardField?.(thread.cardId);
+    const field = !throughNow() && (!askedFromAView() || askingViewLists(CARD_DRAFTS_CHANGE));
+    // Before the draft is told: its count reads what the put-off holds.
+    this.core.cards.putOffs.sent(thread.cardId, reply.answers ?? [], field);
+    if (field) this.core.options.emptyCardField?.(thread.cardId);
     // The answers it sent are sent all the same, so an ended card counts them no more.
     else if (this.core.cards.ended.has(thread.cardId))
       this.core.options.endedCardDrafts?.ended(thread.cardId);

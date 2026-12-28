@@ -352,7 +352,7 @@ describe("DraftSync", () => {
     expect([desk.unsentPicks, laptop.unsentPicks]).toEqual([1, 1]);
   });
 
-  // Intent (same plan): a home without the change leaves the window's own picks as today.
+  // Intent (same plan): what is entered on an ended card stays until it is sent, whatever its put-off holds.
   it("keeps what is entered on a card their reply put off, beside what it held, and counts the newer pick", async () => {
     const { at, time, desk, laptop } = twoWindows();
     desk.edit({ words: "Ask me tomorrow" });
@@ -376,6 +376,7 @@ describe("DraftSync", () => {
     });
   });
 
+  // Intent (same plan): a home without the change leaves the window's own picks as today.
   it("keeps this window's own picks and words when the first mate's computer keeps no ended card's draft", async () => {
     const { at, time, desk } = twoWindows();
     desk.edit({ answers: [pick("format", "csv")], words: "Keep the header row" });

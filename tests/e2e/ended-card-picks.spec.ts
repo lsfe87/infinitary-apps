@@ -285,7 +285,7 @@ test("a withdrawn card put aside stays put aside only while it holds the captain
   }
 });
 
-/** Entries made on a card their own reply put off are as unsent as any other (a review of this change). */
+/** Entries made on a card their own reply put off are as unsent as any other. */
 test("a card the captain's reply put off keeps the words typed on it afterwards until they are sent", async () => {
   test.setTimeout(120_000);
   const launched = await launchApp({

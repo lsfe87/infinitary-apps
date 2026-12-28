@@ -1650,6 +1650,8 @@ an outside report of eight cards whose unsent picks went when their author withd
   so its ended card still up keeps the draft too, but counts only a pick newer than the put-off's.
   What they enter there after the put-off is unsent like any other,
   and the card comes back with the ended card's draft while that card is up, since it is the newer one (`CardService`, the put-offs' `raise`).
+  A reply from it also replaces what the put-off held with what was sent (`PutOffs.sent`),
+  so after its Close neither the return nor the task's close reads an older pick or sent words as unsent.
   When its task closes first,
   nothing brings the card back,
   so the ended card still up counts all of it (`putOffsEndedWith`),
