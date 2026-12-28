@@ -1,3 +1,4 @@
+import type { ScriptedCall } from "../../helpers/scriptedCalls";
 import type { Scenario, ScenarioAnswer } from "../mockProvider";
 
 /**
@@ -36,9 +37,11 @@ export const endedCardPicks: Scenario =
       latestUserTail.includes(`${WITHDRAW_PROMPT} ${card.subject}`),
     );
     if (named.length === 0) return undefined;
-    const calls = named.map((card) => ({
-      name: "close_card",
-      args: { card_id: card.id, reason: WITHDRAW_REASON },
-    }));
+    const calls = named.map(
+      (card): ScriptedCall => ({
+        name: "close_card",
+        args: { card_id: card.id, reason: WITHDRAW_REASON },
+      }),
+    );
     return named.includes(SURVEY) ? { threadHeld: calls } : { calls };
   };
