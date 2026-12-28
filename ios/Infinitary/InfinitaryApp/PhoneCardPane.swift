@@ -573,6 +573,8 @@ struct PhoneCardPane: View {
             if !card.isPast { desk.place = (offer, PhoneReadPlace(fromTop: at.offset - at.top, wordsTop: wordsTop)) }
             return
         }
+        // A revision that asks for the camera or microphone as it loads keeps its ask in view, not the place read before it.
+        if host.capture?.asking != nil { placeToKeep = nil; return }
         let place = kept.scroll(wordsTop: wordsTop)
         guard at.end - at.top >= place else { return }
         placeToKeep = nil
