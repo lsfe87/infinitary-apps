@@ -448,6 +448,7 @@ async function runOnDevice(
     output = await adbThroughDrop(watch, "shell", `cat ${DEVICE_RUN}/instrument.txt`);
     const bridge = await adbAsync(["shell", `cat ${DEVICE_RUN}/bridge.log`]);
     if (bridge.status === 0) writeFileSync(join(kept, "bridge.log"), bridge.stdout);
+    await adbAsync(["pull", `/sdcard/Android/data/${PACKAGE}/files/journey-pictures`, join(kept, "pictures")], 120_000);
   } catch (error) {
     stopped = error instanceof Error ? error.message : String(error);
   }

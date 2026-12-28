@@ -496,7 +496,7 @@ jobs:
       # The emulator step writes the reports, so a job that failed before it has none to keep. An upload takes seconds,
       # and one that stalls would otherwise run until the job's own limit.
       - name: Keep the failed journeys' reports
-        if: ${{ failure() && steps.emulator.outcome == 'failure' }}
+        if: ${{ always() }}
         timeout-minutes: 5
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
