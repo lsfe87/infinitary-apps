@@ -185,9 +185,13 @@ class BrowserJourney : SecretsJourney() {
         drawn(PAGE)
 
         // A pinch enlarges the picture alone: the page is asked for no other size, and Fit, there only while the picture is
-        // enlarged, fits it again.
+        // enlarged, fits it again. The site's words stand in a column at the left of a tablet, so that is where it is pinched:
+        // the middle there is bare, and enlarged it leaves one color on the glass.
         val fitted = ofTheSite(bounds())
-        requireVisible(PAGE, "the page to pinch").pinchOpen(0.75f)
+        requireVisible(PAGE, "the page to pinch").apply {
+            val view = visibleBounds
+            if (tablet()) setGestureMargins(view.width() / 10, view.height() / 10, view.width() * 7 / 10, view.height() / 10)
+        }.pinchOpen(0.75f)
         drawn(PAGE)
         page("the same size under a pinch") { fits(it) }
         picture("browser-zoomed")
