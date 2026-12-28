@@ -491,7 +491,7 @@ export function StackedCard({
   const unsentLine =
     sendsAnswers && unsentPicks > 0 ? m.cardEndedUnsentPicks({ count: unsentPicks }) : null;
   // The line at the left, before the choices: the hold's or what goes with them.
-  const footLine = filesFirst || carriedLine !== null || unsentLine !== null;
+  const footLine = filesFirst || carriedLine !== null;
   // Chat ends the choices wherever the card's field is drawn: under the card's
   // own field, or in the thread's slot under its field (INF-924, INF-9039).
   const chat =
@@ -505,10 +505,10 @@ export function StackedCard({
   const withChat = (lastGroup: boolean, buttons: React.ReactNode[]): React.ReactNode[] =>
     lastGroup ? withFooterEnd(buttons, chat) : buttons;
   // The footer's queue group: the stepper, or the answers' count.
-  // On an ended card the picks not sent are the count that matters.
+  // An ended card's line counts the picks not sent instead.
   const queueNode =
     asking &&
-    (stepping || unsentLine === null) &&
+    unsentLine === null &&
     (stepping ? (
       <span
         data-card-footer-queue=""
