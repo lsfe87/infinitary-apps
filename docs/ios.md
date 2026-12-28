@@ -458,7 +458,18 @@ places it at either depth),
 so its body and anything opened from it stay;
 it is kept to the shown card's height until the shown card leaves,
 so a taller next card never shows its foot under a shorter card or its thread.
-A sideways throw on the shown card, its face or its thread on the back, uses the same gesture recognizer (`PhoneCardSwipe`) and leans the card up to 8 degrees about its foot, deciding past 30% of the card's width (120 points at most; the first 10 points of the finger's travel move nothing, as in the row, so 121 points of finger on a 402-point-wide iPhone) or after a flick of 800 points a second with 10% travel; a bookmark shows the choice's label (`PhoneCardSwipeBookmark`, INF-10660): a tab behind the card's face and above the next card, 40 points below the card's top and 50 tall, on the edge the card moves away from.
+A sideways throw on the shown card,
+its face or its thread on the back,
+uses the same gesture recognizer (`PhoneCardSwipe`) and leans the card up to 8 degrees about its foot,
+deciding past 30% of the card's width (120 points at most;
+the first 10 points of the finger's travel move nothing,
+as in the row,
+so 121 points of finger on a 402-point-wide iPhone) or after a flick of 800 points a second with 10% travel;
+a bookmark shows the choice's label (`PhoneCardSwipeBookmark`,
+INF-10660):
+a tab behind the card's face and above the next card,
+40 points below the card's top and 50 tall,
+on the edge the card moves away from.
 It slides out as the card travels, keeping 14 points under the card and its notched ribbon tail 10 points inside the stage measured through the lean (`PhoneSwipeBookmark.slide`), fades in over the first quarter of the way to the decide line, and is one shape with one fill and one border: outlined while dragging, filled at the decide line with one selection haptic tick; right-to-left layouts mirror both sides.
 In either layout direction the card moves and leans with the finger, so it heads to the side whose choice the throw makes, and the bookmark comes out of the edge it moves away from: the deck holds the card's travel and lean on screen, as the finger's, and `PhoneCardDeckPlace` draws them flipped in a right-to-left layout, where SwiftUI mirrors `offset` and `rotationEffect` (INF-10796); a tapped fly-off, the parked menu and Undo's fly-in follow the same screen sides.
 `PhoneSwipeDecision` resolves each side from typed facts only, from the buttons the shown side offers (the thread's foot carries the face's choices but leaves out Save secret and Bring into Secrets, so a throw from the thread and its menu offer neither): toward the main button presses the `default` action or a note's one button; the other way puts a note aside, presses a lone non-danger other button, or opens a popover menu (`PhoneSwipeMenuPopover`) above the pager's centre when there are two or more other buttons or a lone `danger` button (danger rows first and set apart, others in footer order, the card's no last; rows wake 300 ms after let-go; outside tap, Escape, a changed card or a lost computer closes it and glides the card back).
