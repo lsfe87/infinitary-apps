@@ -568,7 +568,7 @@ What the press does to the turn is `docs/firstmate-runaway-hardening.md`, "The p
 - **The button** is a neutral 32 px icon button with a filled rounded square, just before Call or Submit, in the foot row of a long draft and beside Submit while recording.
   It shows at once for a turn that reads the captain's message and after 30 seconds for any other (`INTERRUPT_OFFER_MS`), and stays until the turn ends.
   Over an empty field it stands on the field's end, so the centered hint does not move; a hint that would run under it takes a shorter form, down to "message" (`hintInset`, `ComposerField`).
-- **The keys.** ⌃C in the message box on a Mac, and Ctrl+C elsewhere while nothing is selected there, since Ctrl+C copies a selection; Esc never interrupts.
+- **The keys.** ⌃C in the message box on a Mac, and Ctrl+C elsewhere while nothing is selected there, since Ctrl+C copies a selection; Esc never interrupts, and holding the key presses once.
   Interrupt your first mate (`firstmate.interrupt`, `docs/keyboard.md`) does the same from command search and says when the first mate is not working.
   Both work from the turn's start, before the button shows.
 - **The quiet line.**

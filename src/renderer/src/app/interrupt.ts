@@ -41,7 +41,11 @@ export function isInterruptKey(
   );
 }
 
-/** Runs the message box's ⌃C while a turn runs; true when the key was spent on it. */
+/**
+ * Runs the message box's ⌃C while a turn runs; true when the key was spent on
+ * it. A held key's repeats are spent and press nothing: the next turn can
+ * start under them, and one press ends one turn.
+ */
 export function interruptFromField(
   event: React.KeyboardEvent,
   field: HTMLTextAreaElement,
@@ -50,6 +54,6 @@ export function interruptFromField(
   if (!isInterruptKey(event.nativeEvent, field)) return false;
   event.preventDefault();
   event.stopPropagation();
-  pressInterrupt();
+  if (!event.nativeEvent.repeat) pressInterrupt();
   return true;
 }
