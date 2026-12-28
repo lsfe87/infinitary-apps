@@ -279,9 +279,9 @@ type ShellCore = {
   markFirstTurn: () => void;
   /** Read the last turn from the core; a message seen sent meanwhile is newer and wins. */
   loadLastTurn: () => Promise<void>;
-  /** Ask the home whether the first mate works now; a push heard meanwhile is newer. */
   /** Reads the rounds again after Try again took a message's Interrupted mark away. */
   loadTriedAgain: () => Promise<void>;
+  /** Ask the home whether the first mate works now; a push heard meanwhile is newer. */
   loadFirstmateBusy: () => Promise<void>;
   applyFirstmateTurn: (turn: FirstmateTurnView | null) => void;
   /** Read the strip's page of the conversation again; a message sent meanwhile reads it once more. */

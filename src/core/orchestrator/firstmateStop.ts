@@ -176,7 +176,11 @@ export class FirstmateStop {
     this.host.drain();
   }
 
-  /** The turn, or the opening, holds a message of the person's. */
+  /**
+   * The turn holds a message of the person's or, while a conversation opens, a
+   * client still holds one. A message that only waits for the opening does not
+   * count: its control comes after `INTERRUPT_OFFER_MS`.
+   */
   private onMessage(): boolean {
     const { turn, steers } = this.host;
     return this.host.running()
