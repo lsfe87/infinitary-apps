@@ -64,10 +64,17 @@
   async function recorded(source) {
     const recorder = new MediaRecorder(source);
     let size = 0;
-    recorder.ondataavailable = (event) => { size += event.data.size; };
-    // One piece, at the end: WebKit gives an empty recording when it is stopped as a timed piece falls due.
+    const began = performance.now();
     recorder.start();
-    await wait(1200);
+    // Chromium writes nothing until its encoder has given a first sound and a first picture, which takes a slow device
+    // longer than any one wait. Each piece is read before the stop: WebKit gives an empty recording when one is still due.
+    while (size <= 1000 && performance.now() - began < 20_000) {
+      await wait(200);
+      await new Promise((resolve) => {
+        recorder.ondataavailable = (event) => { size += event.data.size; resolve(); };
+        recorder.requestData();
+      });
+    }
     await new Promise((resolve) => { recorder.onstop = resolve; recorder.stop(); });
     return size > 1000 ? "recorded" : "empty";
   }
