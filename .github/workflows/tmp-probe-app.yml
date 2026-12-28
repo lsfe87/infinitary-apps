@@ -1,0 +1,24 @@
+name: probe windows app side
+on:
+  push:
+    branches: [tmp/probe-windows-app]
+permissions:
+  contents: read
+jobs:
+  code:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy: { fail-fast: false, matrix: { include: [{part: types},{part: lint},{part: new},{part: tests, shard: 1},{part: tests, shard: 2},{part: tests, shard: 3}] } }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: { persist-credentials: false, fetch-depth: 50 }
+      - uses: ./.github/actions/pnpm
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: { node-version: 24, cache: pnpm }
+      - uses: ./.github/actions/node-headers
+      - run: pnpm install --frozen-lockfile
+        env:
+          NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      - run: sh probe/app-${{ matrix.part }}.sh
+        env: { SHARD: "${{ matrix.shard }}" }

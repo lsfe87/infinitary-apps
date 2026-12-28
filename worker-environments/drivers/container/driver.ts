@@ -17,7 +17,14 @@ import {
 } from "../../lib/protocol.ts";
 import type { Handlers } from "../../lib/serve.ts";
 import { type Ledger, nameOf } from "./ledger.ts";
-import type { Found, Mount, NewContainer, Runtime, RuntimeHost } from "./runtimes.ts";
+import {
+  alive,
+  type Found,
+  type Mount,
+  type NewContainer,
+  type Runtime,
+  type RuntimeHost,
+} from "./runtimes.ts";
 
 export const DRIVER_VERSION = "0.1.0";
 
@@ -38,7 +45,7 @@ const REMOVAL_LOOKS = 100;
 const KEEPER = `
 trap 'exit 0' TERM INT
 trap 'end=$(($(date +%s) + $1))' USR1
-end=$(($(date +%s) + $1))
+end=$(($(date +%s) + $1 + $2))
 while [ "$1" = 0 ] || [ "$(date +%s)" -lt "$end" ]; do
   left=$((end - $(date +%s)))
   { [ "$1" = 0 ] || [ "$left" -gt 30 ]; } && left=30
@@ -46,6 +53,9 @@ while [ "$1" = 0 ] || [ "$(date +%s)" -lt "$end" ]; do
   wait $!
 done
 `;
+
+/** Getting ready takes from the lease only after this long, so that a create nobody finished ends too. */
+const READYING_SECONDS = 900;
 
 /**
  * Makes the workspace folder. With no network a runtime leaves the container's
@@ -133,6 +143,7 @@ export class ContainerDriver {
   }
 
   #facts(host: RuntimeHost): DriverFacts {
+    const { shares = true } = this.#runtime;
     return {
       protocolVersion: PROTOCOL_VERSION,
       driver: { name: this.#runtime.name, version: DRIVER_VERSION },
@@ -142,9 +153,9 @@ export class ContainerDriver {
       capabilities: {
         base: ["image"],
         exec: { liveInput: true },
-        workspace: ["shared", "inside"],
-        folders: true,
-        egress: ["none", "open"],
+        workspace: shares ? ["shared", "inside"] : ["inside"],
+        folders: shares,
+        egress: host.hasNetwork === false ? ["none"] : ["none", "open"],
         lease: "environment",
         paid: false,
         setup: true,
@@ -208,7 +219,7 @@ export class ContainerDriver {
       env: { WORKENV_WORKSPACE: want.workspace.path },
       labels: { [OWNER]: encoded(facts.owner), [FACTS]: encoded(JSON.stringify(facts)) },
       script: KEEPER,
-      args: [String(spec.lease?.seconds ?? 0)],
+      args: [String(spec.lease?.seconds ?? 0), String(READYING_SECONDS)],
     };
 
     const claim = { id, owner: facts.owner, digest: facts.specDigest };
@@ -278,7 +289,7 @@ export class ContainerDriver {
   }
 
   async #prepare(
-    { id, workspace }: Facts,
+    { id, workspace, leaseSeconds }: Facts,
     { handle }: Found,
     spec: EnvironmentSpec,
     shares: readonly Share[],
@@ -294,6 +305,8 @@ export class ContainerDriver {
       await this.#runAsPerson(id, handle, workspace.mode === "inside" ? workspace.path : "");
     }
     if (spec.setup?.length) await this.#setup(id, handle, workspace.path, spec.setup);
+    // Getting here can take longer than the whole lease, which is none of the orchestrator's time.
+    if (leaseSeconds) await this.#leaseAnew(id, handle, leaseSeconds);
     await this.#ledger.mark(id, "ready");
   }
 
@@ -444,6 +457,7 @@ export class ContainerDriver {
       await this.#runtime.start(found.handle);
       // A runtime can write the hosts file anew at each start.
       await this.#firstCommand(found.handle, facts.workspace.path);
+      if (facts.leaseSeconds) await this.#leaseAnew(id, found.handle, facts.leaseSeconds);
     } catch (error) {
       await this.#refuseDestroyed(id);
       throw error;
@@ -463,24 +477,19 @@ export class ContainerDriver {
     await this.#refuseDestroyed(id);
     const { found, facts } = await this.#owned(id, owner);
     if (!facts.leaseSeconds) throw refused("id", "this environment has no lease");
-    const end = after(facts.leaseSeconds);
-    const { code } = await this.#runtime.run(found.handle, "kill -USR1 1");
+    await this.#leaseAnew(id, found.handle, facts.leaseSeconds);
+    return this.get(id);
+  }
+
+  async #leaseAnew(id: string, handle: string, seconds: number): Promise<void> {
+    const end = after(seconds);
+    const { code } = await this.#runtime.run(handle, "kill -USR1 1", [], true);
     if (code !== 0) throw refused("id", "this environment has stopped");
     await this.#ledger.setLeaseEnd(id, end);
-    return this.get(id);
   }
 }
 
 const after = (seconds: number) => new Date(Date.now() + seconds * 1000).toISOString();
-
-function alive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
-  }
-}
 
 async function refuseUnshareable({ field, source, path }: Share): Promise<void> {
   const folder = isAbsolute(source) && (await stat(source).catch(() => undefined))?.isDirectory();

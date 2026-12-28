@@ -12,7 +12,7 @@ import { HOST, MemoryComputer } from "./memoryRuntime";
  * field a driver cannot honor is refused by its name, and never weakened.
  *
  * A bounded check on the real driver: every combination of the values below,
- * on four kinds of runtime. Whether each value can be honored is typed here,
+ * on five kinds of runtime. Whether each value can be honored is typed here,
  * beside the value, from the standard's text.
  */
 
@@ -23,6 +23,7 @@ type Kind = {
   name: string;
   isolation: Runtime["isolation"];
   wholeCpus: boolean;
+  shares?: false;
   host?: Partial<RuntimeHost>;
 };
 const KINDS: Kind[] = [
@@ -39,6 +40,14 @@ const KINDS: Kind[] = [
     isolation: "container",
     wholeCpus: false,
     host: { limitsMemory: false },
+  },
+  // Hyper-V, on a PC that has no switch for its machines (drivers/windows/hyperv.ts).
+  {
+    name: "nothing of the computer's own",
+    isolation: "vm",
+    wholeCpus: true,
+    shares: false,
+    host: { hasNetwork: false },
   },
 ];
 
@@ -73,7 +82,10 @@ const FIELDS: Value[][] = [
   [
     { spec: {} },
     { spec: { network: { egress: "none" } } },
-    { spec: { network: { egress: "open" } } },
+    {
+      spec: { network: { egress: "open" } },
+      refused: ({ host }) => (host?.hasNetwork === false ? "network.egress" : undefined),
+    },
     { spec: { network: { egress: { allow: ["example.com"] } } }, refused: "network.egress" },
   ],
   [
@@ -87,19 +99,28 @@ const FIELDS: Value[][] = [
   [
     { spec: {} },
     { spec: { workspace: { mode: "inside", path: "/work" } } },
-    { spec: { workspace: { mode: "shared", path: "/work", source: folder } } },
-    { spec: { workspace: { mode: "shared", path: "/work" } }, refused: "workspace.source" },
+    {
+      spec: { workspace: { mode: "shared", path: "/work", source: folder } },
+      refused: ({ shares }) => (shares === false ? "workspace.mode" : undefined),
+    },
+    {
+      spec: { workspace: { mode: "shared", path: "/work" } },
+      refused: ({ shares }) => (shares === false ? "workspace.mode" : "workspace.source"),
+    },
     {
       spec: { workspace: { mode: "shared", path: "/work", source: join(folder, "absent") } },
-      refused: "workspace.source",
+      refused: ({ shares }) => (shares === false ? "workspace.mode" : "workspace.source"),
     },
   ],
   [
     { spec: {} },
-    { spec: { folders: [{ path: "/more", source: folder }] } },
+    {
+      spec: { folders: [{ path: "/more", source: folder }] },
+      refused: ({ shares }) => (shares === false ? "folders" : undefined),
+    },
     {
       spec: { folders: [{ path: "/more", source: join(folder, "absent") }] },
-      refused: "folders.0.source",
+      refused: ({ shares }) => (shares === false ? "folders" : "folders.0.source"),
     },
   ],
   [{ spec: {} }, { spec: { lease: { seconds: 600 } } }],

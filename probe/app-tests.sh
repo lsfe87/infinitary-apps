@@ -1,0 +1,1 @@
+pnpm exec vitest run --shard=$SHARD/3 src/core/environments src/core/placed src/core/pi src/core/secrets src/core/axi src/core/workspace src/core/browser/pageStarts.test.ts src/core/tasks src/renderer/src/settings src/shared src/core/dispatcher src/core/helper 2>&1 | sed "s/\x1b\[[0-9;]*m//g" | grep -v "✓" | tail -300

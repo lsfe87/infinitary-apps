@@ -1,16 +1,28 @@
-import type { ContainerRuntime } from "@shared/runsIn";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { type ContainerRuntime, isWindowsRuntime } from "@shared/runsIn";
 import { ContainerDriver } from "../../../worker-environments/drivers/container/driver.ts";
 import { FileLedger, ledgerFolder } from "../../../worker-environments/drivers/container/ledger.ts";
-import { RUNTIMES } from "../../../worker-environments/drivers/container/runtimes.ts";
+import {
+  type EngineName,
+  RUNTIMES,
+  type Runtime,
+} from "../../../worker-environments/drivers/container/runtimes.ts";
+import { WindowsExec } from "../../../worker-environments/drivers/windows/exec.ts";
+import {
+  WINDOWS_RUNTIMES,
+  type WindowsRuntimeName,
+} from "../../../worker-environments/drivers/windows/runtimes.ts";
 import { hostEnv } from "../hostEnv";
-import { type Connection, DriverHost } from "./driverHost";
+import { type Connection, DriverHost, type DriverHostOptions } from "./driverHost";
+import { enterScript, windowsEnterScript } from "./enterScript";
 
 export type ContainerHostOptions = {
   runtime: ContainerRuntime;
   /** Where the driver keeps its record of each id, shared by its two faces. */
   stateDir: string;
-  /** The exec face's script, outside the app's archive so that a shell can read it. */
-  execScript: string;
+  /** The `drivers` folder of the standard, outside the app's archive so that a shell can read it. */
+  driversDir: string;
   owner: string;
   log?: (line: string) => void;
 };
@@ -28,19 +40,66 @@ export function inProcess(driver: ContainerDriver): Connection {
   };
 }
 
+/** The runtime itself, for a question of how it is that makes and keeps nothing. */
+export const runtimeOf = (runtime: ContainerRuntime, folder: string): Runtime =>
+  isWindowsRuntime(runtime)
+    ? WINDOWS_RUNTIMES[runtime](folder, () => hostEnv())
+    : RUNTIMES[runtime as EngineName](() => hostEnv());
+
+/** The exec face's script for a container engine. */
+const engineExecScript = (driversDir: string) => join(driversDir, "container", "exec.sh");
+
+type Kept = Pick<ContainerHostOptions, "runtime" | "stateDir" | "driversDir">;
+
+const recordIn = ({ runtime, stateDir }: Kept) =>
+  ledgerFolder(runtime, { WORKENV_DRIVER_STATE: stateDir });
+
+function windowsRuntime(kept: Kept & { runtime: WindowsRuntimeName }) {
+  const guest = pathToFileURL(join(kept.driversDir, "windows", "guest/"));
+  return WINDOWS_RUNTIMES[kept.runtime](recordIn(kept), () => hostEnv(), guest);
+}
+
+const isWindows = (kept: Kept): kept is Kept & { runtime: WindowsRuntimeName } =>
+  isWindowsRuntime(kept.runtime);
+
+/** The text of the file that runs a command in one environment, in place of `bash` (`enterScript.ts`). */
+export async function enterText(
+  kept: Kept,
+  id: string,
+  parameters: readonly string[],
+): Promise<string> {
+  const ledger = recordIn(kept);
+  if (isWindows(kept)) {
+    const face = new WindowsExec(windowsRuntime(kept), new FileLedger(ledger));
+    return windowsEnterScript(await face.open(id), parameters);
+  }
+  const execScript = engineExecScript(kept.driversDir);
+  return enterScript({ execScript, runtime: kept.runtime, ledger, id, parameters });
+}
+
 /**
  * The container driver behind the same host as any other. Its serve face runs
- * in this process, since the packaged app can start no Node program, and its
- * exec face is the shell script the driver itself uses.
+ * in this process, since the packaged app can start no Node program. Its exec
+ * face is the shell script the driver itself uses, or for a runtime of Windows,
+ * which has no such shell, the face that is called.
  */
 export function containerHost(options: ContainerHostOptions): DriverHost {
-  const folder = ledgerFolder(options.runtime, { WORKENV_DRIVER_STATE: options.stateDir });
-  const driver = new ContainerDriver(
-    RUNTIMES[options.runtime](() => hostEnv()),
-    new FileLedger(folder),
-  );
+  const folder = recordIn(options);
+  const ledger = new FileLedger(folder);
+  let made: Runtime;
+  let face: DriverHostOptions["driver"];
+  if (isWindows(options)) {
+    const windows = windowsRuntime(options);
+    made = windows;
+    face = new WindowsExec(windows, ledger);
+  } else {
+    const { runtime, driversDir } = options;
+    made = runtimeOf(runtime, folder);
+    face = { command: "/bin/sh", args: [engineExecScript(driversDir), runtime, folder] };
+  }
+  const driver = new ContainerDriver(made, ledger);
   return new DriverHost({
-    driver: { command: "/bin/sh", args: [options.execScript, options.runtime, folder] },
+    driver: face,
     owner: options.owner,
     ...(options.log ? { log: options.log } : {}),
     connect: () => inProcess(driver),

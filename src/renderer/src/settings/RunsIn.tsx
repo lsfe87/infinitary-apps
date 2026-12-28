@@ -2,11 +2,12 @@ import * as m from "@shared/i18n/messages.generated";
 import { AUTOMATIC_COMPUTER } from "@shared/placement";
 import { type RepoView, runsHereOnly } from "@shared/repos";
 import {
-  CONTAINER_RUNTIMES,
+  CONTAINER_APPS,
   type ContainerRuntime,
   type RunsIn,
   type RuntimeFact,
   runsInSchema,
+  WINDOWS_RUNTIMES,
 } from "@shared/runsIn";
 import { containerAppMark, runsInLabel } from "@shared/runsInWords";
 import type { DeviceSignIns } from "@shared/signIns";
@@ -33,10 +34,10 @@ export function useContainerApps(computer: string | null | undefined): RuntimeFa
   useEffect(() => {
     if (computer === undefined) return;
     let live = true;
-    window.infinitary.devices.containerApps(computer).then(
+    window.infinitary.devices.runtimes(computer).then(
       (apps) => live && setSaid({ computer, apps }),
-      // A home from before this read refuses it, and its options stay unmarked.
-      () => live && setSaid({ computer, apps: null }),
+      // A home from before this read refuses it, and can hold no choice of a Windows runtime.
+      () => live && setSaid({ computer, apps: [] }),
     );
     return () => {
       live = false;
@@ -63,7 +64,8 @@ export function ProjectRunsIn({
 /**
  * A project's Runs in (design skill `components/devices/RunsIn`;
  * docs/worker-environments.md, "In the app"): whether its next task's
- * commands run in a working copy on the computer or in a local container. A
+ * commands run in a working copy on the computer, in a local container, or on
+ * a Windows PC in a Linux of its own. A
  * value this build does not know stays shown, as an option of its own.
  */
 export function RunsInControl({
@@ -77,11 +79,22 @@ export function RunsInControl({
 }) {
   const chosen = repo.runsIn ?? null;
   const unknown = chosen !== null && !runsInSchema.safeParse(chosen).success;
-  const option = (runtime: ContainerRuntime) => {
-    const fact = apps?.find((each) => each.runtime === runtime);
-    const mark = fact ? containerAppMark(fact.state) : "";
-    return `${runsInLabel(runtime)}${mark && ` · ${mark}`}`;
-  };
+  const factOf = (runtime: ContainerRuntime) => apps?.find((each) => each.runtime === runtime);
+  const options = (runtimes: readonly ContainerRuntime[]) =>
+    runtimes.map((runtime) => {
+      const fact = factOf(runtime);
+      const mark = fact ? containerAppMark(fact) : "";
+      return (
+        <option key={runtime} value={runtime}>
+          {`${runsInLabel(runtime)}${mark && ` · ${mark}`}`}
+        </option>
+      );
+    });
+  // A Mac or a Linux computer can never have these, so its list leaves them out.
+  const onWindows = WINDOWS_RUNTIMES.filter(
+    (runtime) =>
+      runtime === chosen || !apps || (factOf(runtime)?.state ?? "unsupported") !== "unsupported",
+  );
   return (
     <select
       aria-label={m.settingsProjectsRunsIn()}
@@ -90,13 +103,10 @@ export function RunsInControl({
       onChange={(event) => onChoose(runsInSchema.parse(event.target.value || null))}
     >
       <option value="">{runsInLabel(null)}</option>
-      <optgroup label={m.settingsProjectsRunsInContainer()}>
-        {CONTAINER_RUNTIMES.map((runtime) => (
-          <option key={runtime} value={runtime}>
-            {option(runtime)}
-          </option>
-        ))}
-      </optgroup>
+      <optgroup label={m.settingsProjectsRunsInContainer()}>{options(CONTAINER_APPS)}</optgroup>
+      {onWindows.length > 0 && (
+        <optgroup label={m.settingsProjectsRunsInWindows()}>{options(onWindows)}</optgroup>
+      )}
       {unknown && (
         <option value={chosen} disabled>
           {runsInLabel(chosen)}
