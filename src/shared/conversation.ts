@@ -9,8 +9,8 @@ import { throughSchema } from "./through";
  * and what came back, newest first. A round is one act of the captain's - a
  * message to the first mate, a press of a card's own button, or a line typed
  * under a card - with what answered it. A choice a card's script made, a
- * card put aside or taken down, and anything an agent did alone are not
- * rounds.
+ * card put aside or taken down, an interrupt of the first mate from its quiet
+ * card, and anything an agent did alone are not rounds.
  */
 
 /** How many rounds a page holds unless it asks for fewer. */

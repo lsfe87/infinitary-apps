@@ -119,6 +119,32 @@ describe("the conversation's read", () => {
     expect(page.rounds[0]).toMatchObject({ card: { presentation: "note" } });
   });
 
+  // Intent: the captain's pick, the interrupted message "waits, marked
+  // Interrupted, with Try again beside it", wherever Interrupt is pressed: a
+  // round for the press would take the message's place above the message box.
+  it("keeps the interrupted message newest when Interrupt was pressed on the quiet card", () => {
+    const { db, cards, tasks, message, tick } = fixture();
+    message("ask-1", "Which tasks wait on the release?");
+    tick();
+    cards.hostCards.addFirstmateQuietCard("<p>No word for 21 minutes.</p>", "turn-1");
+    tick();
+    const [interrupt] = cards.get("card-fm-quiet")?.actions ?? [];
+    cards.resolve(cards.get("card-fm-quiet") as Card, "interrupt", interrupt?.id ?? "");
+    tasks.capture.setAskReply("ask-1", { text: "Interrupted", interrupted: true });
+
+    expect(cards.has("card-fm-quiet")).toBe(false);
+    expect(readConversation(db, { limit: 1 })).toMatchObject({
+      rounds: [
+        {
+          kind: "message",
+          you: "Which tasks wait on the release?",
+          reply: { interrupted: true },
+        },
+      ],
+      more: false,
+    });
+  });
+
   // INF-15545: what a call's voice pressed or said under a card draws with the voice mark, like a message said on a call.
   it("marks a press and a line under a card that a call's voice made as spoken", () => {
     const { db, cards, crewCard, tick } = fixture();

@@ -161,7 +161,7 @@ A round is one thing the captain did and what came back: a message and the reply
   A press of a button draws Chose “…” in the filled bubble, matching the conversation (INF-9586's plan, option A); a line typed under a card draws in the same filled bubble.
   A line typed under the first mate's own card is also a message: its row keeps the reply line under it.
   On a card round the card's name is the round's button: it opens the conversation at that round like the rest of the row, takes the reply line's label on rest, and lights with its round, never on its own; in a message round that names a card the name is plain text.
-  Putting a card aside, a card taken down, and a choice its author or its script made are not rounds, as in the conversation.
+  Putting a card aside, a card taken down, a choice its author or its script made and Interrupt on the quiet card are not rounds, as in the conversation.
   The strip reads the conversation's newest rounds (`inf:conversation:thread`,
   the newest 12,
   since a call's turn may hold several) again whenever a message,
@@ -284,6 +284,7 @@ A round is one thing the captain did and what came back: a message and the reply
   Everything draws only the rounds near the card's visible box, however many pages were read ([`docs/renderer.md`](renderer.md), "Long lists"); a round pressed on the strip that is not drawn yet is scrolled to, drawn, then centred and outlined.
   Everything keeps the reader at its newest round as rounds arrive and grow only while they stand there: a scroll up of any length, such as a trackpad's slow stroke, leaves them where it stopped, and scrolling back to the newest round follows again.
   A round is a `captain_asks` row, a `card_observations` action whose actor is the captain, or a `card_messages` line of the captain's; a choice a card's own script made, a card put aside or taken down, and anything an agent did alone are not rounds.
+  Interrupt on the quiet card is none either, as from the message box, so the message it interrupted stays the newest round with Try again.
   A line typed under the first mate's own card is saved both as a message and as a card line that message names (`typed_card_id`, `typed_line`), and it draws once, as a line under that card; one saved before that link existed draws twice.
   A card deleted with its task takes its tile rounds with it, and a message typed under a card now gone draws as a plain message.
   A home that cannot answer the read shows the two rounds the strip holds and says only those could be read.
