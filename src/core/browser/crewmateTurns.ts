@@ -118,6 +118,6 @@ export class CrewmateTurns {
 
   /** The browser a stopped command was using is gone: it is answered without waiting for its page. */
   release(taskId: string): void {
-    for (const turn of this.held.get(taskId) ?? []) if (turn.stopped()) turn.cut();
+    for (const turn of this.held.get(taskId) ?? []) if (turn.stopped()) turn.stopped();
   }
 }

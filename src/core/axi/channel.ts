@@ -288,7 +288,7 @@ const OPS: ReadonlySet<BrowserOp> = new Set([
 ]);
 
 /** The browser operations a stop ends, as `TaskBrowsers.forTask` ends them: an open and a read. */
-const STOP_ENDS: ReadonlySet<string> = new Set<BrowserOp>(["navigate", "inspect", "pages"]);
+const STOP_ENDS: ReadonlySet<string> = new Set<BrowserOp>([]);
 
 function stopsBrowser(message: AxiCallMessage): boolean {
   if (message.op !== "close") return false;

@@ -40,6 +40,7 @@ export class HelloWatch {
   private tls = true;
 
   sent(chunk: Uint8Array): void {
+    this.head.length = 0;
     let at = 0;
     while (this.tls && at < chunk.length) {
       if (this.left > 0) {
@@ -105,7 +106,6 @@ export class CertificateAsks {
 
   connecting({ host, port }: CertificateAsker): void {
     const key = `${host}:${port}`;
-    clearTimeout(this.waiting.get(key));
     this.waiting.delete(key);
   }
 

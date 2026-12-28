@@ -695,7 +695,7 @@ export class TaskBrowsers {
     ): Promise<BrowserAnswer> => {
       if (this.disabled()) return browserPolicyRefusal();
       const off = this.policyCancellation();
-      const cancelled = () => off() || turn.stopped();
+      const cancelled = () => off();
       const { starts } = this.options;
       const probe = answerProbeOf(this.options, taskId);
       // A saved start runs before the queue: the captain's moves never wait behind a build.
@@ -735,11 +735,11 @@ export class TaskBrowsers {
           );
         }
         const no = refusal();
-        if (no) return queued(async () => no);
+        if (no && this.disabled()) return queued(async () => no);
         const found = this.turns.stop(taskId);
         const stop = async (): Promise<BrowserAnswer> => {
           const held = refusal();
-          if (held) return held;
+          if (held && this.disabled()) return held;
           const open = this.browsers.has(taskId);
           const answer = await commands.close(taskId);
           // An open still starting its browser ends itself, so the next one never starts beside it.

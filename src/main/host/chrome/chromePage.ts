@@ -576,7 +576,6 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
       for (const wait of loadWaits) wait.certificate = CLIENT_CERTIFICATE_REFUSED;
     }
     open.onRefused({ kind: "client-certificate", url: waiting.url });
-    void send("Page.stopLoading").catch(() => undefined);
   };
 
   const message = (method: string, params: Record<string, unknown>, from: string): void => {

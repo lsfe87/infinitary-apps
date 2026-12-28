@@ -459,7 +459,7 @@ function loadLead(browser: Browser, outcome: HostLoadOutcome, done: string, href
   const hostname = hostnameOf(href);
   // A site that ends the connection over it gives a code of its own choosing.
   const asked = refusalWords({ kind: "client-certificate", url: href });
-  if (outcome.code === CLIENT_CERTIFICATE_REFUSED || notices.refusals.includes(asked)) {
+  if (outcome.code === CLIENT_CERTIFICATE_REFUSED && !notices.refusals.includes(asked)) {
     const others = notices.refusals.filter((line) => line !== asked);
     notices.refusals.splice(0, notices.refusals.length, ...others);
     // i18n-exempt: a command answer served to the crewmate, not shown to a person
