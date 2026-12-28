@@ -5,7 +5,7 @@ The app now keeps what was entered on an ended card until the captain sends it o
 
 What every author is now told:
 
-- `close_card`: to ask its question again, revise the card under its id instead; a revision keeps whatever was entered on it, and a withdrawal carries none of it to a new card.
+- `close_card`: to ask again, revise it under its id; only a revision keeps what was entered, so a withdrawal carries none of it to a new card.
 
 The line is the same for every card and author.
 Nothing an agent reads says whether anything was entered: `close_card` answers the same either way.
@@ -13,5 +13,5 @@ Nothing an agent reads says whether anything was entered: `close_card` answers t
 Considered and declined by the captain in the plan: a warning to the author before a withdrawal.
 
 Home: `close_card`'s description, for the first mate and every crewmate.
-The first mate's fixed context grows by about forty tokens.
+The first mate's fixed context grows by about twenty tokens.
 No served sentence is removed or altered.

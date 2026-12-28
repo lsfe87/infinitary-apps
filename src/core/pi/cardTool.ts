@@ -106,7 +106,7 @@ export function closeCardToolDescription(): string {
     "Never withdraw a note emitted as this turn's answer.",
     "Close a decision only when the choice no longer applies, as obsolete, never to answer for the captain.",
     // i18n-exempt: served only to a model, never shown
-    "To ask its question again, revise the card under its id instead: a revision keeps whatever was entered on it, and a withdrawal carries none of it to a new card.",
+    "To ask again, revise it under its id: only a revision keeps what was entered.",
     // Someone else's card is said by close_card's own refusal, which names
     // revising it or replying on it (docs/card-threads.md, "Shared cards").
   ].join(" ");
