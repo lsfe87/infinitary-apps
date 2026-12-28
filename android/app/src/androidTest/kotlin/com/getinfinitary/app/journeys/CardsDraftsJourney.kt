@@ -180,6 +180,8 @@ class CardsDraftsJourney : Journey() {
             assertTrue("The withdrawn card is not put aside: $place", place.getBoolean("aside"))
             home("draft-forward")
             requireVisible(By.res("card-title").text(title), "the withdrawn card brought back", REACH_MS)
+            // The body is built again and draws after the title, pushing the foot down: a control found before then leaves the view.
+            waitForShownBodyRevealed()
             CardNodes.reveal(device) { CardNodes.bounds(instrumentation, "card-send-answers") }
             assertEquals("1 pick not sent. Close deletes it.", requireVisible(By.res("card-unsent-picks"), "the count of the card brought back").text)
             replyReads(typed, "The withdrawn card's field lost its words once put aside")
