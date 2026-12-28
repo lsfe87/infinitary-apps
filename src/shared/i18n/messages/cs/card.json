@@ -397,6 +397,7 @@
   "cardEndedPutOffEventLine": "Odloženo vaší odpovědí do události ze služby {source}. Pak se vrátí.",
   "cardEndedPutOffTimeLine": "Odloženo vaší odpovědí do {time}. Pak se vrátí.",
   "cardEndedPutOffWordLine": "Odloženo vaší odpovědí, dokud neřeknete. Váš první důstojník ji vrátí, až o to požádáte.",
+  "cardEndedSendAnswers": "Odeslat mé odpovědi",
   "cardEndedSettledLine": "Vyřešeno vaší odpovědí: {reason}. Nic na této kartě na vás nečeká.",
   "cardEndedTaskCarriedOn": "Úkol {task} převzal úkol {other} dřív, než jste odpověděli, takže se nic z této karty neprovedlo.",
   "cardEndedTaskClosed": "Úkol {task} se uzavřel dřív, než jste odpověděli, takže se nic z této karty neprovedlo.",
@@ -406,6 +407,13 @@
   "cardEndedTaskMerged": "Úkol {task} byl sloučen dřív, než jste odpověděli, takže se nic z této karty neprovedlo.",
   "cardEndedTaskReleased": "Úkol {task} byl vydán dřív, než jste odpověděli, takže se nic z této karty neprovedlo.",
   "cardEndedTaskSentence": "{line} Váš první důstojník: „{sentence}“",
+  "cardEndedUnsentPicks": {
+    "plural": "count",
+    "one": "{count} volba neodeslána. Zavřením se smaže.",
+    "few": "{count} volby neodeslány. Zavřením se smažou.",
+    "many": "{count} volby neodesláno. Zavřením se smažou.",
+    "other": "{count} voleb neodesláno. Zavřením se smažou."
+  },
   "cardFileInChange": "ve změně",
   "cardFileInFolder": "uloženo ve složce {folder}",
   "cardFileLabel": "Soubor",

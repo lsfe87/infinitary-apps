@@ -397,6 +397,7 @@
   "cardEndedPutOffEventLine": "Отложено вашим ответом до события из {source}. Тогда карточка вернётся.",
   "cardEndedPutOffTimeLine": "Отложено вашим ответом до {time}. Тогда карточка вернётся.",
   "cardEndedPutOffWordLine": "Отложено вашим ответом до вашего слова. Старпом вернёт карточку, когда попросите.",
+  "cardEndedSendAnswers": "Отправить мои ответы",
   "cardEndedSettledLine": "Решено вашим ответом: {reason}. Здесь вас ничего не ждёт.",
   "cardEndedTaskCarriedOn": "Задача {task} продолжена в задаче {other} до вашего ответа, поэтому здесь ничего не сделано.",
   "cardEndedTaskClosed": "Задача {task} закрыта до вашего ответа, поэтому здесь ничего не сделано.",
@@ -406,6 +407,13 @@
   "cardEndedTaskMerged": "Задача {task} слита до вашего ответа, поэтому здесь ничего не сделано.",
   "cardEndedTaskReleased": "Задача {task} вошла в релиз до вашего ответа, поэтому здесь ничего не сделано.",
   "cardEndedTaskSentence": "{line} Ваш старпом: «{sentence}»",
+  "cardEndedUnsentPicks": {
+    "plural": "count",
+    "one": "{count} вариант не отправлен. При закрытии он удалится.",
+    "few": "{count} варианта не отправлены. При закрытии они удалятся.",
+    "many": "{count} вариантов не отправлено. При закрытии они удалятся.",
+    "other": "{count} варианта не отправлены. При закрытии они удалятся."
+  },
   "cardFileInChange": "в изменении",
   "cardFileInFolder": "сохранён в папке {folder}",
   "cardFileLabel": "Файл",

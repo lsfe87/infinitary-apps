@@ -68,13 +68,18 @@ function draftOf(cardId: string, lifecycle: string | null, rows: readonly Row[])
 /** What the captain entered in these parts and has not sent. */
 type Unsent = { picks: number; field: boolean };
 
+const holdsPick = (answer: FrameAnswer) =>
+  answer.changed || answer.values.length > 0 || answer.written !== undefined;
+
 const sameAnswer = (a: FrameAnswer, b: FrameAnswer) =>
   JSON.stringify([a.values, a.written]) === JSON.stringify([b.values, b.written]);
 
 /**
  * The one rule of what is unsent: the app's own untouched picks are not the
  * captain's, and a pick counts while it differs from the answer they last
- * sent to that question, or, for one never sent, from what the author wrote.
+ * sent to that question, or, for one never sent, while it holds a pick or
+ * changes what the author wrote: the option the card recommends reads as
+ * unchanged, though the captain picked it, and a pick taken back holds none.
  * A skipped question sent the card's own Default, never a pick of theirs.
  */
 function unsentIn(rows: readonly Row[], sent: ReadonlyMap<string, FrameAnswer>): Unsent {
@@ -89,7 +94,7 @@ function unsentIn(rows: readonly Row[], sent: ReadonlyMap<string, FrameAnswer>):
       const answer = value as FrameAnswer;
       if (answer.skipped || values.get(APP + answer.name) === row.value_json) continue;
       const before = sent.get(answer.name);
-      if (before && !before.skipped ? !sameAnswer(answer, before) : answer.changed) picks += 1;
+      if (before && !before.skipped ? !sameAnswer(answer, before) : holdsPick(answer)) picks += 1;
     }
   }
   return { picks, field };

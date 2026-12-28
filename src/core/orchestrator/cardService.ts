@@ -528,8 +528,7 @@ export class CardService {
     // captain who had seen it, ended, with one Close, as `close` keeps one
     // (INF-3071).
     let observation: string | undefined;
-    const shown = ends ? this.snapshot().find((entry) => entry.id === card.id) : undefined;
-    const draft = ends ? this.ended.leaving(card.id) : undefined;
+    const left = ends ? this.ended.leaving(card.id) : undefined;
     let kept: Card | undefined;
     // Only a mark that ends the card (`ends`) is an ending of the app's own;
     // any other `action` is one the card declared, whatever its spelling.
@@ -546,18 +545,7 @@ export class CardService {
       observation = this.evidence.noteAction(card, action, { closes: true, answers, by, evidence });
       alongside?.();
       if (by === "captain") this.host.captainResponded?.(card, "choice", action);
-      if (ends) {
-        const reason = ends.settled?.reason;
-        kept = this.ended.end(
-          shown,
-          draft,
-          ends.by,
-          reason,
-          this.host.now(),
-          ends.settled !== undefined,
-          ends.putOff,
-        );
-      }
+      if (ends) kept = this.ended.end(left, ends, this.host.now());
     });
     this.drop(card.id);
     if (ends) this.ended.hold(card.id, kept);
@@ -812,15 +800,11 @@ export class CardService {
    * Where a card stands for the captain (`CardPlace`): the one read every
    * agent's card read, `open-work`, the turn rules and `infinitary-axi`
    * serve; one kept only for the captain's unsent entries has none there
-   * (`EndedCards.told`). A row takes the place of the automation card that draws it, as
-   * the last reconcile left the stack (`RunCards.showing`), so it reads as
+   * (`EndedCards.told`). A row takes the place of the
+   * automation card that draws it, as the last reconcile left the stack (`RunCards.showing`), so it reads as
    * the views draw it. Undefined for a card neither open nor ended.
    */
-  place(id: string): CardPlace | undefined {
-    return this.placeAmong(id, this.ended.told);
-  }
-
-  private placeAmong(id: string, ended: Pick<EndedCards, "get">): CardPlace | undefined {
+  place(id: string, ended: Pick<EndedCards, "get"> = this.ended.told): CardPlace | undefined {
     return cardPlaceOf(id, {
       open: (cardId) => this.cards.get(cardId),
       hold: (card) => this.stage.of(card),
@@ -837,7 +821,7 @@ export class CardService {
   places(): CardPlaces {
     const ids = [...this.cards.keys(), ...[...this.ended.values()].map((card) => card.id)];
     const places = [...new Set(ids)].flatMap((id) => {
-      const place = this.placeAmong(id, this.ended);
+      const place = this.place(id, this.ended);
       return place ? [{ id, place }] : [];
     });
     const inside = new Set(
@@ -970,13 +954,12 @@ export class CardService {
       actor.kind === "firstmate" ? this.requiredActions.firstmateCloseRefusal(card) : undefined;
     if (stepRefusal) throw new Error(inSeatCommands(stepRefusal));
     const why = reason?.trim() || "closed";
-    const shown = this.snapshot().find((entry) => entry.id === id);
-    const draft = this.ended.leaving(id);
+    const left = this.ended.leaving(id);
     let observation: string | undefined;
     let kept: Card | undefined;
     this.host.tasks.together(() => {
       this.host.cardStore.resolve(id, why, undefined, { how: "author-withdrawal", by: actor.kind });
-      kept = this.ended.end(shown, draft, actor.kind, reason, this.host.now());
+      kept = this.ended.end(left, { by: actor.kind, reason }, this.host.now());
       observation = this.evidence.noteExit(card, actor.kind, "tool", {
         reason: "author-withdrawal",
         ...(reason?.trim() ? { note: why } : {}),
@@ -1129,8 +1112,6 @@ export class CardService {
    * back first (`appendMessage`).
    */
   setMinimized(cardId: string, aside: boolean): void {
-    // An ended card's corner closes it, so only a card already aside moves, and only back.
-    if (!aside && this.ended.setAside(cardId, false)) return this.flushBroadcast();
     this.saveAside(this.moveTarget(cardId), aside);
   }
 
@@ -1141,6 +1122,8 @@ export class CardService {
    */
   private saveAside(cardId: string, minimized: boolean): void {
     const card = this.cards.get(cardId);
+    // An ended card's corner closes it, so it only ever comes back.
+    if (!card && !minimized) this.ended.bringBack(cardId);
     if (!card || Boolean(card.minimized || this.stage.of(card).aside) === minimized) return;
     this.stage.release(card, "aside");
     if (Boolean(card.minimized) !== minimized) {
@@ -1176,13 +1159,9 @@ export class CardService {
    * put aside. The card is published before any view is asked to focus it.
    */
   showOpenCard(shown: string): void {
-    const ended = this.ended.has(shown);
-    const cardId = ended ? shown : this.moveTarget(shown);
-    if (ended) this.ended.setAside(cardId, false);
-    else {
-      this.releases.shown(cardId);
-      this.saveAside(cardId, false);
-    }
+    const cardId = this.moveTarget(shown);
+    this.releases.shown(cardId);
+    this.saveAside(cardId, false);
     this.push.broadcastSnapshot();
     this.host.broadcastEvent({ type: "open_card_shown", cardId });
   }
@@ -1438,7 +1417,7 @@ export class CardService {
         this.stage.release(card, "shown", "aside");
         continue;
       }
-      const draft = this.ended.leaving(cardId);
+      const { draft } = this.ended.leaving(cardId);
       const kept = this.host.cardStore.transaction(() => {
         this.host.cardStore.resolve(cardId, reason, undefined, { how: "task-retired", by: "host" });
         this.evidence.noteExit(card, "host", "host", { reason: "task-retired", note: reason });

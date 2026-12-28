@@ -469,13 +469,29 @@ export function StackedCard({
   const noteDone = !bare && card.actions.length === 0 ? card.noteDone : undefined;
   const noteWords = noteDone && wordedNoteDone(noteDone);
   const pressNote = useShellStore((s) => s.pressNote);
+  // An ended card keeps what the captain entered until they send or close it
+  // (docs/card-authoring.md, "What you left on a card that ended"). Its count is there only
+  // where the first mate's computer keeps it; words and notes read from this window at once.
+  const unsentPicks = useShellStore((s) => (card.ended ? s.unsentPicks[card.id] : undefined));
+  const wordsWait = useShellStore((s) => (s.replyDrafts[card.id] ?? "").trim() !== "");
+  const sendReply = useShellStore((s) => s.sendReply);
+  const sending = useShellStore((s) => s.sendingReplies[card.id] === true);
+  const sendsAnswers =
+    noteDone !== undefined &&
+    unsentPicks !== undefined &&
+    (unsentPicks > 0 || wordsWait || notesFirst);
+  // Send my answers takes the first key while it shows, and Close the second.
+  const doneAt = sendsAnswers ? 1 : 0;
+  const doneKey = choiceKeys[doneAt];
   // What a press would carry, named once beside the buttons.
   const carriedLine =
     carries && (card.actions.length > 0 || noteDone)
       ? carriedWithChoiceWords({ pictures: pictureCount, files: fileCount, notes: noteCount })
       : null;
+  const unsentLine =
+    sendsAnswers && unsentPicks > 0 ? m.cardEndedUnsentPicks({ count: unsentPicks }) : null;
   // The line at the left, before the choices: the hold's or what goes with them.
-  const footLine = filesFirst || carriedLine !== null;
+  const footLine = filesFirst || carriedLine !== null || unsentLine !== null;
   // Chat ends the choices wherever the card's field is drawn: under the card's
   // own field, or in the thread's slot under its field (INF-924, INF-9039).
   const chat =
@@ -489,8 +505,10 @@ export function StackedCard({
   const withChat = (lastGroup: boolean, buttons: React.ReactNode[]): React.ReactNode[] =>
     lastGroup ? withFooterEnd(buttons, chat) : buttons;
   // The footer's queue group: the stepper, or the answers' count.
+  // On an ended card the picks not sent are the count that matters.
   const queueNode =
     asking &&
+    (stepping || unsentLine === null) &&
     (stepping ? (
       <span
         data-card-footer-queue=""
@@ -673,17 +691,15 @@ export function StackedCard({
           ? [
               <Button
                 key="note-done"
-                variant="primary"
-                data-card-action-default=""
-                data-card-choice={0}
+                variant={sendsAnswers ? "secondary" : "primary"}
+                data-card-action-default={sendsAnswers ? undefined : ""}
+                data-card-choice={doneAt}
                 // `cards.done` presses it, whichever word it carries.
                 data-answer-done-control=""
                 data-note-done={noteDone.closesTask ? "done" : "got-it"}
-                aria-keyshortcuts={
-                  choiceKeys[0]?.keys ? choiceKeys[0]["aria-keyshortcuts"] : undefined
-                }
-                keys={choiceKeys[0]?.keys}
-                data-key-command={choiceKeys[0]?.["data-key-command"]}
+                aria-keyshortcuts={doneKey?.keys ? doneKey["aria-keyshortcuts"] : undefined}
+                keys={doneKey?.keys}
+                data-key-command={doneKey?.["data-key-command"]}
                 pending={pending?.actionId === NOTE_DONE_ACTION_ID}
                 disabled={Boolean(pending)}
                 // The button stays pressable so a press that queues an open note lands
@@ -712,6 +728,33 @@ export function StackedCard({
                 }}
               >
                 {noteWords?.label}
+              </Button>,
+            ]
+          : []),
+        ...(sendsAnswers
+          ? [
+              <Button
+                key="send-answers"
+                variant="primary"
+                data-card-action-default=""
+                data-card-choice={0}
+                data-card-send-answers=""
+                aria-keyshortcuts={
+                  choiceKeys[0]?.keys ? choiceKeys[0]["aria-keyshortcuts"] : undefined
+                }
+                keys={choiceKeys[0]?.keys}
+                data-key-command={choiceKeys[0]?.["data-key-command"]}
+                pending={sending}
+                disabled={Boolean(pending) || sending}
+                off={offWords !== null}
+                note={noticeCovers ? undefined : (offWords ?? undefined)}
+                aria-description={offWords ?? undefined}
+                onClick={() => {
+                  if (pressQueuedNote()) return;
+                  void sendReply(card.id, collect, true);
+                }}
+              >
+                {m.cardEndedSendAnswers()}
               </Button>,
             ]
           : []),
@@ -853,6 +896,20 @@ export function StackedCard({
             }}
           >
             {pendingReplyWords}
+          </span>
+        )}
+        {unsentLine !== null && (
+          <span
+            data-card-unsent-picks=""
+            role="status"
+            style={{
+              alignSelf: "center",
+              marginInlineEnd: "auto",
+              fontSize: "var(--text-xs)",
+              color: "var(--fg-3)",
+            }}
+          >
+            {unsentLine}
           </span>
         )}
         {carriedLine !== null && (

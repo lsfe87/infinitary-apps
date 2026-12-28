@@ -378,6 +378,7 @@
   "cardEndedPutOffEventLine": "Adiado pela sua resposta até um evento de {source}. Ele volta nesse momento.",
   "cardEndedPutOffTimeLine": "Adiado pela sua resposta até {time}. Ele volta nesse momento.",
   "cardEndedPutOffWordLine": "Adiado pela sua resposta até você dizer. Seu imediato o traz de volta quando você pedir.",
+  "cardEndedSendAnswers": "Enviar minhas respostas",
   "cardEndedSettledLine": "Resolvido pela sua resposta: {reason}. Nada nele aguarda você.",
   "cardEndedTaskCarriedOn": "{task} foi continuada por {other} antes da sua resposta, então nada deste cartão foi feito.",
   "cardEndedTaskClosed": "{task} foi encerrada antes da sua resposta, então nada deste cartão foi feito.",
@@ -387,6 +388,12 @@
   "cardEndedTaskMerged": "{task} foi mesclada antes da sua resposta, então nada deste cartão foi feito.",
   "cardEndedTaskReleased": "{task} foi publicada antes da sua resposta, então nada deste cartão foi feito.",
   "cardEndedTaskSentence": "{line} Seu imediato: “{sentence}”",
+  "cardEndedUnsentPicks": {
+    "plural": "count",
+    "one": "{count} escolha não enviada. Fechar a exclui.",
+    "many": "{count} escolhas não enviadas. Fechar as exclui.",
+    "other": "{count} escolhas não enviadas. Fechar as exclui."
+  },
   "cardFileInChange": "na mudança",
   "cardFileInFolder": "salvo na pasta {folder}",
   "cardFileLabel": "Arquivo",

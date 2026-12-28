@@ -85,7 +85,7 @@ export function questionsEndedWith(
   return {
     keep: (ended, card, draft, at) =>
       card.author !== "host" && lost.has(card.id)
-        ? ended.endWithTask(last.get(card.id), draft, at, line)
+        ? ended.endWithTask({ shown: last.get(card.id), draft }, at, line)
         : undefined,
   };
 }

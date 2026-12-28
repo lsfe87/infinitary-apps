@@ -340,6 +340,7 @@
   "cardEndedPutOffEventLine": "已按你的回复推迟到 {source} 传来事件。届时会回来。",
   "cardEndedPutOffTimeLine": "已按你的回复推迟到 {time}。届时会回来。",
   "cardEndedPutOffWordLine": "已按你的回复推迟，等你发话。你开口后，大副会把它放回来。",
+  "cardEndedSendAnswers": "发送我的回答",
   "cardEndedSettledLine": "已按你的回复定下：{reason}。这张卡片上没有等你处理的事。",
   "cardEndedTaskCarriedOn": "{task} 在你回答之前已由 {other} 接续，因此这张卡片上的事都没有执行。",
   "cardEndedTaskClosed": "{task} 在你回答之前已关闭，因此这张卡片上的事都没有执行。",
@@ -349,6 +350,10 @@
   "cardEndedTaskMerged": "{task} 在你回答之前已合并，因此这张卡片上的事都没有执行。",
   "cardEndedTaskReleased": "{task} 在你回答之前已发布，因此这张卡片上的事都没有执行。",
   "cardEndedTaskSentence": "{line}你的大副：“{sentence}”",
+  "cardEndedUnsentPicks": {
+    "plural": "count",
+    "other": "{count} 项选择未发送。关闭会将其删除。"
+  },
   "cardFileInChange": "在这次更改中",
   "cardFileInFolder": "已保存到文件夹 {folder}",
   "cardFileLabel": "文件",

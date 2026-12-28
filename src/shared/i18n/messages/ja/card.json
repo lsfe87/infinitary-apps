@@ -340,6 +340,7 @@
   "cardEndedPutOffEventLine": "あなたの返信で {source} からのイベントまで後回しにしました。そのときに戻ってきます。",
   "cardEndedPutOffTimeLine": "あなたの返信で {time} まで後回しにしました。そのときに戻ってきます。",
   "cardEndedPutOffWordLine": "あなたの返信で、あなたの指示まで後回しにしました。頼めば一等航海士が戻します。",
+  "cardEndedSendAnswers": "回答を送信",
   "cardEndedSettledLine": "あなたの返信で決まりました: {reason}。このカードであなたを待っているものはありません。",
   "cardEndedTaskCarriedOn": "回答の前に {other} が {task} を引き継いだため、このカードの内容は何も実行されていません。",
   "cardEndedTaskClosed": "回答の前に {task} が閉じられたため、このカードの内容は何も実行されていません。",
@@ -349,6 +350,10 @@
   "cardEndedTaskMerged": "回答の前に {task} がマージされたため、このカードの内容は何も実行されていません。",
   "cardEndedTaskReleased": "回答の前に {task} がリリースされたため、このカードの内容は何も実行されていません。",
   "cardEndedTaskSentence": "{line}一等航海士：「{sentence}」",
+  "cardEndedUnsentPicks": {
+    "plural": "count",
+    "other": "未送信の選択{count}件。閉じると削除されます。"
+  },
   "cardFileInChange": "変更に含まれる",
   "cardFileInFolder": "フォルダ {folder} に保存しました",
   "cardFileLabel": "ファイル",

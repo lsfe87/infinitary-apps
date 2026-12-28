@@ -435,6 +435,7 @@
   "cardEndedPutOffEventLine": "أجّلها ردّك حتى حدث من {source}. وستعود حينها.",
   "cardEndedPutOffTimeLine": "أجّلها ردّك حتى {time}. وستعود حينها.",
   "cardEndedPutOffWordLine": "أجّلها ردّك حتى تقول كلمتك. يعيدها نائب القبطان حين تطلب.",
+  "cardEndedSendAnswers": "أرسل إجاباتي",
   "cardEndedSettledLine": "حسمه ردّك: {reason}. لا شيء فيها بانتظارك.",
   "cardEndedTaskCarriedOn": "استُكملت {task} في {other} قبل أن تجيب، لذا لم يُنفَّذ شيء مما هنا.",
   "cardEndedTaskClosed": "أُغلقت {task} قبل أن تجيب، لذا لم يُنفَّذ شيء مما هنا.",
@@ -444,6 +445,15 @@
   "cardEndedTaskMerged": "دُمجت {task} قبل أن تجيب، لذا لم يُنفَّذ شيء مما هنا.",
   "cardEndedTaskReleased": "أُصدرت {task} قبل أن تجيب، لذا لم يُنفَّذ شيء مما هنا.",
   "cardEndedTaskSentence": "{line} نائب القبطان: «{sentence}»",
+  "cardEndedUnsentPicks": {
+    "plural": "count",
+    "zero": "لا اختيارات غير مرسلة.",
+    "one": "اختيار واحد لم يُرسل. الإغلاق يحذفه.",
+    "two": "اختياران لم يُرسلا. الإغلاق يحذفهما.",
+    "few": "{count} اختيارات لم تُرسل. الإغلاق يحذفها.",
+    "many": "{count} اختيارًا لم يُرسل. الإغلاق يحذفها.",
+    "other": "{count} اختيار لم يُرسل. الإغلاق يحذفها."
+  },
   "cardFileInChange": "ضمن التغيير",
   "cardFileInFolder": "حُفظ في المجلد {folder}",
   "cardFileLabel": "ملف",

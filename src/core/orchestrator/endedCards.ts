@@ -19,6 +19,17 @@ import type { StackOrder } from "./stackRanks";
 export const ENDED_STAYS =
   "The captain had seen it, so it stays on their screen marked ended, with your reason, until they close it.";
 
+/** A card about to end: as the stage last showed it, undefined when it did not, and what the captain left on it. */
+export type LeavingCard = { shown?: Card | undefined; draft?: LeavingDraft | undefined };
+
+/** How an author ends a card: withdrawn with its reason, settled by the captain's reply, or put off by one. */
+export type CardEnding = {
+  by: "crewmate" | "firstmate";
+  reason?: string | undefined;
+  settled?: { reason?: string | undefined } | undefined;
+  putOff?: Pick<CardEnded, "line" | "said"> | undefined;
+};
+
 /**
  * Cards that ended while the captain had seen them, as the stage last showed
  * them, with how they ended: by their author (INF-3071), or a question by its
@@ -37,7 +48,7 @@ export class EndedCards {
   private readonly cards = new Map<string, Card>();
 
   constructor(
-    private readonly store: Pick<CardStore, "markEnded" | "listEnded" | "setMinimized">,
+    private readonly store: Pick<CardStore, "markEnded" | "listEnded" | "bringBack">,
     /** The open stack: its snapshot and its push. */
     private readonly open: {
       snapshot(): Card[];
@@ -94,20 +105,25 @@ export class EndedCards {
     this.cards.set(id, { ...card, ended });
   }
 
-  /** The unsent draft of a card about to end, to read before the write that resolves it deletes it. */
-  leaving(id: string): LeavingDraft | undefined {
-    return this.host?.endedDrafts?.leaving(id);
+  /**
+   * A card about to end, as the stage last showed it, with its draft: to
+   * read before the write that resolves the card deletes both.
+   */
+  leaving(id: string): LeavingCard {
+    return {
+      shown: this.open.snapshot().find((card) => card.id === id),
+      draft: this.host?.endedDrafts?.leaving(id),
+    };
   }
 
-  /** Puts an ended card aside or brings it back; false for one that is not up or already stands there. */
-  setAside(id: string, aside: boolean): boolean {
+  /** The captain brings back an ended card they had put aside. */
+  bringBack(id: string): void {
     const card = this.cards.get(id);
-    if (!card || Boolean(card.minimized) === aside) return false;
+    if (!card?.minimized) return;
     const { minimized: _was, ...rest } = card;
-    this.store.setMinimized(id, aside);
-    this.cards.set(id, { ...rest, ...(aside ? { minimized: true as const } : {}) });
+    this.store.bringBack(id);
+    this.cards.set(id, rest);
     this.open.scheduleBroadcast();
-    return true;
   }
 
   /**
@@ -120,18 +136,14 @@ export class EndedCards {
    * no draft: that went with the put-off, and comes back with the card.
    */
   end(
-    shown: Card | undefined,
-    draft: LeavingDraft | undefined,
-    by: "crewmate" | "firstmate",
-    reason: string | undefined,
+    left: LeavingCard | undefined,
+    { by, reason, settled, putOff }: CardEnding,
     at: number,
-    settled = false,
-    putOff?: Pick<CardEnded, "line" | "said">,
   ): Card | undefined {
-    const why = reason?.trim();
+    const why = (settled?.reason ?? reason)?.trim();
     const line = putOff ?? (settled && why ? settledLineOf(why) : endedLineOf(by, why));
     const ended = { by, ...(why ? { reason: why } : {}), at, ...line };
-    return this.keep(shown, putOff ? undefined : draft, ended);
+    return this.keep({ shown: left?.shown, draft: putOff ? undefined : left?.draft }, ended);
   }
 
   /**
@@ -139,20 +151,15 @@ export class EndedCards {
    * kept by the same rule, with the line that says what ended it.
    */
   endWithTask(
-    shown: Card | undefined,
-    draft: LeavingDraft | undefined,
+    left: LeavingCard,
     at: number,
     line: Pick<CardEnded, "line" | "said">,
   ): Card | undefined {
-    return this.keep(shown, draft, { by: "host", at, ...line });
+    return this.keep(left, { by: "host", at, ...line });
   }
 
   /** The one keep rule. The draft goes back only after the row is marked ended, which is what its writer takes. */
-  private keep(
-    shown: Card | undefined,
-    draft: LeavingDraft | undefined,
-    ended: CardEnded,
-  ): Card | undefined {
+  private keep({ shown, draft }: LeavingCard, ended: CardEnded): Card | undefined {
     if (!shown) return undefined;
     const inFront = shown.seen && onStage(shown) && !shown.minimized;
     const kept = inFront

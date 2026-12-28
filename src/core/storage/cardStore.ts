@@ -434,12 +434,10 @@ export class CardStore {
       .run(ended ? JSON.stringify(ended) : null, cardId);
   }
 
-  /** Moves an ended card aside or back: its row is resolved, so no revision writes it whole (`upsert`). */
-  setMinimized(cardId: string, minimized: boolean): void {
-    prepared(this.db, "UPDATE cards SET minimized = ? WHERE id = ?").run(
-      minimized ? 1 : null,
-      cardId,
-    );
+  /** An ended card is put aside no more: its row is resolved, so no revision writes it whole (`upsert`). */
+  bringBack(cardId: string): void {
+    // i18n-exempt: SQL, never shown
+    prepared(this.db, "UPDATE cards SET minimized = NULL WHERE id = ?").run(cardId);
   }
 
   /**

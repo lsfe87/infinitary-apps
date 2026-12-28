@@ -296,7 +296,7 @@ describe("a card its author ends after the captain saw it (INF-3071)", () => {
       seen: true,
     });
     const ended = new EndedCards(
-      { markEnded: () => {}, listEnded: () => [] },
+      { markEnded: () => {}, listEnded: () => [], bringBack: () => {} },
       { snapshot: () => [], scheduleBroadcast: () => {} },
     );
     for (const [id, strip] of [
@@ -305,7 +305,7 @@ describe("a card its author ends after the captain saw it (INF-3071)", () => {
     ] as const) {
       const shown = card(id, strip);
       expect(shown.body).toContain(MERGE_CLOSES_WORDS.closes);
-      ended.hold(id, ended.end(shown, "crewmate", "Merged by hand.", 2));
+      ended.hold(id, ended.end({ shown }, { by: "crewmate", reason: "Merged by hand." }, 2));
     }
     const drawn = Object.fromEntries(ended.stack().map((entry) => [entry.id, entry.body]));
     expect(drawn["with-facts"]).toBe(`${why}${facts}`);
@@ -319,7 +319,7 @@ describe("a card its author ends after the captain saw it (INF-3071)", () => {
     const steps =
       '<section class="inf-plan-steps" data-inf-plan-steps><p class="inf-plan-steps-k">Steps only you can do</p><ul><li><strong>Ask Google to verify the app</strong></li></ul></section>';
     const ended = new EndedCards(
-      { markEnded: () => {}, listEnded: () => [] },
+      { markEnded: () => {}, listEnded: () => [], bringBack: () => {} },
       { snapshot: () => [], scheduleBroadcast: () => {} },
     );
     const shown: Card = {
@@ -335,7 +335,10 @@ describe("a card its author ends after the captain saw it (INF-3071)", () => {
       createdAt: 1,
       seen: true,
     };
-    ended.hold("plan", ended.end(shown, "crewmate", "Replaced by a new plan.", 2));
+    ended.hold(
+      "plan",
+      ended.end({ shown }, { by: "crewmate", reason: "Replaced by a new plan." }, 2),
+    );
     expect(ended.stack().find((entry) => entry.id === "plan")?.body).toBe(`${plan}${folds}`);
   });
   // INF-16716: "the crewmate never reads it": the author's own story is on the stack the views
@@ -344,7 +347,7 @@ describe("a card its author ends after the captain saw it (INF-3071)", () => {
     const open = { id: "merge", taskId: "footer", body: "<p>Ours</p>", createdAt: 1 } as Card;
     const snapshot = [open];
     const ended = new EndedCards(
-      { markEnded: () => {}, listEnded: () => [] },
+      { markEnded: () => {}, listEnded: () => [], bringBack: () => {} },
       {
         snapshot: () => snapshot,
         scheduleBroadcast: () => {},

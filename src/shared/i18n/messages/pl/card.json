@@ -397,6 +397,7 @@
   "cardEndedPutOffEventLine": "Odroczona twoją odpowiedzią do zdarzenia ze źródła {source}. Wtedy wróci.",
   "cardEndedPutOffTimeLine": "Odroczona twoją odpowiedzią do {time}. Wtedy wróci.",
   "cardEndedPutOffWordLine": "Odroczona twoją odpowiedzią, aż dasz znać. Pierwszy oficer przywróci ją, gdy poprosisz.",
+  "cardEndedSendAnswers": "Wyślij moje odpowiedzi",
   "cardEndedSettledLine": "Rozstrzygnięte twoją odpowiedzią: {reason}. Nic w tej sprawie nie czeka na ciebie.",
   "cardEndedTaskCarriedOn": "Zadanie {task} przejęło zadanie {other}, zanim padła twoja odpowiedź, więc nic z tej karty nie zostało wykonane.",
   "cardEndedTaskClosed": "Zadanie {task} zostało zamknięte, zanim padła twoja odpowiedź, więc nic z tej karty nie zostało wykonane.",
@@ -406,6 +407,13 @@
   "cardEndedTaskMerged": "Zadanie {task} zostało scalone, zanim padła twoja odpowiedź, więc nic z tej karty nie zostało wykonane.",
   "cardEndedTaskReleased": "Zadanie {task} zostało wydane, zanim padła twoja odpowiedź, więc nic z tej karty nie zostało wykonane.",
   "cardEndedTaskSentence": "{line} Twój pierwszy oficer: „{sentence}”",
+  "cardEndedUnsentPicks": {
+    "plural": "count",
+    "one": "{count} wybór niewysłany. Zamknięcie go usunie.",
+    "few": "{count} wybory niewysłane. Zamknięcie je usunie.",
+    "many": "{count} wyborów niewysłanych. Zamknięcie je usunie.",
+    "other": "{count} wyboru niewysłanego. Zamknięcie je usunie."
+  },
   "cardFileInChange": "w zmianie",
   "cardFileInFolder": "zapisany w folderze {folder}",
   "cardFileLabel": "Plik",

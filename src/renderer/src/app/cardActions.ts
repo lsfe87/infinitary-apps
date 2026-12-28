@@ -86,6 +86,12 @@ export type CardSlice = {
   cardAnswers: Record<string, FrameAnswers>;
   /** The model picked on each card's review button menu, kept as its answers are (./reviewModelPicks.ts). */
   reviewModelPicks: Record<string, StoredReviewModelPick>;
+  /**
+   * How many picks an ended card's draft still holds unsent, as the first
+   * mate's computer counts them (`CardDraft.unsentPicks`): only for a card
+   * that ended, and only where that computer keeps an ended card's draft.
+   */
+  unsentPicks: Record<string, number>;
   /** Sets a card's review model pick, or clears it back to Auto. */
   setReviewModelPick: (cardId: string, pick: StoredReviewModelPick | null) => void;
   /**
@@ -386,6 +392,7 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
     cardActionErrors: {},
     cardAnswers: savedCardAnswers(),
     reviewModelPicks: savedReviewModelPicks(),
+    unsentPicks: {},
     threads: {},
     threadsLoaded: {},
     replyDrafts: {},
@@ -899,8 +906,9 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
         if (answers && cardAnswersBytes(answers) > CARD_ANSWERS_MAX_BYTES) {
           throw new Error(CARD_ANSWERS_TOO_LONG);
         }
-        // Answers alone leave only once the captain picked one, a Recommended pick included.
-        if (empty && (!answers?.length || !reading?.picked)) return;
+        // Answers alone leave only once the captain picked one, a Recommended pick included,
+        // or, on an ended card, took back one they had sent.
+        if (empty && (!answers?.length || !(reading?.picked || get().unsentPicks[cardId]))) return;
         const drawn = await marked;
         drawnFit([...images, ...drawn]);
         // The window's project filter rides a reply too: the first mate hears

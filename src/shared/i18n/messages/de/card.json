@@ -359,6 +359,7 @@
   "cardEndedPutOffEventLine": "Durch deine Antwort verschoben bis zu einem Ereignis von {source}. Dann kommt sie wieder.",
   "cardEndedPutOffTimeLine": "Durch deine Antwort verschoben bis {time}. Dann kommt sie wieder.",
   "cardEndedPutOffWordLine": "Durch deine Antwort verschoben, bis du es sagst. Dein erster Offizier holt sie zurück, wenn du darum bittest.",
+  "cardEndedSendAnswers": "Meine Antworten senden",
   "cardEndedSettledLine": "Durch deine Antwort entschieden: {reason}. Nichts darauf wartet auf dich.",
   "cardEndedTaskCarriedOn": "{task} wurde von {other} fortgeführt, bevor du geantwortet hast, daher wurde hier nichts ausgeführt.",
   "cardEndedTaskClosed": "{task} wurde geschlossen, bevor du geantwortet hast, daher wurde hier nichts ausgeführt.",
@@ -368,6 +369,11 @@
   "cardEndedTaskMerged": "{task} wurde zusammengeführt, bevor du geantwortet hast, daher wurde hier nichts ausgeführt.",
   "cardEndedTaskReleased": "{task} wurde veröffentlicht, bevor du geantwortet hast, daher wurde hier nichts ausgeführt.",
   "cardEndedTaskSentence": "{line} Dein erster Offizier: „{sentence}“",
+  "cardEndedUnsentPicks": {
+    "plural": "count",
+    "one": "{count} Auswahl nicht gesendet. Schließen löscht sie.",
+    "other": "{count} Auswahlen nicht gesendet. Schließen löscht sie."
+  },
   "cardFileInChange": "in der Änderung",
   "cardFileInFolder": "im Ordner {folder} gesichert",
   "cardFileLabel": "Datei",

@@ -340,6 +340,7 @@
   "cardEndedPutOffEventLine": "Đã hoãn theo trả lời của bạn cho đến khi có sự kiện từ {source}. Thẻ sẽ quay lại lúc đó.",
   "cardEndedPutOffTimeLine": "Đã hoãn theo trả lời của bạn đến {time}. Thẻ sẽ quay lại lúc đó.",
   "cardEndedPutOffWordLine": "Đã hoãn theo trả lời của bạn cho đến khi có lời bạn. Thuyền phó đưa thẻ trở lại khi bạn yêu cầu.",
+  "cardEndedSendAnswers": "Gửi các câu trả lời của tôi",
   "cardEndedSettledLine": "Đã chốt theo trả lời của bạn: {reason}. Không có gì trên thẻ này đang chờ bạn.",
   "cardEndedTaskCarriedOn": "{task} được {other} tiếp nối trước khi bạn trả lời, nên không có gì trên thẻ này được thực hiện.",
   "cardEndedTaskClosed": "{task} đã đóng trước khi bạn trả lời, nên không có gì trên thẻ này được thực hiện.",
@@ -349,6 +350,10 @@
   "cardEndedTaskMerged": "{task} đã được gộp trước khi bạn trả lời, nên không có gì trên thẻ này được thực hiện.",
   "cardEndedTaskReleased": "{task} đã được phát hành trước khi bạn trả lời, nên không có gì trên thẻ này được thực hiện.",
   "cardEndedTaskSentence": "{line} Thuyền phó của bạn: “{sentence}”",
+  "cardEndedUnsentPicks": {
+    "plural": "count",
+    "other": "{count} lựa chọn chưa gửi. Đóng sẽ xóa chúng."
+  },
   "cardFileInChange": "trong thay đổi",
   "cardFileInFolder": "đã lưu trong thư mục {folder}",
   "cardFileLabel": "Tệp",

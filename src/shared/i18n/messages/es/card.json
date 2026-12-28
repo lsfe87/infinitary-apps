@@ -378,6 +378,7 @@
   "cardEndedPutOffEventLine": "Pospuesta por tu respuesta hasta un evento de {source}. Volverá entonces.",
   "cardEndedPutOffTimeLine": "Pospuesta por tu respuesta hasta las {time}. Volverá entonces.",
   "cardEndedPutOffWordLine": "Pospuesta por tu respuesta hasta que tú lo digas. Tu primer oficial la trae de vuelta cuando lo pidas.",
+  "cardEndedSendAnswers": "Enviar mis respuestas",
   "cardEndedSettledLine": "Resuelta por tu respuesta: {reason}. Nada en ella te espera.",
   "cardEndedTaskCarriedOn": "{task} continuó en {other} antes de que respondieras, así que no se hizo nada de esta tarjeta.",
   "cardEndedTaskClosed": "{task} se cerró antes de que respondieras, así que no se hizo nada de esta tarjeta.",
@@ -387,6 +388,12 @@
   "cardEndedTaskMerged": "{task} se fusionó antes de que respondieras, así que no se hizo nada de esta tarjeta.",
   "cardEndedTaskReleased": "{task} se publicó antes de que respondieras, así que no se hizo nada de esta tarjeta.",
   "cardEndedTaskSentence": "{line} Tu primer oficial: «{sentence}»",
+  "cardEndedUnsentPicks": {
+    "plural": "count",
+    "one": "{count} opción sin enviar. Cerrar la elimina.",
+    "many": "{count} de opciones sin enviar. Cerrar las elimina.",
+    "other": "{count} opciones sin enviar. Cerrar las elimina."
+  },
   "cardFileInChange": "en el cambio",
   "cardFileInFolder": "guardado en la carpeta {folder}",
   "cardFileLabel": "Archivo",
