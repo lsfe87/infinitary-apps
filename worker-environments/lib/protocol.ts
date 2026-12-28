@@ -189,8 +189,6 @@ export function refuseUnsupported(
   }
   if (spec.setup?.length && !capabilities.setup)
     throw refused("setup", "this driver runs no setup commands");
-  if (spec.lease && capabilities.lease === "none")
-    throw refused("lease", "this driver keeps no lease");
   if (capabilities.paid && !spec.lease) throw refused("lease", "a paid environment needs a lease");
 }
 

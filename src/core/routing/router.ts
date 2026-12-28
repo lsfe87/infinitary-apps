@@ -462,7 +462,7 @@ export class Router {
     const enters = <T extends { provider: string }>(models: T[]): T[] =>
       contained
         ? models.filter((model) =>
-            providerEntersContainers(servedProviderOf(model.provider), contained),
+            providerEntersContainers(servedProviderOf(model.provider), "docker"),
           )
         : models;
     const kept = <T extends { provider: string; id: string }>(models: T[]): T[] =>
