@@ -191,7 +191,8 @@ export class CrewTurns {
    * The note a turn opens with when the last turn called report and then
    * stopped before it ended clean (INF-3165, docs/inbox.md "A report a
    * failed turn kept"): once per kept report in this runtime, so a restart
-   * names it again.
+   * names it again, as does the turn after a prompt that named it and was
+   * never read (`tellAgain`).
    */
   private keptReportToTell(task: TaskRuntime): string | undefined {
     const kept = this.core.options.tasks.turns.keptReport(task.id);
@@ -223,7 +224,7 @@ export class CrewTurns {
     let laneIds = inboxIds;
     let ids = [...leading.map((row) => row.id), ...laneIds];
     this.beginTurn(task, ids);
-    // A report the last turn made before it stopped short is named once,
+    // A report the last turn made before it stopped short is named here,
     // after a renewed conversation's reason, so the crewmate checks and
     // reports again instead of redoing the work.
     const kept = this.keptReportToTell(task);
