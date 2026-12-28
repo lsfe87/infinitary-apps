@@ -387,9 +387,10 @@ class PhoneCardDraftsTest {
         assertEquals("After the morning tide", kept.draft.words)
         assertEquals(2, home.drafts.unsentPicks.value[CARD])
         assertTrue(home.drafts.sendsAnswers(CARD))
-        // The reply took the words, and the computer counts its picks as sent.
+        // The reply took the words, and then the computer counts its picks as sent.
         home.drafts.type(CARD, "")
         home.quiet()
+        assertTrue(home.drafts.sendsAnswers(CARD))
         kept.draft = kept.draft.copy(revision = kept.draft.revision + 1, unsentPicks = 0)
         home.drafts.heard(kept.draft)
         assertFalse(home.drafts.sendsAnswers(CARD))

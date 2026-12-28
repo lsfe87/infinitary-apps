@@ -609,8 +609,9 @@ import Testing
         #expect(home.sent.last?.change["words"].text == "After the morning tide")
         #expect(home.drafts.unsentPicks["card-1"] == 1)
         #expect(home.drafts.sendsAnswers("card-1"))
-        // The reply took the words, and the computer counts its picks as sent.
+        // The reply took the words, and then the computer counts its picks as sent.
         home.drafts.type("card-1", words: "")
+        #expect(home.drafts.sendsAnswers("card-1"))
         home.drafts.heard(Self.draft("card-1", revision: 3, answers: [Self.south], unsentPicks: 0))
         #expect(!home.drafts.sendsAnswers("card-1"))
         // Close takes the card from the computer's cards, and all it held here goes with it.
