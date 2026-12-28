@@ -21,7 +21,7 @@ import { crewmateHandoverDir } from "../paths";
 import { NotOpenThere, UseOnRefusal } from "../placed/crewMachines";
 import { localYesRefusalOf } from "../policy/localYes";
 import { ClientStartShortage, LOCAL_MACHINE_ID, StoppedBeforeStartError } from "../session/session";
-import { type InboxRow, STUCK_REFUSAL_LIMIT } from "../storage/inboxStore";
+import type { InboxRow } from "../storage/inboxStore";
 import { verifyHandoverFiles } from "../tasks/handoverFiles";
 import { TaskService } from "../tasks/taskService";
 import type { ReportDeclaration } from "../tasks/taskTurns";
@@ -57,6 +57,7 @@ import {
   timeZoneNoteFor,
 } from "./promptContext";
 import { closingWords } from "./readerData";
+import { refusalsToStop } from "./refusalsToStop";
 import { implausibleReport } from "./reportPlausibility";
 import type { ReportSortResult } from "./reportSort";
 import { filedFacts, ReportSorting } from "./reportSorting";
@@ -484,6 +485,7 @@ export class CrewTurns {
     task.lastTurnStartShortage = undefined;
     task.lastTurnRefused = undefined;
     task.lastTurnServerReason = undefined;
+    task.lastTurnReplyRefused = undefined;
     task.retryFoldSteered = undefined;
     task.heardRows = undefined;
     task.lastEventAt = this.core.now();
@@ -752,6 +754,10 @@ export class CrewTurns {
     return this.sorting.relayWakesNow(task);
   }
 
+  replayProgramPart(partId: string): Promise<void> {
+    return this.sorting.replayProgramPart(partId);
+  }
+
   /**
    * Claude can continue after prompt() settled when background work
    * completes; a conversation on another computer runs a turn this Mac did
@@ -910,10 +916,16 @@ export class CrewTurns {
     const bypassWithheld = providerError !== undefined ? task.lastTurnBypassWithheld : undefined;
     const serverReason = providerError !== undefined ? task.lastTurnServerReason : undefined;
     const startShortage = providerError !== undefined ? task.lastTurnStartShortage : undefined;
+    const replyRefused = providerError !== undefined ? task.lastTurnReplyRefused : undefined;
     const refusal =
       providerError === undefined || disconnecting || startShortage
         ? undefined
-        : turnRefusalWords(providerError, { refused: modelRefused, bypassWithheld, serverReason });
+        : turnRefusalWords(providerError, {
+            refused: modelRefused,
+            bypassWithheld,
+            serverReason,
+            replyRefused,
+          });
     task.lastTurnError = undefined;
     task.lastTurnCutOff = undefined;
     task.lastTurnContextOverflow = undefined;
@@ -921,6 +933,7 @@ export class CrewTurns {
     task.lastTurnStartShortage = undefined;
     task.lastTurnRefused = undefined;
     task.lastTurnServerReason = undefined;
+    task.lastTurnReplyRefused = undefined;
     task.lastTurnBypassWithheld = undefined;
     const recoverContext = overflowed && !task.contextRecovered;
     if (!providerError && !paused && !cut) task.contextRecovered = undefined;
@@ -1136,7 +1149,7 @@ export class CrewTurns {
       !overflowed &&
       inFlight.length > 0;
     const firstFailure = !retrying || outage.failures === 0;
-    const stuckAt = bypassWithheld ? 1 : STUCK_REFUSAL_LIMIT;
+    const stuckAt = refusalsToStop({ bypassWithheld, replyRefused });
     const stuck = retrying && !cutOff && released !== undefined && released.refusals >= stuckAt;
     if (stuck) this.core.options.inbox.holdStuck(task.id);
     // The outage as it stands after this failure, for the feed line.
@@ -1190,6 +1203,7 @@ export class CrewTurns {
         refusal !== undefined &&
         !modelRefused &&
         !bypassWithheld &&
+        !replyRefused?.conversation &&
         !cutOff &&
         !signInFailure &&
         !overflowed
@@ -1247,6 +1261,7 @@ export class CrewTurns {
         // the feed line names the refusal the stuck count read.
         if (modelRefused) typed = { ...typed, refused: modelRefused };
         if (bypassWithheld) typed = { ...typed, bypassWithheld };
+        if (replyRefused) typed = { ...typed, replyRefused };
         // So is the context limit: the line says the crewmate goes on in a new
         // conversation, which a fresh one or the next wake opens, whatever the words.
         if (overflowed) typed = { ...typed, contextOverflow: true };
@@ -1444,7 +1459,7 @@ export class CrewTurns {
           error,
           retry?.since ?? this.core.now(),
           released?.refusals ?? 0,
-          serverReason,
+          { serverReason, replyRefused },
         );
       } else if (
         (computerOutage ? computerOutage.first : firstFailure) &&

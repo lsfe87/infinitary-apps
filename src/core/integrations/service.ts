@@ -439,6 +439,12 @@ export class IntegrationsService {
      * write once.
      */
     reviewed?: ReviewVerdict,
+    /**
+     * The caller's own waiting ask this call takes the place of on its card.
+     * It always waits there, even under a yes that would let it run: running
+     * it would leave the earlier version waiting to run as well.
+     */
+    replaces?: string,
   ): Promise<IntegrationAnswer> {
     if (!(await this.keysReady())) return { text: KEYS_NOT_READY_WORDS, refused: "refused" };
     const checked = await this.checked(caller, name, action, input);
@@ -466,10 +472,10 @@ export class IntegrationsService {
     if (spec.effect !== "reads" && !sameAction(this.rows(), checked, parsed))
       return audit(actionChanged(view.name, spec.name), checked, "none", "refused");
     const mode = modeKeepOf(covered);
-    const asks = () =>
+    const asks = (words?: string) =>
       keepAsk(
         {
-          ...this.asked(caller, row, view.name, spec, parsed),
+          ...this.asked(caller, row, view.name, spec, parsed, words),
           reason:
             caller.kind === "panel"
               ? this.grants.entryOf(caller.panel, row, this.rows())?.why
@@ -478,14 +484,23 @@ export class IntegrationsService {
           ...(mode ? { mode } : {}),
         },
         this.options.asks,
+        replaces,
       );
-    const yes = "goes" in covered ? covered.goes : undefined;
+    const yes = "goes" in covered && replaces === undefined ? covered.goes : undefined;
     const runs = yes !== undefined;
     const placed =
-      "screen" in covered && covered.screen && caller.kind === "task"
+      replaces === undefined && "screen" in covered && covered.screen && caller.kind === "task"
         ? await this.insideJob(caller.taskId, row, view.name, spec, parsed, reason)
         : undefined;
-    if (!runs && !placed) return audit(asks(), checked, "none", "asked");
+    if (!runs && !placed) {
+      const named = await this.consent.scopeWords(caller, row, spec, parsed);
+      if ("refused" in named)
+        return audit(this.redacted(named.refused), checked, "none", "refused");
+      // The place answers in its own time, in which the action may have changed.
+      if (named.words !== undefined && !sameAction(this.rows(), checked, parsed))
+        return audit(actionChanged(view.name, spec.name), checked, "none", "refused");
+      return audit(asks(named.words), checked, "none", "asked");
+    }
     const at = placed ?? { row, view, spec };
     const { answer, unknown } = await this.run(at.row, at.view.name, at.spec.name, parsed, caller);
     audit(answer, at, yes ?? "job", callOutcome(answer, unknown));
@@ -690,7 +705,9 @@ export class IntegrationsService {
         // Under Ask first no yes lets a change or send go, so none is kept ahead.
         if ("once" in covered)
           return { refused: { text: AHEAD_WORDS.askFirst, refused: "refused" } };
-        return { call: this.asked(caller, row, view.name, spec, parsed) };
+        const named = await this.consent.scopeWords(caller, row, spec, parsed);
+        if ("refused" in named) return { refused: this.redacted(named.refused) };
+        return { call: this.asked(caller, row, view.name, spec, parsed, named.words) };
       },
     });
   }
@@ -849,9 +866,11 @@ export class IntegrationsService {
     if (choice === "always" && ask.always === "none")
       return done({ kind: "refused", why: NO_LASTING_YES });
     if (choice === "always" && ask.always === "place") {
-      const scope = scopeOf(spec, parsed.data);
-      if (lastingYes(spec, scope) !== "place" || scope.key !== ask.scope?.key)
+      const own = scopeOf(spec, parsed.data);
+      if (lastingYes(spec, own) !== "place" || own.key !== ask.scope?.key)
         return done({ kind: "refused", why: NO_LASTING_YES });
+      // The card may have named the place in words only the place could give (`scopeWords`).
+      const scope = { ...own, words: ask.scope.words };
       if (!this.yeses.keepPlace(row.ref, spec, scope, ask.card ?? `integration-ask-${ask.id}`))
         return done({ kind: "refused", why: PLACE_TOO_LONG });
       this.changed();
@@ -898,7 +917,10 @@ export class IntegrationsService {
       ? done({ kind: "unknown", why: answer.text })
       : answer.refused
         ? done({ kind: "refused", why: answer.text })
-        : done({ kind: "ran" }, answer.text);
+        : {
+            ...done({ kind: "ran" }, answer.text),
+            ...(keptLabelOf(row) === undefined ? {} : { dated: true as const }),
+          };
     return allowance ? { ...sent, allowance } : sent;
   }
 
@@ -915,6 +937,10 @@ export class IntegrationsService {
   /** Text with every key a kind holds in memory replaced, for whatever leaves the service. */
   private redact(text: string): string {
     return this.options.bindings.reduce((out, binding) => binding.redact?.(out) ?? out, text);
+  }
+
+  private redacted(answer: IntegrationAnswer): IntegrationAnswer {
+    return { ...answer, text: this.redact(answer.text) };
   }
 
   /**
@@ -1040,8 +1066,14 @@ Do not repeat this call; read ${name} to check what happened first.`
    * crewmate and for the first mate or a panel where Always allow keeps a
    * place or none, and what Always allow saves (INF-7339 piece 2).
    */
-  private offered(caller: IntegrationCaller, spec: IntegrationActionSpec, input: unknown) {
-    const scope = scopeOf(spec, input);
+  private offered(
+    caller: IntegrationCaller,
+    spec: IntegrationActionSpec,
+    input: unknown,
+    words?: string,
+  ) {
+    const own = scopeOf(spec, input);
+    const scope = words === undefined ? own : { ...own, words };
     const always = lastingYes(spec, scope);
     return {
       ...(caller.kind === "task" || always ? { scope } : {}),
@@ -1056,6 +1088,8 @@ Do not repeat this call; read ${name} to check what happened first.`
     name: string,
     spec: IntegrationActionSpec,
     input: unknown,
+    /** The scope's words as the place named it (`CallConsent.scopeWords`). */
+    words?: string,
   ): Omit<AskedCall, "reason"> {
     const reader = this.consent.isReader(caller);
     return {
@@ -1068,7 +1102,7 @@ Do not repeat this call; read ${name} to check what happened first.`
       input,
       reader,
       signature: actionSignature(spec),
-      ...(reader ? {} : this.offered(caller, spec, input)),
+      ...(reader ? {} : this.offered(caller, spec, input, words)),
       now: this.options.now ?? Date.now,
     };
   }
@@ -1161,8 +1195,8 @@ Do not repeat this call; read ${name} to check what happened first.`
       // Use on leaves out of the list every connection this task's project may not use.
       list: async () => this.roster((row) => !this.useOn.refused(caller, row)),
       show: async (name) => this.show(name, caller),
-      call: (name, action, input, _signal, reason) =>
-        this.call({ kind: "task", taskId }, name, action, input, reason),
+      call: (name, action, input, _signal, reason, replaces) =>
+        this.call(caller, name, action, input, reason, undefined, undefined, replaces),
       ahead: (rows) => this.ahead(taskId, rows),
     };
   }
@@ -1177,7 +1211,8 @@ Do not repeat this call; read ${name} to check what happened first.`
       rosterEntry: (row) => this.rosterEntry(row),
       listedAction,
       show: (name) => this.show(name),
-      call: (caller, name, action, input, reason) => this.call(caller, name, action, input, reason),
+      call: (caller, name, action, input, reason, replaces) =>
+        this.call(caller, name, action, input, reason, undefined, undefined, replaces),
       ahead: (rows) => this.ahead(taskId, rows),
     });
   }

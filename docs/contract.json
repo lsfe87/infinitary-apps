@@ -36872,6 +36872,9 @@
             "accountSettings": {
               "type": "boolean"
             },
+            "forgeAccounts": {
+              "type": "boolean"
+            },
             "savedReset": {
               "type": "boolean"
             },
@@ -36913,6 +36916,10 @@
                           "account",
                           "forge"
                         ]
+                      },
+                      "signInKey": {
+                        "type": "string",
+                        "maxLength": 300
                       },
                       "notice": {
                         "type": "object",
@@ -37057,6 +37064,10 @@
                           "account",
                           "forge"
                         ]
+                      },
+                      "signInKey": {
+                        "type": "string",
+                        "maxLength": 300
                       },
                       "notice": {
                         "type": "object",
@@ -43276,6 +43287,11 @@
                                 "type": "string",
                                 "minLength": 1,
                                 "maxLength": 253
+                              },
+                              "account": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
                               }
                             },
                             "required": [
@@ -44467,6 +44483,11 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 253
+                  },
+                  "account": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
                   }
                 },
                 "required": [
@@ -45426,6 +45447,11 @@
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 253
+                                },
+                                "account": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
                                 }
                               },
                               "required": [
@@ -52711,6 +52737,11 @@
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 253
+                                  },
+                                  "account": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100
                                   }
                                 },
                                 "required": [
@@ -104095,6 +104126,10 @@
                                   },
                                   "queuedAt": {
                                     "type": "number"
+                                  },
+                                  "awaited": {
+                                    "type": "boolean",
+                                    "const": true
                                   }
                                 },
                                 "required": [
@@ -106847,6 +106882,10 @@
                             },
                             "queuedAt": {
                               "type": "number"
+                            },
+                            "awaited": {
+                              "type": "boolean",
+                              "const": true
                             }
                           },
                           "required": [
@@ -109506,6 +109545,10 @@
                                   },
                                   "queuedAt": {
                                     "type": "number"
+                                  },
+                                  "awaited": {
+                                    "type": "boolean",
+                                    "const": true
                                   }
                                 },
                                 "required": [
@@ -112138,6 +112181,10 @@
                                   },
                                   "queuedAt": {
                                     "type": "number"
+                                  },
+                                  "awaited": {
+                                    "type": "boolean",
+                                    "const": true
                                   }
                                 },
                                 "required": [
@@ -125791,6 +125838,10 @@
                               },
                               "queuedAt": {
                                 "type": "number"
+                              },
+                              "awaited": {
+                                "type": "boolean",
+                                "const": true
                               }
                             },
                             "required": [
@@ -128472,6 +128523,10 @@
                               },
                               "queuedAt": {
                                 "type": "number"
+                              },
+                              "awaited": {
+                                "type": "boolean",
+                                "const": true
                               }
                             },
                             "required": [
@@ -131155,6 +131210,10 @@
                                   },
                                   "queuedAt": {
                                     "type": "number"
+                                  },
+                                  "awaited": {
+                                    "type": "boolean",
+                                    "const": true
                                   }
                                 },
                                 "required": [
@@ -183982,6 +184041,11 @@
                                       "type": "string",
                                       "minLength": 1,
                                       "maxLength": 253
+                                    },
+                                    "account": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
                                     }
                                   },
                                   "required": [
@@ -191427,6 +191491,9 @@
                   },
                   "reason": {
                     "type": "string"
+                  },
+                  "replaces": {
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -193661,6 +193728,9 @@
                   "input": {},
                   "reason": {
                     "type": "string"
+                  },
+                  "replaces": {
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -194140,6 +194210,23 @@
                           "delivery": {
                             "type": "string",
                             "const": "environment"
+                          },
+                          "environment": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "provider": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "required": [
+                              "name"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -194282,6 +194369,23 @@
                           "delivery": {
                             "type": "string",
                             "const": "environment"
+                          },
+                          "environment": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "provider": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "required": [
+                              "name"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -195805,6 +195909,23 @@
                           "delivery": {
                             "type": "string",
                             "const": "environment"
+                          },
+                          "environment": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "provider": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "required": [
+                              "name"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -198341,6 +198462,21 @@
                                 },
                                 "serverReason": {
                                   "type": "string"
+                                },
+                                "replyRefused": {
+                                  "type": "object",
+                                  "properties": {
+                                    "rule": {
+                                      "type": "string"
+                                    },
+                                    "conversation": {
+                                      "type": "boolean",
+                                      "const": true
+                                    }
+                                  },
+                                  "required": [
+                                    "rule"
+                                  ]
                                 },
                                 "bypassWithheld": {
                                   "type": "boolean",
@@ -201011,6 +201147,21 @@
                                     },
                                     "serverReason": {
                                       "type": "string"
+                                    },
+                                    "replyRefused": {
+                                      "type": "object",
+                                      "properties": {
+                                        "rule": {
+                                          "type": "string"
+                                        },
+                                        "conversation": {
+                                          "type": "boolean",
+                                          "const": true
+                                        }
+                                      },
+                                      "required": [
+                                        "rule"
+                                      ]
                                     },
                                     "bypassWithheld": {
                                       "type": "boolean",
@@ -206121,6 +206272,21 @@
               "serverReason": {
                 "type": "string"
               },
+              "replyRefused": {
+                "type": "object",
+                "properties": {
+                  "rule": {
+                    "type": "string"
+                  },
+                  "conversation": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": [
+                  "rule"
+                ]
+              },
               "bypassWithheld": {
                 "type": "boolean",
                 "const": true
@@ -209261,6 +209427,11 @@
                                 "type": "string",
                                 "minLength": 1,
                                 "maxLength": 253
+                              },
+                              "account": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
                               }
                             },
                             "required": [
@@ -213758,6 +213929,10 @@
                                   },
                                   "queuedAt": {
                                     "type": "number"
+                                  },
+                                  "awaited": {
+                                    "type": "boolean",
+                                    "const": true
                                   }
                                 },
                                 "required": [
@@ -216461,6 +216636,10 @@
                                   },
                                   "queuedAt": {
                                     "type": "number"
+                                  },
+                                  "awaited": {
+                                    "type": "boolean",
+                                    "const": true
                                   }
                                 },
                                 "required": [
@@ -228852,6 +229031,9 @@
             "accountSettings": {
               "type": "boolean"
             },
+            "forgeAccounts": {
+              "type": "boolean"
+            },
             "savedReset": {
               "type": "boolean"
             },
@@ -228893,6 +229075,10 @@
                           "account",
                           "forge"
                         ]
+                      },
+                      "signInKey": {
+                        "type": "string",
+                        "maxLength": 300
                       },
                       "notice": {
                         "type": "object",
@@ -229037,6 +229223,10 @@
                           "account",
                           "forge"
                         ]
+                      },
+                      "signInKey": {
+                        "type": "string",
+                        "maxLength": 300
                       },
                       "notice": {
                         "type": "object",

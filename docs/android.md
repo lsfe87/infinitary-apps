@@ -529,6 +529,8 @@ an app panel's in the app's language (`PhonePanel.shownTitle`) with its header b
 owner word (a project's panel's project),
 status mark with Allow for a project's panel asking for more,
 header buttons and fold kept per computer,
+what a folded panel's page gives its header, never more than 45 seconds old (`PanelHeader`;
+the kit's `PhonePanelSaid`),
 a self-deciding panel counted once it says it shows,
 the tab leaving with its last panel,
 and a panel's own cards on Home after the computer's (`PanelsModel`,

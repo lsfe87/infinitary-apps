@@ -76,8 +76,19 @@ function downloadFailure(error: unknown): DownloadFailure {
   return (error as NodeJS.ErrnoException).syscall ? "computer" : "source";
 }
 
+/** How the app ends before Squirrel replaces it, and what it does when that does not go ahead. */
+export type UpdateRestart = {
+  /**
+   * Ends what runs from this copy, then the app's own work; false keeps the
+   * app running, when the update is no longer wanted once that ended.
+   */
+  prepare: (stillWanted?: () => boolean) => Promise<boolean>;
+  /** The app was not replaced after `prepare`: what it stopped starts again. */
+  notReplaced: () => Promise<void>;
+};
+
 /** Electron/Squirrel owns signed app replacement; core owns subscription and consent (INF-640). */
-export function createMacUpdateDriver(prepareRestart: () => Promise<void>): MacUpdateDriver {
+export function createMacUpdateDriver(restart: UpdateRestart): MacUpdateDriver {
   // The library's own place for it this run; nothing reads it any more.
   void rm(join(app.getPath("userData"), UPDATER_ID_FILE), { force: true }).catch(() => {});
   let updater: MacUpdater | undefined;
@@ -310,10 +321,15 @@ export function createMacUpdateDriver(prepareRestart: () => Promise<void>): MacU
       // no staging, and one of another version stages that one in its place.
       if (stillWanted && !stillWanted()) return "staged";
       // Squirrel's quitAndInstall must not outrun the app's asynchronous task/session shutdown.
+      const notReplaced = () => void restart.notReplaced();
       try {
-        await prepareRestart();
+        if (!(await restart.prepare(stillWanted))) return "staged";
+        // Squirrel says a relaunch it could not make as an error event, after the call returned.
+        autoUpdater.once("error", notReplaced);
         current.quitAndInstall();
       } catch {
+        autoUpdater.removeListener("error", notReplaced);
+        await restart.notReplaced();
         throw new MacUpdateReadyProblem(UPDATE_PROBLEMS.staged);
       }
     },

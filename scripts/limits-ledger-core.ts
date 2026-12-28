@@ -727,6 +727,10 @@ export const CORE_LIMITS: Record<string, Record<string, LimitEntry>> = {
       "a conversation takes seconds to open, and one that never answered held every later message; the opening ends, the message waits on the lane, and the failure card offers Retry",
     ),
   },
+  "src/core/orchestrator/sharedAnswers.ts": {
+    FILED_ANSWERS_MAX: physical("each past it is saved whole; the message names its file"),
+    UNFILED_ANSWERS_MAX: physical("each past it is left out; the message names the read for it"),
+  },
   "src/core/orchestrator/workflowEvidence.ts": {
     SHORT_READ_MAX_CHARS: physical("jobs past it are left out; the answer counts how many"),
   },
@@ -806,6 +810,7 @@ export const CORE_LIMITS: Record<string, Record<string, LimitEntry>> = {
   },
   "src/core/pi/customApiProtocol.ts": {
     CUSTOM_CALL_ID_MAX: physical("the check or turn fails in words; two ids this long fill a request's fixed 1 MiB, so choose another model or a proxy that shortens ids"),
+    CUSTOM_TOOL_NAME_MAX: physical("the turn fails in words that name the limit; the model APIs refuse a longer tool name sent back, so the app stops after three such replies in a row"),
   },
   "src/core/pi/customApiTransport.ts": {
     MAX_BYTES: physical("a big request is refused as overflow so Pi compacts; big replies fail"),

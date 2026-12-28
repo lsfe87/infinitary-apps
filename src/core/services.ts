@@ -41,6 +41,7 @@ import { startHomeForges } from "./forge/homeForges";
 import { startHomeSignIns } from "./forge/signInValues";
 import { startHomeAccounts } from "./homeAccountStartup";
 import { sweepHomeContainers } from "./homeMove/joinedContainers";
+import { clearHomeSignIns } from "./homeMove/ownSignIns";
 import { startHomeNotifier } from "./homeNotifier";
 import { attachHomeProjectGit, homeProjectWorkspace, openHomeProjectGit } from "./homeProjectGit";
 import { startHomeProjects } from "./homeProjects";
@@ -330,6 +331,8 @@ async function buildServices(
     readFacts: (read) => readTaskFacts(read),
   });
   attachHomeProjectGit(gitRoute, tasks, repos);
+  // Before the crew below can open any Antigravity program.
+  await clearHomeSignIns(paths, tasks);
   const { sql, agentSql, agentSqlService } = startHomeSql({
     sqlProcess: host.sqlProcess,
     databasePath: join(paths.userData, "firstmate.db"),
@@ -1027,6 +1030,7 @@ async function buildServices(
     beforeAct,
     supervisor,
     tasks,
+    environments,
     emit,
     homeName,
     deviceById,
@@ -1456,7 +1460,7 @@ async function buildServices(
     step,
   });
   workComputers = () => deviceSignIns.deviceIds().map((deviceId) => computerPort.at(deviceId));
-  crewTools.attachSignIns((machineId) => computerPort.atMachine(machineId).signIns.now());
+  crewTools.attachComputers((machineId) => computerPort.atMachine(machineId));
   firstmate.startDeliveryAtBoot();
   const homeCredits = startHomeCredits({
     homeQuota,

@@ -1629,6 +1629,9 @@ The work folder of another user of the first mate's computer answers for that us
 The Secrets go along, sealed to the new home's own lock, after one confirmation where the captain presses Move now (below, "Secrets in a move").
 They stay on the old home, sealed by its own keychain, when the destination cannot keep a lock, the old home's Secrets are not open or the initiating computer cannot approve; the Ready list says so, and the captain adds them again on the new one.
 The new home uses that computer's own sign-ins, the ones its work service held among them (above, "The work already there"): subscriptions, hosts where projects live and integrations are never copied.
+The sign-in in an Antigravity crewmate's own folder belongs to its computer in the same way (`signInStays`, `src/core/homeMove/record.ts`):
+a move, a full copy and a copy that follows all leave it out, by its place and name whatever kind of file stands there, and the arrive places none a list names.
+The task's conversations beside it cross, and its next run uses the new home's own sign-in (`docs/antigravity-client.md`, "One account on agy's own sign-in").
 The Ready list names only the subscriptions and hosts where projects live that computer does not hold itself, as it last said of its sign-ins (`signInsThere`).
 The move's list of files names each subscription and host where projects live the old home was signed in to, and the new home keeps them in `sign-in-again.json` (`src/core/homeMove/signInAgain.ts`).
 It raises a card for each one not signed in there, once, and takes it down when the captain signs in; the file goes once none is left.

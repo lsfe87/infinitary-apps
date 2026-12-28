@@ -877,6 +877,11 @@ A summary part may be an age instead of words, `{ since: ms }`.
 The header draws it in the feed's words (`feedRelativeAge`: now, 3m, 2h, 1d, in the window's language) and moves it each minute (`shortParts`, `useMinuteClock` in `Rail.tsx`),
 so Activity's collapsed line keeps its age current with no page to tick it.
 
+The iPhone, iPad and Android apps draw the same parts by the same rule in a folded panel's header,
+with a second line under the title where the row has no room,
+and show the title alone rather than words more than 45 seconds old (`docs/ios.md`, "Panels").
+What the window takes from `rail.summarize` and what the phones take is one rule, `panelSummaryOf` (`src/shared/plugins/panelSummary.ts`).
+
 The rail docks only while it holds a shown panel (`[data-rail]:has(> [data-side-panel]:not([hidden]))` in `design/styles.css`), so a hidden panel takes no width.
 In a frame the four calls are actions (`PANEL_RAIL_ACTIONS`), and `collapsed` and `kept` ride view state.
 
