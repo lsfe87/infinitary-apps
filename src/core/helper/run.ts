@@ -26,7 +26,7 @@ import {
   RESOURCE_ORDER,
   resourceOrders,
 } from "@shared/resources";
-import { CONTAINER_APPS_ORDER, containerAppOrders } from "@shared/runsIn";
+import { CONTAINER_APPS_ORDER, containerAppOrders, RUNTIMES_ORDER } from "@shared/runsIn";
 import { SET_ASIDE_ORDER } from "@shared/setAside";
 import { isSignInOrderChannel } from "@shared/signIns";
 import {
@@ -86,7 +86,7 @@ import {
 } from "../homeMove/reach";
 import { setAsideOnWork } from "../homeMove/setAside";
 import { hostEnv } from "../hostEnv";
-import { containerAppsHere } from "../placed/containerApps";
+import { containerAppsIn, runtimesHere } from "../placed/containerApps";
 import { startCrewWatch } from "../placed/crewWatch";
 import { diskPausesAt } from "../placed/diskPauses";
 import { readAutoRestart, withAutomatic } from "../placed/fseventsdAutoRestart";
@@ -1101,7 +1101,11 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
       // Settings' marks on a project's Runs in (docs/worker-environments.md, "In the app").
       if (channel === CONTAINER_APPS_ORDER) {
         containerAppOrders[CONTAINER_APPS_ORDER].request.parse(args);
-        return containerAppsHere((runtime) => runtimeFact(runtime));
+        return containerAppsIn(await runtimesHere((runtime) => runtimeFact(runtime)));
+      }
+      if (channel === RUNTIMES_ORDER) {
+        containerAppOrders[RUNTIMES_ORDER].request.parse(args);
+        return runtimesHere((runtime) => runtimeFact(runtime));
       }
       if (channel === LEFT_BEHIND_ORDER) {
         leftBehindOrders[LEFT_BEHIND_ORDER].request.parse(args);

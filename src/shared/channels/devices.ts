@@ -84,7 +84,7 @@ import {
 } from "../remoteLogin";
 import { repoViewSchema } from "../repos";
 import { computerResourcesSchema, RESOURCE_TASK_USE_DEMAND } from "../resources";
-import { runtimeFactSchema } from "../runsIn";
+import { containerAppFactSchema, runtimeFactSchema } from "../runsIn";
 import { remoteProofSchema } from "../secrets";
 import {
   deviceSignInsSchema,
@@ -152,6 +152,15 @@ export const deviceChannels = {
   // work are now, for a project's Runs in; null where it cannot say
   // (`container-app-states.md`).
   "inf:computers:container-apps": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([z.string().min(1).max(64).nullable()]),
+    response: z.array(containerAppFactSchema).nullable(),
+  },
+  // The same with the runtimes of a Windows PC (`windows-linux.md`), which a
+  // window from before them could not read.
+  "inf:computers:runtimes": {
     effect: "read",
     surface: "core",
     reach: "views",

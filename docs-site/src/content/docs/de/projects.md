@@ -156,6 +156,9 @@ Auf der Seite des Projekts in **Einstellungen → Projekte** legt **Läuft in** 
 In einem Container erreichen Befehle das Netzwerk sowie die eigene Kopie und die Ordner der Aufgabe, nicht die anderen Dateien deines Computers.
 Installiere die Container-App selbst und lass sie auf jedem Computer laufen, der Aufgaben des Projekts ausführt, sonst starten diese Aufgaben nicht.
 Antigravity führt seine Befehle auf dem Computer selbst aus und übernimmt deshalb in einem solchen Projekt keine Aufgaben.
+Auf einem Windows-PC geben **WSL** und **Hyper-V** stattdessen jeder Aufgabe ein eigenes Linux, in dem auch die Kopie der Aufgabe liegt.
+Ist eines davon in Windows noch nicht eingerichtet oder darf dein Konto Hyper-V noch nicht verwenden, startet die Aufgabe nicht und nennt den Befehl, den du in PowerShell ausführst.
+Auch Claude übernimmt dort keine Aufgaben, da seine eigenen Werkzeuge mit den Dateien des Computers arbeiten.
 Eine bereits gestartete Aufgabe bleibt, wo sie ist, wenn du das änderst.
 
 ## Auf ein Projekt konzentrieren {#focus-on-one-project}

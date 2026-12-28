@@ -88,7 +88,7 @@ import { PanelOutsideData } from "./personal/panelOutsideData";
 import { PersonalStore } from "./personal/personalStore";
 import { standInCatalog } from "./pi/modelRuntime";
 import { PiAuthService } from "./pi/piAuth";
-import { containerAppsOf } from "./placed/containerApps";
+import { runtimesOf } from "./placed/containerApps";
 import { startHomeAutomaticPlacement } from "./placed/homeAutomaticPlacement";
 import { startHomeComputerWatches } from "./placed/homeComputerWatches";
 import { servePlacedToCrew } from "./placed/homePlacedCrew";
@@ -488,9 +488,9 @@ async function buildServices(
     placedWork,
     ledger,
     tasks,
-    contained: (taskId) => {
+    runsIn: (taskId) => {
       const task = tasks.get(taskId);
-      return Boolean(task && runsInOf(task, task.repoId ? repos.get(task.repoId) : undefined));
+      return task ? runsInOf(task, task.repoId ? repos.get(task.repoId) : undefined) : null;
     },
     // A resume or pick on a computer that runs work narrows its last report once per run of reads.
     readFacts: (read) => tasks.readProjection(read),
@@ -1544,8 +1544,8 @@ async function buildServices(
   startTimings.finish();
   return {
     paths,
-    containerApps: (deviceId) =>
-      containerAppsOf(deviceId, {
+    runtimes: (deviceId) =>
+      runtimesOf(deviceId, {
         fact: (runtime) => environments.fact(runtime),
         work: workDevices,
       }),

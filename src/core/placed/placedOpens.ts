@@ -46,13 +46,13 @@ import {
   PERSONAL_HOOKS,
   POLICY_SKILL_SWITCHES,
   PROJECT_RUNBOOKS,
-  PROJECT_RUNS_IN,
   providerSpeedThere,
   type ReopenProgress,
   readyPlacedPrompt,
   reopenedSpec,
   requireGrantRefresh,
   runbooksThere,
+  runsInChange,
   sameModel,
   servesProjectRunbook,
   takesSpeed,
@@ -129,11 +129,11 @@ export class PlacedOpens {
         deviceId,
         FENCED_READER,
       );
-    if (spec.runsIn && !this.reach.listsChange(deviceId, PROJECT_RUNS_IN))
+    if (spec.runsIn && !this.reach.listsChange(deviceId, runsInChange(spec.runsIn)))
       throw new ComputerBehindError(
         `${this.reach.nameOf(deviceId)} must be updated before it can run this task's commands in a container.`,
         deviceId,
-        PROJECT_RUNS_IN,
+        runsInChange(spec.runsIn),
       );
     const behind = appCommandsRefusal(
       spec,

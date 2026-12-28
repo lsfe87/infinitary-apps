@@ -156,6 +156,9 @@ On the project's page in **Settings → Projects**, **Runs in** chooses where yo
 In a container, commands reach the network and the task's own copy and folders, not your computer's other files.
 Install the container app yourself and keep it running on each computer that runs the project's tasks, or those tasks do not start.
 Antigravity runs its commands on the computer itself, so it takes no tasks in such a project.
+On a Windows PC, **WSL** and **Hyper-V** give each task a Linux of its own instead, with the task's copy inside it.
+If Windows has yet to turn one on, or to let your account use Hyper-V, the task does not start and names the command to run in PowerShell.
+Claude takes no tasks there either, since its own tools work on the computer's files.
 A task that has started stays where it is when you change this.
 
 ## Focus on one project

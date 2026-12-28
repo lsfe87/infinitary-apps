@@ -8,6 +8,7 @@ import type { SessionSpec } from "../session/session";
 import type { BoundTool, ToolOutput } from "../session/tools";
 import { type BranchApart, syncTaskClone } from "../workspace/taskClone";
 import { PROJECT_BRANCH_REF } from "../workspace/workspaceRefs";
+import { PathsInText } from "./insidePaths";
 import { runtimeRefusal } from "./runtimeFacts";
 import type { TaskEnvironments } from "./taskEnvironments";
 import type { TaskFiles } from "./taskFiles";
@@ -55,9 +56,13 @@ export async function containedOpen(
     runtime: RUNTIME_NAMES[runtime],
     ...(inside ? { inside: { start: inside.start, give: () => inside.files.give() } } : {}),
   });
-  const withFiles = (tool: BoundTool) => (inside ? aroundFiles(tool, inside.files) : tool);
+  const paths = new PathsInText([spec.cwd, ...folders]);
+  const withFiles = (tool: BoundTool) =>
+    inside ? aroundFiles(withPathsHere(tool, paths), inside.files) : tool;
+  const { instructions } = contained;
   return {
     ...contained,
+    instructions: { ...instructions, base: paths.inside(instructions.base) },
     tools: contained.tools.map((tool) => afterSync(withFiles(tool), spec.cwd)),
   };
 }
@@ -81,6 +86,17 @@ function afterSync(tool: BoundTool, cwd: string): BoundTool {
       });
       const output = await tool.run(params, signal);
       return apart ? withApartWords(output, apart) : output;
+    },
+  };
+}
+
+/** A crewmate names its files as they are inside, and the app's tools read them here, which on Windows is another path. */
+function withPathsHere(tool: BoundTool, paths: PathsInText): BoundTool {
+  return {
+    ...tool,
+    run: async (params, signal) => {
+      const output = await tool.run(paths.hereIn(params), signal);
+      return { ...output, text: paths.inside(output.text) };
     },
   };
 }
