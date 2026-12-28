@@ -301,3 +301,4 @@ describe("the Crewmate tab's first prompt, as the crew assembles it", () => {
     expect(JSON.stringify(lines)).not.toContain("full text:");
   });
 });
+// Diagnostic copy: selects this unchanged test for its three rounds.
