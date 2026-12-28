@@ -1,0 +1,249 @@
+import { expect, type Page, test } from "@playwright/test";
+import { CardDrafts } from "../../src/core/orchestrator/cardDrafts";
+import { CardStore } from "../../src/core/storage/cardStore";
+import { openDatabase } from "../../src/core/storage/db";
+import * as m from "../../src/shared/i18n/messages.generated";
+import { scratchDir } from "../helpers/scratchDirs";
+import { cardBody } from "./frames";
+import { launchApp } from "./launch";
+import { startMockProvider } from "./mockProvider";
+import { heroShot, windowShot } from "./pictures";
+import { promptInput } from "./prompt";
+import { readSavedData } from "./savedData";
+import {
+  BUOYS,
+  endedCardPicks,
+  SURVEY,
+  TIDES,
+  WITHDRAW_PROMPT,
+  type WithdrawnCard,
+} from "./scenarios/endedCardPicks";
+import {
+  cardLeave,
+  cardReply,
+  clickInBody,
+  expectCardSeen,
+  expectEndedCard,
+  expectNoCard,
+  noteDone,
+  showCard,
+  shownCard,
+  shownEntry,
+} from "./stack";
+import { pressWindowKey } from "./windowKeys";
+
+/**
+ * What the captain entered on a card stays theirs until they send it or
+ * close the card, however the card ended (docs/card-authoring.md, "What you
+ * left on a card that ended"). The intent is an outside report: a person
+ * lost the unsent picks on eight cards when their author withdrew them. The
+ * real first mate turn, `close_card`, window, database and restart run; the
+ * stand-in supplies only the first mate's words.
+ *
+ * Data: three first mate cards. Completion signal: the ended card's own
+ * picks, field, count line and buttons, its thread's one new message, and
+ * the drafts and requests kept after the app quit.
+ */
+const BEFORE = "After the morning ";
+const WHILE = "tide, and keep the header row";
+
+function seedCard(dir: string, card: WithdrawnCard, body: string, action: string) {
+  const db = openDatabase(dir);
+  try {
+    new CardStore(db).upsert({
+      id: card.id,
+      author: "firstmate",
+      meta: "firstmate",
+      title: card.title,
+      priority: 20,
+      status: "ready",
+      createdAt: Date.now(),
+      body,
+      actions: [{ id: "go", label: action, default: true }],
+    });
+  } finally {
+    db.close();
+  }
+}
+
+const choice = (name: string, legend: string, options: readonly string[]) =>
+  `<fieldset><legend>${legend}</legend>${options
+    .map(
+      (label) =>
+        `<label><input type="radio" name="${name}" value="${label.toLowerCase().replaceAll(" ", "-")}"> ${label}</label>`,
+    )
+    .join("")}</fieldset>`;
+
+const listed = (page: Page, card: WithdrawnCard) =>
+  page.evaluate(
+    async (id) => (await window.infinitary.cards.list()).find((entry) => entry.id === id),
+    card.id,
+  );
+
+async function withdraw(page: Page, ...cards: WithdrawnCard[]) {
+  await promptInput(page).fill(
+    cards.map((card) => `${WITHDRAW_PROMPT} ${card.subject}`).join(" and "),
+  );
+  await promptInput(page).press("Enter");
+}
+
+const radio = (page: Page, card: WithdrawnCard, name: string) =>
+  cardBody(page, card.title).getByRole("radio", { name, exact: true });
+const tideTable = (page: Page) =>
+  cardBody(page, SURVEY.title).getByRole("checkbox", { name: "Keep the tide table", exact: true });
+const unsentLine = (page: Page) => shownEntry(page).locator("[data-card-unsent-picks]");
+const sendAnswers = (page: Page) =>
+  shownEntry(page).getByRole("button", { name: m.cardEndedSendAnswers() });
+
+test("a card its author withdraws keeps the picks and words entered on it until they are sent and the card is closed", async () => {
+  test.setTimeout(180_000);
+  const userDataDir = scratchDir("infinitary-ended-card-picks-");
+  seedCard(
+    userDataDir,
+    SURVEY,
+    `<p>You asked me to plan the harbour survey. The boat is free on Thursday.</p>${choice("harbour", "Which harbour?", ["North Basin", "South Basin"])}<label><input type="checkbox" name="tide" value="yes"> Keep the tide table</label>`,
+    "Start the survey",
+  );
+  const provider = await startMockProvider({ scenarios: [endedCardPicks] });
+  let launched = await launchApp({ userDataDir, reuseMockProvider: provider });
+  const evidence = (name: string) => test.info().outputPath("evidence", name);
+
+  const expectKept = async (page: Page) => {
+    await expect(radio(page, SURVEY, "South Basin")).toBeChecked();
+    await expect(tideTable(page)).toBeChecked();
+    await expect(cardReply(page).field).toHaveValue(BEFORE + WHILE);
+    await expect(unsentLine(page)).toHaveText(m.cardEndedUnsentPicks({ count: 2 }));
+    await expect(sendAnswers(page)).toBeEnabled();
+    await expect(noteDone(page)).toBeVisible();
+  };
+
+  try {
+    await test.step("the author withdraws the card while the captain is typing on it", async () => {
+      const { page } = launched;
+      await showCard(page, SURVEY.title);
+      await expectCardSeen(page, SURVEY.title);
+      await clickInBody(radio(page, SURVEY, "South Basin"));
+      await clickInBody(tideTable(page));
+      await cardReply(page).field.pressSequentially(BEFORE);
+      await withdraw(page, SURVEY);
+      const { field } = cardReply(page);
+      await field.press("End");
+      // One key at a time until the card has ended, so keys land on both sides of its end.
+      let typed = 0;
+      while (typed < WHILE.length - 5) {
+        if (typed < 5 || (await listed(page, SURVEY))?.ended) {
+          await field.pressSequentially(WHILE.charAt(typed), { delay: 40 });
+          typed += 1;
+        }
+      }
+      await field.pressSequentially(WHILE.slice(typed));
+      await expectEndedCard(page, SURVEY.title, { timeout: 30_000 });
+      await expectKept(page);
+      await windowShot(page, evidence("ended-window.png"));
+      await heroShot(launched.app, page, {
+        region: shownEntry(page),
+        name: "ended-card-picks",
+        dir: test.info().outputPath("evidence"),
+      });
+    });
+
+    await test.step("the ended card still holds them after a restart", async () => {
+      await launched.close();
+      launched = await launchApp({ userDataDir, reuseMockProvider: provider });
+      await expectEndedCard(launched.page, SURVEY.title);
+      await expectKept(launched.page);
+    });
+
+    await test.step("the first key sends them as one reply, and the card stays with Close alone", async () => {
+      const { app, page } = launched;
+      expect(provider.allRequestBodies().filter((body) => body.includes(WHILE))).toEqual([]);
+      await pressWindowKey(app, "1", ["meta"]);
+      await expect(sendAnswers(page)).toHaveCount(0);
+      await expect(unsentLine(page)).toHaveCount(0);
+      await expect(cardReply(page).field).toHaveValue("");
+      const replies = await page.evaluate(
+        async (id) =>
+          (await window.infinitary.cards.thread(id)).messages.filter(
+            (message) => message.who === "captain",
+          ),
+        SURVEY.id,
+      );
+      expect(replies).toHaveLength(1);
+      expect(replies[0]).toMatchObject({
+        text: BEFORE + WHILE,
+        answers: expect.arrayContaining([
+          expect.objectContaining({ name: "harbour", values: ["south-basin"] }),
+          expect.objectContaining({ name: "tide", values: ["yes"] }),
+        ]),
+      });
+      await expect
+        .poll(() => provider.requestBodies().some((body) => body.includes(WHILE)))
+        .toBe(true);
+      await expect(shownCard(page, SURVEY.title)).toBeVisible();
+      await windowShot(page, evidence("ended-sent.png"));
+    });
+
+    await test.step("Close takes the card and what it kept", async () => {
+      await noteDone(launched.page).click();
+      await expectNoCard(launched.page, SURVEY.title);
+    });
+  } finally {
+    await launched.close();
+    await provider.close();
+  }
+  expect(readSavedData(userDataDir, (db) => new CardDrafts(db, () => {}).read())).toEqual([]);
+});
+
+test("a withdrawn card put aside stays put aside only while it holds the captain's own unsent entries", async () => {
+  test.setTimeout(120_000);
+  const userDataDir = scratchDir("infinitary-ended-card-aside-");
+  seedCard(
+    userDataDir,
+    TIDES,
+    choice("table", "Which tide table?", ["Harbour office", "Coast guard"]),
+    "Use this table",
+  );
+  seedCard(
+    userDataDir,
+    BUOYS,
+    choice("color", "Which color?", ["Red", "Green"]),
+    "Paint the buoys",
+  );
+  const launched = await launchApp({
+    userDataDir,
+    withMockProvider: true,
+    scenarios: [endedCardPicks],
+  });
+  try {
+    const { page } = launched;
+    const putAside = async (card: WithdrawnCard) => {
+      await cardLeave(page).click();
+      await expect.poll(async () => (await listed(page, card))?.minimized).toBe(true);
+    };
+    await showCard(page, TIDES.title);
+    await expectCardSeen(page, TIDES.title);
+    await clickInBody(radio(page, TIDES, "Coast guard"));
+    await putAside(TIDES);
+    await showCard(page, BUOYS.title);
+    await expectCardSeen(page, BUOYS.title);
+    await putAside(BUOYS);
+
+    await withdraw(page, TIDES, BUOYS);
+    await expect.poll(() => listed(page, BUOYS), { timeout: 30_000 }).toBeUndefined();
+    await expect
+      .poll(async () => {
+        const card = await listed(page, TIDES);
+        return { aside: card?.minimized, ended: card?.ended !== undefined };
+      })
+      .toEqual({ aside: true, ended: true });
+    await expect(shownCard(page, TIDES.title)).toBeHidden();
+
+    await page.evaluate((id) => window.infinitary.cards.show(id), TIDES.id);
+    await expectEndedCard(page, TIDES.title);
+    await expect(radio(page, TIDES, "Coast guard")).toBeChecked();
+    await expect(unsentLine(page)).toHaveText(m.cardEndedUnsentPicks({ count: 1 }));
+    await expect(sendAnswers(page)).toBeVisible();
+  } finally {
+    await launched.close();
+  }
+});

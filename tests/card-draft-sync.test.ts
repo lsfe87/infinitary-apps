@@ -3,6 +3,7 @@ import type { Card } from "@shared/cards";
 import type { FrameAnswer } from "@shared/plugins/bridge";
 import { describe, expect, it } from "vitest";
 import { CardDrafts } from "../src/core/orchestrator/cardDrafts";
+import { EndedCards } from "../src/core/orchestrator/endedCards";
 import { CardStore } from "../src/core/storage/cardStore";
 import { openInMemoryDatabase } from "../src/core/storage/db";
 import {
@@ -106,6 +107,9 @@ class Window {
   readonly bases = new Map<string, DraftBase>();
   /** The card's opening as this window's stack holds it. */
   lifecycle: string | null | undefined = card.lifecycleId;
+  /** Whether this window's stack shows the card as ended. */
+  ended = false;
+  unsentPicks: number | undefined;
   readonly sync: DraftSync;
 
   constructor(
@@ -115,6 +119,10 @@ class Window {
     this.sync = new DraftSync({
       local: () => this.local,
       lifecycle: () => this.lifecycle,
+      ended: () => this.ended,
+      unsentPicks: (_cardId, picks) => {
+        this.unsentPicks = picks;
+      },
       apply: (_cardId, parts: DraftParts) => {
         this.applied.push(parts);
         if (this.typing) {
@@ -179,6 +187,25 @@ function twoWindows() {
   desk.welcome();
   laptop.welcome();
   return { at, time, desk, laptop };
+}
+
+/** Its author withdraws the card while it is in front of the captain, through the first mate's real ending. */
+function withdraw(at: Home) {
+  const store = new CardStore(at.db);
+  const ended = new EndedCards(
+    store,
+    { snapshot: () => [{ ...card, seen: true }], scheduleBroadcast: () => {} },
+    undefined,
+    { tasks: { together: (write) => write() }, endedDrafts: at.drafts },
+  );
+  const left = ended.leaving(card.id);
+  const kept = at.db.transaction(() => {
+    store.resolve(card.id, "withdrawn");
+    return ended.end(left, { by: "crewmate", reason: "Asked again elsewhere." }, 2000);
+  })();
+  ended.hold(card.id, kept);
+  for (const w of at.windows) w.ended = true;
+  return ended;
 }
 
 const stored = (at: Home): CardDraft | undefined => at.drafts.read()[0];
@@ -294,6 +321,43 @@ describe("DraftSync", () => {
     expect(at.drafts.read()).toEqual([]);
     expect(desk.bases.has(card.id)).toBe(false);
   });
+  // Intent (INF-19801's approved plan, "The window"): words being typed as the
+  // card ends are saved to the ended card's draft, and no window blanks them.
+  it("saves words typed as the card ends to its draft, and shows both windows the picks not sent", async () => {
+    const { at, time, desk, laptop } = twoWindows();
+    desk.edit({ answers: [pick("format", "csv")] });
+    await time.advance(DRAFT_QUIET_MS);
+    desk.edit({ words: "Keep the header row" });
+    withdraw(at);
+    desk.welcome();
+    await time.advance(DRAFT_QUIET_MS);
+    expect(desk.local.words).toBe("Keep the header row");
+    expect(stored(at)).toMatchObject({ words: "Keep the header row", unsentPicks: 1 });
+    expect(laptop.local.words).toBe("Keep the header row");
+    expect([desk.unsentPicks, laptop.unsentPicks]).toEqual([1, 1]);
+  });
+
+  // Intent (same plan): a home without the change leaves the window's own picks as today.
+  it("keeps this window's own picks and words when the first mate's computer keeps no ended card's draft", async () => {
+    const { at, time, desk } = twoWindows();
+    desk.edit({ answers: [pick("format", "csv")], words: "Keep the header row" });
+    await time.advance(DRAFT_QUIET_MS);
+    // An older home resolves the card and drops its draft, and still shows it ended.
+    new CardStore(at.db).resolve(card.id, "withdrawn");
+    desk.ended = true;
+    expect(at.drafts.read()).toEqual([]);
+    desk.applied.splice(0);
+    desk.welcome();
+    desk.edit({ words: "Keep the header row, please" });
+    await time.advance(DRAFT_QUIET_MS);
+    desk.welcome();
+    await time.advance(DRAFT_QUIET_MS);
+    expect(desk.applied).toEqual([]);
+    expect(desk.answer("format")).toEqual(["csv"]);
+    expect(desk.local.words).toBe("Keep the header row, please");
+    expect(desk.unsentPicks).toBeUndefined();
+  });
+
   it("sends a change undone while the change before it is on its way", async () => {
     const { at, time, desk, laptop } = twoWindows();
     desk.hold = true;

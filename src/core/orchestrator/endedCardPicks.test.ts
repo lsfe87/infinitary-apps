@@ -96,7 +96,7 @@ describe("what the captain left on a card its crewmate withdrew", () => {
     expect(h.cardDrafts.of(h.id)).toMatchObject({ answers: [FRIDAY], words: "", unsentPicks: 0 });
     expect(h.drawn()?.ended).toBeDefined();
     await vi.waitFor(() =>
-      expect(h.crewmate.promptCalls.at(-1)).toContain(threadEndedCard(sent?.id as string)),
+      expect(h.crewmate.promptCalls.at(-1)).toContain(threadEndedCard(sent?.id as number)),
     );
 
     // Another pick than the one they sent is not sent.
