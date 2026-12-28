@@ -314,7 +314,7 @@ export function fullStory(
     ) as RiskDeclaration,
     requiredActions: [],
     unfinished: open,
-    ...(needsSetting ? { needsSetting } : {}),
+    
   };
 }
 

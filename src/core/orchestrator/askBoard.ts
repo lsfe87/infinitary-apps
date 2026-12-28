@@ -247,7 +247,7 @@ export class AskBoard {
     const needed = new Map<string, NeededSettingName>();
     for (const [id, record] of records) {
       const fact = facts.get(id)?.fact;
-      const name = fact?.kind === "build" && fact.holds ? settingOf(record) : undefined;
+      const name = fact ? settingOf(record) : undefined;
       if (name) needed.set(id, name);
     }
     // One reading of each setting for the whole answer, so its lines agree.
@@ -340,5 +340,5 @@ function keptAfterWeek(
   if (record.status !== "done" || !isMerge(record)) return false;
   if (!read) return false;
   if (!inEffect(read.fact) || setting?.atDefault) return true;
-  return Math.max(record.closedAt ?? 0, read.effectSince ?? 0, setting?.since ?? 0) >= keepFrom;
+  return Math.max(record.closedAt ?? 0, read.effectSince ?? 0) >= keepFrom;
 }
