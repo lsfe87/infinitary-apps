@@ -7,8 +7,9 @@ extension PhoneJourney {
     /// code, in the Google Chrome installed on the computer that runs the part (tests/helpers/phoneBrowser.ts).
     /// Completion: with the phone's question backed out of or an unknown face nothing that takes the page reaches the computer; the page is
     /// laid out for the phone while the person holds it and at 1280 by 800 otherwise; the site was given the right
-    /// words; a page taken on another screen is only watched here until the person confirms once; a page's dialog and a site's ask take either answer; the app switcher shows none of the page, pictures stop
-    /// while the app is away and control stays; the crewmate is woken once by Return control; an
+    /// words; a page taken on another screen is only watched here until the person confirms once; a page's dialog and a site's ask take either answer; a pinch
+    /// enlarges the picture alone and Fit fits it again; the app switcher shows none of the page, pictures stop
+    /// while the app is away and control stays; no typed word and no picture of the page is in the app's stored files; the crewmate is woken once by Return control; an
     /// older computer says to update.
     func testSignInFromTheTasksBrowser() async throws {
         try await launchJoined()
@@ -147,10 +148,27 @@ extension PhoneJourney {
         }
         try await look(dark: false)
 
+        // A pinch enlarges the picture alone: the page is asked for no other size, and Fit, there only while the picture is
+        // enlarged, fits it again.
+        let still = waitForRedraw(page, from: nil)
+        let fitted = shown(siteButton, in: page.frame).count
+        page.pinch(withScale: 2, velocity: 1)
+        _ = waitForRedraw(page, from: still)
+        let pinched = try await browserPage { _ in true }
+        XCTAssertTrue(fits(pinched, page.frame), "\(pinched) for \(page.frame)")
+        picture("browser-zoomed")
+        tapOnPhone(app.buttons["browser-menu"])
+        let fit = app.buttons["Fit"]
+        XCTAssertTrue(fit.waitForPresence(timeout: 10), app.debugDescription)
+        tapOnPhone(fit)
+        let asBefore = NSPredicate { _, _ in abs(self.shown(self.siteButton, in: page.frame).count - fitted) <= fitted / 50 }
+        XCTAssertEqual(waitForPhonePredicate(asBefore, object: page, timeout: 10), .completed, "Fit draws the page's buttons as large as before: \(fitted)")
+
         // The app switcher's picture holds no page; nothing is sent to an app that is away, and control stays.
         let away = try await leaveAndReturn("browser-app-switcher", page)
         XCTAssertEqual(away["held"] as? Bool, true, "\(away)")
         XCTAssertTrue(app.buttons["browser-return"].waitForPresence(timeout: 10), app.debugDescription)
+        try keepsNothing(of: [words.email, words.password])
 
         // Return control asks what later tasks may do with the sign-in, then the request's card goes and one wake comes.
         tapOnPhone(app.buttons["browser-return"])
@@ -334,6 +352,27 @@ extension PhoneJourney {
         XCTAssertEqual(watched["photographed"] as? Int, 1, "\(watched)")
         XCTAssertTrue(drawn.waitForPresence(timeout: 20), app.debugDescription)
         return away
+    }
+
+    /// None of the app's stored files holds a typed word or a JPEG, the form the page's pictures come in. A simulator's
+    /// apps can read each other's folders, and each folder's own record names its app.
+    private func keepsNothing(of words: [String]) throws {
+        let files = FileManager.default
+        let folders = URL(fileURLWithPath: NSHomeDirectory()).deletingLastPathComponent()
+        let mine = try files.contentsOfDirectory(at: folders, includingPropertiesForKeys: nil).first { folder in
+            let record = NSDictionary(contentsOf: folder.appendingPathComponent(".com.apple.mobile_container_manager.metadata.plist"))
+            return record?["MCMMetadataIdentifier"] as? String == "com.getinfinitary.app"
+        }
+        let folder = try XCTUnwrap(mine, "The app's own folder is among \(folders.path)")
+        let kept = words.flatMap { [Data($0.utf8), $0.data(using: .utf16LittleEndian)!] } + [Data([0xff, 0xd8, 0xff, 0xe0, 0, 0x10]) + Data("JFIF".utf8)]
+        var read = 0, holding: [String] = []
+        for case let file as URL in try XCTUnwrap(files.enumerator(at: folder, includingPropertiesForKeys: [.isRegularFileKey])) {
+            guard try file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true, let bytes = try? Data(contentsOf: file) else { continue }
+            read += 1
+            if kept.contains(where: { bytes.range(of: $0) != nil }) { holding.append(file.lastPathComponent) }
+        }
+        XCTAssertEqual(holding, [], "Files keep a typed word or a picture of the page")
+        XCTAssertGreaterThan(read, 0, "The app's stored files were read")
     }
 
     private func browserState() async throws -> [String: Any] { try await home("browser-state", method: "GET") }

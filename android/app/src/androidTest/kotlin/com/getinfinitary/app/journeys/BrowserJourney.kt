@@ -19,6 +19,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 import java.util.regex.Pattern
 import kotlin.math.abs
 
@@ -32,8 +33,9 @@ import kotlin.math.abs
  * for a person's. Completion: with no screen lock, or a question backed out of, nothing that takes the page reaches the
  * computer; the page is laid out for the phone while the person holds it and at 1280 by 800 otherwise; the site was given
  * the right words, those still being composed too; a page taken on another screen is only watched until the person
- * confirms once; a page's dialog and a site's ask take either answer; the recent apps
- * show none of the page, pictures stop while the app is away and control stays; the crewmate is woken once by Return control;
+ * confirms once; a page's dialog and a site's ask take either answer; a pinch enlarges the picture alone and Fit fits it
+ * again; the recent apps show none of the page, pictures stop while the app is away and control stays; no typed word and
+ * no picture of the page is in the app's stored files; the crewmate is woken once by Return control;
  * an older computer says to update.
  */
 @RunWith(AndroidJUnit4::class)
@@ -182,8 +184,21 @@ class BrowserJourney : SecretsJourney() {
         requireVisible(By.res("browser-return"), "Return control after the looks")
         drawn(PAGE)
 
+        // A pinch enlarges the picture alone: the page is asked for no other size, and Fit, there only while the picture is
+        // enlarged, fits it again.
+        val fitted = ofTheSite(bounds())
+        requireVisible(PAGE, "the page to pinch").pinchOpen(0.75f)
+        drawn(PAGE)
+        page("the same size under a pinch") { fits(it) }
+        picture("browser-zoomed")
+        tap(By.res("browser-menu"))
+        tap(By.text("Fit"))
+        eventually("Fit never drew the page's buttons as large as before: $fitted") { abs(ofTheSite(bounds()) - fitted) <= fitted / 50 }
+        drawn(PAGE)
+
         // The recent apps' picture holds no page; nothing is sent to an app that is away, and control stays.
         leaveAndReturn("browser-app-switcher", PAGE) { assertTrue("$it", it.getBoolean("held")) }
+        keepsNothing(listOf(email, password))
 
         // Return control asks what later tasks may do with the sign-in, then the request's card goes and one wake comes.
         tap(By.res("browser-return"))
@@ -373,6 +388,21 @@ class BrowserJourney : SecretsJourney() {
         requireVisible(shown, "the page once the app is back", 30_000)
         val watched = browserState { it.getInt("photographed") == 1 }
         assertEquals("$watched", 1, watched.getInt("photographed"))
+    }
+
+    /** None of the app's stored files holds a typed word or a JPEG, the form the page's pictures come in. */
+    private fun keepsNothing(words: List<String>) {
+        val app = instrumentation.targetContext
+        val files = listOfNotNull(app.dataDir, app.externalCacheDir, app.getExternalFilesDir(null)).flatMap { it.walkTopDown().filter(File::isFile) }
+        assertTrue("The app's stored files were read", files.isNotEmpty())
+        // One byte a character, so a file's bytes and what is looked for compare as they stand.
+        val kept = words.flatMap { listOf(it.toByteArray(), it.toByteArray(Charsets.UTF_16LE)) }.map { String(it, Charsets.ISO_8859_1) } +
+            "\u00ff\u00d8\u00ff\u00e0\u0000\u0010JFIF"
+        val holding = files.filter { file ->
+            val bytes = runCatching { file.readText(Charsets.ISO_8859_1) }.getOrDefault("")
+            kept.any { it in bytes }
+        }
+        assertEquals("Files keep a typed word or a picture of the page", emptyList<String>(), holding.map { it.name })
     }
 
     /** The asks that take a page: a card's press and Take control. */
