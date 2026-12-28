@@ -5,7 +5,7 @@ The iPhone, iPad and Android apps can now take over a task's browser (`docs/task
 A site that signs in with a short-lived device code is quicker on a phone than its sign-in page, so the crewmate offers that way too.
 
 The one served home is the description of `browser_handoff` on the crewmate's card tool, `BROWSER_HANDOFF_DESCRIPTION` in `src/core/pi/cardTool.ts`.
-This adds about 65 tokens by the app's characters-per-four estimate to a crewmate whose task may have a browser; the first mate's fixed prompt is unchanged.
+A crewmate reads it in `infinitary-card-axi emit --help --full`, so its fixed prompt, which carries only that description's `A hand-off is a decision` sentence, does not grow; the first mate's is unchanged too.
 
 On a phone's call, a press by voice of a button that hands over the browser is now refused as the captain's own click on the screen (`clickOnly` in `CARD_ACT_REFUSALS`), no longer as one done on the computer.
 

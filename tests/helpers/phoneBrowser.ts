@@ -6,13 +6,16 @@ import type { HostCapabilities, HostTaskBrowser } from "@core/host";
 import type { Core } from "@core/index";
 import { BROWSER_RETURNED_OPENING } from "@core/orchestrator/captainWakes";
 import { BROWSER_SIGN_IN_STEP } from "@core/pi/cardTool";
+import { forkChildProcess } from "@core/sql/forkChildProcess";
 import { seedTask } from "@core/tasks/seedTask";
 import { type ChromeEngine, createChromeEngine } from "../../src/main/host/chrome/chromeEngine";
 import { findChrome } from "../../src/main/host/chrome/findChrome";
 import type { Scenario, ScenarioAnswer } from "../e2e/mockProvider";
 import { providerMessages } from "../e2e/providerRequest";
+import { buildAxiProcess } from "./axiProcessBuild";
 import { BEFORE_CALLS, callAsks } from "./phoneCall";
 import { clearPhoneCards } from "./phoneCrewCards";
+import { scratchDir } from "./scratchDirs";
 
 /**
  * The phones' browser part (docs/ios.md, "A task's browser"): the test home's task browsers are the Google
@@ -331,18 +334,20 @@ function browserControls(
   };
 }
 
-/** The part's Chrome, which starts only once the part opens a page, and its controls once the core that uses it stands. */
-export function phoneBrowser(root: string) {
+/**
+ * The part's Chrome, which starts only once the part opens a page, and its controls once the core that uses it stands.
+ * `browser` is the part's own home: a crewmate is given its browser only beside a real command process, and once there is
+ * one its card and report go through its shell. Any other home names none, so its crewmates run the app's commands in
+ * the home's own process.
+ */
+export async function phoneBrowser(root: string, { browser }: { browser?: boolean }) {
   const host = chromeHost(root);
   return {
     capabilities: {
       browser: host.browser,
-      // A crewmate is given its browser only beside the task commands. The scripted ones run none, so none is built.
-      axiProcess: {
-        spawn: () => {
-          throw new Error("The phone test home built no command process for this part");
-        },
-      },
+      ...(browser && {
+        axiProcess: forkChildProcess(await buildAxiProcess(scratchDir("infinitary-axi-process-"))),
+      }),
     } satisfies Pick<HostCapabilities, "browser" | "axiProcess">,
     controls: (core: Core, until: Until, bodies: () => readonly string[]) =>
       browserControls(core, host, until, bodies),

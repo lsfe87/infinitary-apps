@@ -78,7 +78,7 @@ import { raiseEndedCard, raiseTaskEndedCard } from "./phoneEndedCards";
 import { phoneGoogleControls, startPhoneGoogle } from "./phoneGoogle";
 import { phoneHeavyCards } from "./phoneHeavyCards";
 import { type PhoneHomeControls, phoneFaceCommand, phoneHomeKeys } from "./phoneHomeControls";
-import { setPhoneHomeEnv } from "./phoneHomeEnv";
+import { type PhoneHomeStarts, setPhoneHomeEnv } from "./phoneHomeEnv";
 import { phoneHomeUpdateStandIn } from "./phoneHomeUpdate";
 import { LAUNCH_HOME_NAME, phoneLaunchWorld, prepareLaunchHome } from "./phoneLaunchWorld";
 import { raiseMoveCard, showMoveCardPast } from "./phoneMoveCard";
@@ -134,9 +134,7 @@ const MERGE_SINCE_SEEN_SUMMARY =
 export async function startPhoneHome(
   root: string,
   controls?: PhoneHomeControls,
-  // INF-3563: the Settings pages part's computer starts with accounts, projects, usage and automations to show.
-  // INF-5265: a second computer beside it names itself (tests/helpers/phoneSecondHome.ts); `call` picks a voice (phoneCall.ts).
-  options: { settings?: boolean; name?: string; launch?: boolean; call?: boolean } = {},
+  options: PhoneHomeStarts = {},
 ) {
   const homeName = options.name ?? (options.launch ? LAUNCH_HOME_NAME : "Test Mac mini");
   // The move-reach part opens the connection again at another port (`reach-another-start`).
@@ -189,7 +187,7 @@ export async function startPhoneHome(
   // INF-5531 piece 2: the `sql` read's query process, the core's own entry built as the app builds it. Only the
   // cards-reads part asks for it, so its controls build it there, before a card first reads the record.
   let sqlEntry: string | undefined;
-  const chrome = phoneBrowser(root);
+  const chrome = await phoneBrowser(root, options);
   const core = await startCore({
     frameLib,
     ...chrome.capabilities,
