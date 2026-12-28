@@ -6,18 +6,14 @@
       "title": "Run a project's crew commands in a virtual machine on a Mac",
       "body": "On a Mac with Apple silicon, Runs in also offers a Linux or a macOS virtual machine on Tart, which you install yourself. The macOS one comes with Xcode, so builds run apart from your Mac. Each task gets its own machine, with its own copy of the project inside, and both go when the task closes. The first one on a computer downloads its system, often tens of gigabytes, and one Mac runs at most two macOS virtual machines at a time. Claude and Antigravity work on the computer's own files, so they take no tasks there.",
       "area": "projects",
-      "picture": {
-        "dark": "runs-in-virtual-machine-dark.webp",
-        "light": "runs-in-virtual-machine-light.webp",
-        "alt": "A project's page in Settings with Runs in set to Tart (macOS), under Runs on in the Tasks group"
-      },
       "docsSite": [
         "projects",
         "secrets"
       ],
       "provenance": {
         "origin": "change"
-      }
+      },
+      "noPicture": "Being taken on this branch"
     }
   ]
 }
