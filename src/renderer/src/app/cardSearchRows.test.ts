@@ -103,7 +103,7 @@ it("omits a visible card that its author ended", () => {
   });
   expect(cardSearchRows({ ...shell, cards: [ended] }, "installer", () => ({}))).toEqual([]);
   // INF-19801's approved plan: one put aside with something unsent stays put aside, so it is found there.
-  const aside = { ...ended, minimized: true };
+  const aside = { ...ended, minimized: true as const };
   expect(
     cardSearchRows({ ...shell, cards: [aside] }, "installer", () => ({})).map((row) => [
       row.cardId,

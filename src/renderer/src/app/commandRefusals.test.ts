@@ -106,7 +106,11 @@ describe("why a window command cannot run now", () => {
   it("takes a second choice on an ended card only while its Send my answers shows", () => {
     const ended = card("a", {
       ended: { by: "crewmate", at: 2, line: "Its crewmate ended this card." },
-      noteDone: { label: "Close", closesTask: false },
+      noteDone: {
+        label: "Close",
+        restWords: "Close · nothing on it waits on you",
+        closesTask: false,
+      },
     });
     const state = { ...HOME, cards: [ended] };
     const unsent = { ...CLEAR, answersToSend: true };
