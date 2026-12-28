@@ -9,6 +9,7 @@ import {
 import { withoutPlanStepsPanel } from "@shared/planStepsInBody";
 import type { CardStore } from "../storage/cardStore";
 import type { TaskService } from "../tasks/taskService";
+import type { CardDrafts, LeavingDraft } from "./cardDrafts";
 import type { StackOrder } from "./stackRanks";
 
 /**
@@ -25,12 +26,18 @@ export const ENDED_STAYS =
  * reads them but the stack the views draw (`CardService.stack`), until the
  * captain closes one. Saved on the resolved row (`CardStore.markEnded`), so a
  * restart keeps them. This class is the one writer.
+ *
+ * What the captain entered on one and has not sent stays with it until they
+ * send it or close it (`CardDrafts.stay`), so a card they put aside, or one
+ * off the stage, stays for that too. Its author hears that such a card left,
+ * as it hears of any other, so no agent can tell from an answer or a read that
+ * something was entered: agents read `told`, never the whole set.
  */
 export class EndedCards {
   private readonly cards = new Map<string, Card>();
 
   constructor(
-    private readonly store: Pick<CardStore, "markEnded" | "listEnded">,
+    private readonly store: Pick<CardStore, "markEnded" | "listEnded" | "setMinimized">,
     /** The open stack: its snapshot and its push. */
     private readonly open: {
       snapshot(): Card[];
@@ -42,10 +49,12 @@ export class EndedCards {
     },
     /** The stack's order; by card priority and age alone when absent (`compareStack`). */
     private readonly order?: Pick<StackOrder, "sort">,
-    /** What a captain's Close answers when the card stands in for a closing note. */
+    /** What a captain's Close answers when the card stands in for a closing note, and what they left unsent on a card. */
     private readonly host?: {
       tasks: Pick<TaskService, "together">;
       captainResponded?: (card: Card, how: "close") => unknown;
+      /** Absent, an ended card keeps no draft. */
+      endedDrafts?: Pick<CardDrafts, "leaving" | "stay" | "ended">;
     },
   ) {}
 
@@ -67,15 +76,52 @@ export class EndedCards {
     return this.cards.get(id);
   }
 
+  /** The ended cards as every reader in the crew sees them: one kept only for unsent entries reads as gone. */
+  readonly told = {
+    has: (id: string): boolean => this.told.get(id) !== undefined,
+    get: (id: string): Card | undefined => {
+      const card = this.cards.get(id);
+      return card?.ended?.quiet ? undefined : card;
+    },
+  };
+
+  /** The captain replied under an ended card, so its author knows it is still up and may answer there. */
+  replied(id: string): void {
+    const card = this.cards.get(id);
+    if (!card?.ended?.quiet) return;
+    const { quiet: _quiet, ...ended } = card.ended;
+    this.store.markEnded(id, ended);
+    this.cards.set(id, { ...card, ended });
+  }
+
+  /** The unsent draft of a card about to end, to read before the write that resolves it deletes it. */
+  leaving(id: string): LeavingDraft | undefined {
+    return this.host?.endedDrafts?.leaving(id);
+  }
+
+  /** Puts an ended card aside or brings it back; false for one that is not up or already stands there. */
+  setAside(id: string, aside: boolean): boolean {
+    const card = this.cards.get(id);
+    if (!card || Boolean(card.minimized) === aside) return false;
+    const { minimized: _was, ...rest } = card;
+    this.store.setMinimized(id, aside);
+    this.cards.set(id, { ...rest, ...(aside ? { minimized: true as const } : {}) });
+    this.open.scheduleBroadcast();
+    return true;
+  }
+
   /**
    * The card as its author ends it: kept, ended, when the stage shows it and
-   * the captain has seen it in this lifecycle; undefined for one they never
-   * saw or put aside, which leaves as before. Saved in the caller's write.
+   * the captain has seen it in this lifecycle, or when it holds what they
+   * entered and have not sent (`draft`, from `leaving`); undefined for any
+   * other, which leaves as before. Saved in the caller's write.
    * A card the captain's reply settled (`settled`, #454) says so in its line;
-   * one it put off (`putOff`, INF-13176) says what brings it back.
+   * one it put off (`putOff`, INF-13176) says what brings it back, and keeps
+   * no draft: that went with the put-off, and comes back with the card.
    */
   end(
     shown: Card | undefined,
+    draft: LeavingDraft | undefined,
     by: "crewmate" | "firstmate",
     reason: string | undefined,
     at: number,
@@ -84,7 +130,8 @@ export class EndedCards {
   ): Card | undefined {
     const why = reason?.trim();
     const line = putOff ?? (settled && why ? settledLineOf(why) : endedLineOf(by, why));
-    return this.keep(shown, { by, ...(why ? { reason: why } : {}), at, ...line });
+    const ended = { by, ...(why ? { reason: why } : {}), at, ...line };
+    return this.keep(shown, putOff ? undefined : draft, ended);
   }
 
   /**
@@ -93,16 +140,28 @@ export class EndedCards {
    */
   endWithTask(
     shown: Card | undefined,
+    draft: LeavingDraft | undefined,
     at: number,
     line: Pick<CardEnded, "line" | "said">,
   ): Card | undefined {
-    return this.keep(shown, { by: "host", at, ...line });
+    return this.keep(shown, draft, { by: "host", at, ...line });
   }
 
-  private keep(shown: Card | undefined, ended: CardEnded): Card | undefined {
-    const kept =
-      shown?.seen && onStage(shown) && !shown.minimized ? { ...shown, ended } : undefined;
-    if (shown) this.store.markEnded(shown.id, kept?.ended);
+  /** The one keep rule. The draft goes back only after the row is marked ended, which is what its writer takes. */
+  private keep(
+    shown: Card | undefined,
+    draft: LeavingDraft | undefined,
+    ended: CardEnded,
+  ): Card | undefined {
+    if (!shown) return undefined;
+    const inFront = shown.seen && onStage(shown) && !shown.minimized;
+    const kept = inFront
+      ? { ...shown, ended }
+      : draft?.unsent
+        ? { ...shown, ended: { ...ended, quiet: true as const } }
+        : undefined;
+    this.store.markEnded(shown.id, kept?.ended);
+    if (kept && draft) this.host?.endedDrafts?.stay(draft);
     return kept;
   }
 
@@ -140,8 +199,10 @@ export class EndedCards {
   }
 
   hold(id: string, kept: Card | undefined): void {
-    if (kept) this.cards.set(id, kept);
-    else this.cards.delete(id);
+    if (kept) {
+      this.cards.set(id, kept);
+      this.host?.endedDrafts?.ended(id);
+    } else this.cards.delete(id);
     this.open.scheduleBroadcast();
   }
 
@@ -197,7 +258,8 @@ export class EndedCards {
 }
 
 /**
- * An ended card as the stack draws it: as the captain last saw it, with no
+ * An ended card as the stack draws it: as the captain last saw it, put aside
+ * when they had put it there, with no
  * actions, no hold, update or merge parts to act on, no line saying what a
  * merge would do, no steps of a plan to do, and one Close, as a note's button
  * and in the corner. What its Close answers stays the core's own. The ending
@@ -208,7 +270,6 @@ function endedView(card: Card): Card {
   const {
     awaiting: _awaiting,
     sentBackAt: _sentBackAt,
-    minimized: _minimized,
     changes: _changes,
     answerDone: _answerDone,
     requiredActions: _requiredActions,
@@ -232,7 +293,12 @@ function endedView(card: Card): Card {
   };
 }
 
-function drawnEnding({ answers: _answers, read: _read, ...ended }: CardEnded): CardEnded {
+function drawnEnding({
+  answers: _answers,
+  read: _read,
+  quiet: _quiet,
+  ...ended
+}: CardEnded): CardEnded {
   return ended;
 }
 

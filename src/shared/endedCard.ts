@@ -48,6 +48,13 @@ export const cardEndedSchema = z.object({
    * answers it. Saved on the row only: the stack the views draw leaves it out.
    */
   answers: z.literal(true).optional(),
+  /**
+   * Kept only for what the captain entered and has not sent, where the card
+   * would otherwise have left: its author was told it left, so nothing an
+   * agent reads names it until the captain replies under it. Saved on the row
+   * only: the stack the views draw leaves it out.
+   */
+  quiet: z.literal(true).optional(),
 });
 export type CardEnded = z.infer<typeof cardEndedSchema>;
 

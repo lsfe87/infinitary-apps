@@ -5,6 +5,7 @@ import { mergingClose } from "../storage/changeProjection";
 import type { TaskRecord } from "../storage/taskRecords";
 import { CLOSE_EVENT_KIND } from "../tasks/taskCloses";
 import type { TaskService } from "../tasks/taskService";
+import type { LeavingDraft } from "./cardDrafts";
 import type { EndedCards } from "./endedCards";
 import { questionsLostBy } from "./lostQuestions";
 import { reviewedTaskOf } from "./reviewCard";
@@ -54,8 +55,13 @@ export function questionsEndedWith(
   stage: () => readonly Card[],
 ):
   | {
-      /** Keeps `card` marked ended when it is one of them and the captain had seen it. Saved in the caller's write. */
-      keep(ended: Pick<EndedCards, "endWithTask">, card: Card, at: number): Card | undefined;
+      /** Keeps `card` marked ended when it is one of them and the captain had seen it or left something unsent on it. Saved in the caller's write. */
+      keep(
+        ended: Pick<EndedCards, "endWithTask">,
+        card: Card,
+        draft: LeavingDraft | undefined,
+        at: number,
+      ): Card | undefined;
     }
   | undefined {
   const record = tasks.get(taskId);
@@ -77,9 +83,9 @@ export function questionsEndedWith(
   const last = new Map(stage().map((card) => [card.id, card]));
   const line = taskEndedLineOf(record.key || record.id, endingOf(record, data), sentence);
   return {
-    keep: (ended, card, at) =>
+    keep: (ended, card, draft, at) =>
       card.author !== "host" && lost.has(card.id)
-        ? ended.endWithTask(last.get(card.id), at, line)
+        ? ended.endWithTask(last.get(card.id), draft, at, line)
         : undefined,
   };
 }
@@ -88,7 +94,9 @@ export function questionsEndedWith(
  * Whether a question the task's last close left marked ended stands in for
  * its closing note, so one ending never leaves two cards. The newest such card
  * takes the note's place: it notifies as the note would, and answers the
- * captain's message when the note would have (`answering`).
+ * captain's message when the note would have (`answering`). One kept only for
+ * unsent entries never does, since it may stand put aside, where the ending
+ * would go unread.
  */
 export function standsForClose(
   ended: Pick<EndedCards, "values" | "standIn">,
@@ -102,6 +110,7 @@ export function standsForClose(
     .filter(
       (card) =>
         card.ended?.by === "host" &&
+        !card.ended.quiet &&
         card.ended.at >= closedAt &&
         (card.taskId === taskId || reviewedTaskOf(card, tasks) === taskId),
     )
