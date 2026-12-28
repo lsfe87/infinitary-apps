@@ -1630,6 +1630,8 @@ an outside report of eight cards whose unsent picks went when their author withd
   whose confirm line named each question first,
   and the end of one of the app's own cards,
   such as an approval or a sign-in.
+- What no save has reached cannot keep a card up: a window or phone saves 0.4 seconds after an entry, once the captain pauses, or when it reaches the first mate's computer again.
+  So a crew card that asked nothing leaves with its first entry when its task closes before that save.
 - The ended card's minus puts it aside while it holds something unsent, and says so (`endedAsideCornerOf`, `src/shared/endedCard.ts`); Close alone ends it.
   With nothing unsent the minus is Close, since an empty ended card has nothing to come back for.
   The window (`putUnsentAside`,
