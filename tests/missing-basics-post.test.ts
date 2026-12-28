@@ -408,7 +408,7 @@ describe("missing-basics.yml", () => {
     expect(writes(read!.permissions)).toEqual([]);
     expect(writes(writer!.permissions)).toEqual(["issues", "pull-requests"]);
     const runs = (ref: string, dry_run?: boolean) =>
-      Boolean(workflowValue(writer!.if, { github: { ref }, inputs: { dry_run } }));
+      Boolean(workflowValue(writer!.if!, { github: { ref }, inputs: { dry_run } }));
     expect(runs("refs/heads/main")).toBe(true);
     expect(runs("refs/heads/main", false)).toBe(true);
     expect(runs("refs/heads/main", true)).toBe(false);

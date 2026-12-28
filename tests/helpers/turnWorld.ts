@@ -24,6 +24,15 @@ type Comment = { id: number; user: User; body: string; created_at: string; edits
 type Edit = { at: string; by: User };
 type Run = { id: number; name: string; conclusion: string; jobs: Record<string, unknown>[] };
 type Params = Record<string, never> & { sha?: string; ref?: string; body?: string };
+/** GitHub's REST timeline dates a commit by its committer and every other event by itself. */
+type RestEvent = {
+  event: string;
+  created_at?: string;
+  committer?: { date: string };
+  actor?: User;
+  label?: { name: string };
+  body?: string;
+};
 /** Writes a run left for later, so the runs of two events overlap. */
 type LabelWrite = () => void;
 
@@ -230,7 +239,7 @@ export class TurnWorld {
 
   /** The item's timeline as GitHub's REST API lists the events the timer reads. */
   private restTimeline() {
-    return [
+    const events: RestEvent[] = [
       ...this.labeled.map(({ name, at }) => ({
         event: "labeled",
         label: { name },
@@ -247,7 +256,8 @@ export class TurnWorld {
         body,
         created_at,
       })),
-    ].toSorted((a, b) =>
+    ];
+    return events.toSorted((a, b) =>
       (a.created_at ?? a.committer!.date).localeCompare(b.created_at ?? b.committer!.date),
     );
   }

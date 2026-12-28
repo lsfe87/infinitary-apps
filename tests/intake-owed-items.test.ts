@@ -381,14 +381,20 @@ describe("owed-items.mjs, what a round lists", () => {
     const save = (file: string, items: SavedItem[]) =>
       writeFileSync(
         join(dir, file),
-        printedRead(`/${file}`, want.find((each) => each.file === file)!.fields!, items),
+        printedRead(
+          `/${file}`,
+          want.flatMap((each) => (each.file === file && "fields" in each ? each.fields : [])),
+          items,
+        ),
       );
     save("closed-1", [
       item(90, "2026-12-03T08:00:00Z", { closed: "2026-12-04T02:00:00Z" }),
       recent,
     ]);
     save("closed-timer-1", [timed(32, "2026-09-04T01:00:00Z"), recent]);
-    expect(owedItems({ ...readSaved(dir), since: "2026-12-04T00:00:00Z" })).toMatchObject({
+    expect(
+      owedItems({ ...readSaved(dir), turns: null, since: "2026-12-04T00:00:00Z" }),
+    ).toMatchObject({
       batches: [[32, 33]],
       timedOut: [33, 32],
       skipped: { unchanged: 1 },
