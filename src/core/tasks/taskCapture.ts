@@ -16,7 +16,6 @@ import { reportSummary } from "@shared/feed";
 import { englishOf, said, saidLine } from "@shared/i18n/said";
 import type { LastTurn, LastTurnReply } from "@shared/lastTurn";
 import type { ConversationWindowInput } from "@shared/reviewWindow";
-import { taskChangeOf } from "@shared/taskFacts";
 import { savedTaskTitle } from "@shared/taskTitle";
 import { messageThroughNow, THROUGH_THE_VOICE, throughNow } from "../askedFromTheCommand";
 import {
@@ -230,7 +229,11 @@ export class TaskCapture {
             .filter((link) => link.actor !== "crewmate" || !crewFound(taskId))
             .map((link) => link.toId);
         },
-        foundOn: (taskId) => this.foundOn(taskId),
+        foundOn: (taskId) =>
+          this.writer.links
+            .listFrom(taskId, "discovered-from")
+            .filter((link) => link.actor === "crewmate" && crewFound(taskId))
+            .map((link) => link.toId),
         // The app files a merge's step and links it to that merge in one
         // write (`TaskDeliveries.activateAfterMergeSteps`).
         filedAtMerge: (taskId) => this.tasks.graph.mergesThatFiled(taskId).length > 0,
@@ -457,48 +460,11 @@ export class TaskCapture {
 
   /** The task whose crewmate's report this task's work came from, when it saved one (INF-2326). */
   reportOrigin(id: string): string | undefined {
-    for (const event of this.writer.events.listOriginEvents(id)) {
+    for (const event of this.writer.events.listFor(id)) {
       const saved = savedOriginOf(event);
       if (saved) return saved.kind === "report" ? saved.taskId : undefined;
     }
     return undefined;
-  }
-
-  /**
-   * Whether this task came, however many steps back, out of a task that put
-   * up a change of its own: filed after that task's report, or found by its
-   * crewmate outside that work. A report or a find of a change is about the
-   * change, no longer about what the automation run it keeps
-   * (`automationRunKept`) had found. A program's part comes from what its
-   * program came from: it is a step of the program's own work.
-   */
-  cameFromAChange(id: string): boolean {
-    const seen = new Set<string>();
-    const walk = (taskId: string): boolean => {
-      if (seen.has(taskId)) return false;
-      seen.add(taskId);
-      const reporter = this.reportOrigin(taskId);
-      const from = [...(reporter ? [reporter] : []), ...this.foundOn(taskId)];
-      if (from.some((source) => this.ownChange(source) || walk(source))) return true;
-      const task = this.writer.store.get(taskId);
-      return !!task?.shape?.program_part && !!task.parentId && walk(task.parentId);
-    };
-    return walk(id);
-  }
-
-  /** The tasks whose crewmate found this one outside their own work (`file_followup`), never a program it started for it. */
-  private foundOn(id: string): string[] {
-    if (this.writer.store.get(id)?.shape?.program) return [];
-    return this.writer.links
-      .listFrom(id, "discovered-from")
-      .filter((link) => link.actor === "crewmate")
-      .map((link) => link.toId);
-  }
-
-  /** Whether a task put up a change of its own, never one it only selected to check (`checkTarget`). */
-  private ownChange(id: string): boolean {
-    const delivery = this.writer.store.get(id)?.delivery;
-    return !!delivery && !delivery.checkTarget && taskChangeOf(delivery) !== null;
   }
 
   /**

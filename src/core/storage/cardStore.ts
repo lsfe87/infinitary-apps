@@ -1211,10 +1211,6 @@ export class CardStore {
     return this.threads.messagesForTask(taskId, upTo);
   }
 
-  captainRepliedOn(taskId: string, by: number): boolean {
-    return this.threads.captainRepliedOn(taskId, by);
-  }
-
   messageById(id: number): CardMessage | undefined {
     return this.threads.messageById(id);
   }

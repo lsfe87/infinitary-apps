@@ -238,14 +238,11 @@ export class CardService {
       get: (id) => this.cards.get(id),
       task: (id) => host.tasks.get(id),
       runOf: (taskId) => host.tasks.capture.automationRunKept(taskId),
-      cameFromAChange: (taskId) => host.tasks.capture.cameFromAChange(taskId),
-      captainRepliedOn: (taskId, by) => host.cardStore.captainRepliedOn(taskId, by),
       validationCard: (task, cardId) =>
         task.delivery?.liveValidation?.permissions.some((item) => item.decision?.card === cardId) ??
         false,
       put: (card, options) => this.put(card, options),
       takeDown: (id, reason) => this.takeDown(id, reason),
-      now: () => host.now(),
     });
     const stack: CardStack = {
       cards: this.cards,
@@ -1479,11 +1476,6 @@ export class CardService {
    */
   runCardRows(): ReadonlySet<string> {
     return this.runs.reconcile();
-  }
-
-  /** Draw the stack again once a day has begun, so a run card's title gains its run's date with nothing else moving. */
-  redrawOnNewDay(): void {
-    if (this.runs.dayTurned()) this.scheduleBroadcast();
   }
 
   /** An open card as the views draw it, with the words no reader in the crew is given (`EndedCards.stack`). */
