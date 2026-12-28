@@ -165,6 +165,14 @@ test("a crewmate's note whose task closes keeps the words typed on it, says its 
     await showCard(page, ENDED_TASK_NOTE_TITLE);
     await expectCardSeen(page, ENDED_TASK_NOTE_TITLE);
     await cardReply(page).field.fill(words);
+    // The close keeps what the first mate's computer holds, and a window saves only once typing pauses.
+    await expect
+      .poll(() =>
+        page.evaluate(async () =>
+          ((await window.infinitary.cards.drafts?.()) ?? []).map((draft) => draft.words),
+        ),
+      )
+      .toContain(words);
 
     await promptInput(page).fill(ENDED_TASK_MOVED);
     await promptInput(page).press("Enter");
