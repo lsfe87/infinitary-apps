@@ -280,7 +280,10 @@ GitHub sorts each new outside issue and pull request with no model, and a mainta
   A disposition that closes nothing opens an issue closed as not planned again,
   such as a declined idea whose author said what the answer missed (`docs/outside-intake.md`,
   "The reply that turns an idea down").
-  Every disposition also takes `closed by timer` off, and `needs reproduce` and `needs maintainer`, the labels that hand an issue to the maintainers' own rounds (`docs/outside-intake.md`, "The hand-off").
+  Every disposition also takes `closed by timer` off,
+  and `needs reproduce` and `needs maintainer`,
+  the labels that hand an issue to the maintainers' own rounds (`docs/outside-intake.md`,
+  "The hand-off").
   Every disposition but the two that wait on the author takes `waiting on author` off too, and a pull request closes with no reason, which GitHub keeps for issues.
   The same mark from anyone else changes nothing, and a name off the list is no mark.
   When an item's own author comments while it is labeled `waiting on author`, the label comes off and `needs triage` goes on, so the next answer reads the reply.
@@ -289,9 +292,17 @@ GitHub sorts each new outside issue and pull request with no model, and a mainta
   One a person closed since stays closed.
 - **The timer.**
   `waiting-on-author.yml` runs each day on hosted Ubuntu and reads the open items labeled `waiting on author` and the open outside drafts (`scripts/waiting-on-author.mjs`).
-  An item starts waiting at the latest of the label's newest addition, the newest request and its author's newest comment, reopening, push or change of draft; a draft, when its author last did anything on it.
+  An item starts waiting at the latest of the label's newest addition,
+  the newest request and its author's newest comment,
+  reopening,
+  push or change of draft;
+  a draft,
+  when its author last did anything on it.
   After 14 days it gets one reminder, which links the request.
-  14 days after that reminder it closes: an issue as not planned, with a note inviting a new one that links it, and a pull request with the label `closed by timer` and a note that a reply opens it again.
+  14 days after that reminder it closes:
+  an issue as not planned,
+  with a note inviting a new one that links it,
+  and a pull request with the label `closed by timer` and a note that a reply opens it again.
   A pull request whose version passed its review and lacks only `main` gets neither: after 14 days it goes back to the maintainers (`docs/outside-intake.md`, "Missing basics").
   Just before either, it asks whose turn the item is from what happened on it (`docs/outside-intake.md`, "Whose turn it is").
   It leaves alone an item that no longer waits on its author, or that intake does not answer.
