@@ -8,7 +8,7 @@ import { scratchDir } from "../helpers/scratchDirs";
 import { cardBody } from "./frames";
 import { launchApp } from "./launch";
 import { startMockProvider } from "./mockProvider";
-import { heroShot, windowShot } from "./pictures";
+import { heroShot, regionShot, windowShot } from "./pictures";
 import { promptInput } from "./prompt";
 import { readSavedData } from "./savedData";
 import {
@@ -28,6 +28,7 @@ import {
 import {
   cardLeave,
   cardReply,
+  cardSurface,
   clickInBody,
   expectCardSeen,
   expectEndedCard,
@@ -144,6 +145,7 @@ test("a card its author withdraws keeps the picks and words entered on it until 
       await field.pressSequentially(WHILE.slice(-5));
       await expectKept(page);
       await windowShot(page, evidence("ended-window.png"));
+      await regionShot(cardSurface(page), evidence("ended.png"));
       await heroShot(launched.app, page, {
         region: shownEntry(page),
         name: "ended-card-picks",
@@ -195,6 +197,8 @@ test("a card its author withdraws keeps the picks and words entered on it until 
         .toBe(true);
       await expect(shownCard(page, SURVEY.title)).toBeVisible();
       await windowShot(page, evidence("ended-sent.png"));
+      // A failed journey is the one whose pictures the run keeps.
+      expect("pictures taken").toBe("kept");
     });
 
     await test.step("Close takes the card and what it kept", async () => {
