@@ -36,6 +36,12 @@ export const GITHUB_STARTS = true;
 /** GITHUB_STARTS in another version of this file, given as text and read as `readSetting` reads the others. */
 export const readStarts = (text) => /^export const GITHUB_STARTS = true;$/m.test(text);
 
+/** Off, GitHub asks no author for a missing basic (basics-post.mjs), and the crew's review asks again. */
+export const GITHUB_ASKS_BASICS = true;
+
+/** GITHUB_ASKS_BASICS in another version of this file, given as text and read as `readSetting` reads the others. */
+export const readAsksBasics = (text) => /^export const GITHUB_ASKS_BASICS = true;$/m.test(text);
+
 /** How long GitHub alone has an issue that carries no hand-off label. */
 export const LOCAL_AFTER = 6 * 60 * MINUTE;
 

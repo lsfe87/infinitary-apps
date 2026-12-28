@@ -70,6 +70,7 @@ and `tests/intake-replay-set.test.ts` fails without one.
 | Measure first | shared | `drafter`, `judge` | An idea whose case is a number gets the same first reply. |
 | After the evaluation | rounds only | | GitHub drafts no reply that rests on a task. |
 | Which pull requests reach the review | shared | `judge` | `accepted` on an issue is what lets a pull request for it in. |
+| Missing basics | GitHub only | `.github/workflows/missing-basics.yml` | A script finds what git alone shows is missing. |
 | Check starts | shared | `.github/workflows/outside-start.yml` | The review passes a version, and GitHub starts its checks. |
 | Once main passes | shared | `.github/workflows/outside-start.yml` | GitHub reruns the checks; the rounds do while it is off. |
 | After the click | rounds only | | GitHub has no card to click. |
@@ -470,6 +471,7 @@ A hand-off the script cannot read leaves its issues in ordinary batches.
 It also prints when reproduction on GitHub is paused or off,
 and on Mondays' first round how many bugs it reproduced in 7 days against the runs the plan's limit stopped ("Reproduced on GitHub").
 On the day's first round it prints `Accepted items no open task holds` and their numbers, when there are any.
+It prints `Accepted pull requests the waiting-on-author timer closed` and their numbers in every round that lists one ("What a round lists").
 When the brief says "none today",
 the step also runs the day's sweep of waiting tasks,
 `node scripts/intake/waiting-sweep.mjs --dir DIR --repo OWNER/REPO --by KEY`,
@@ -852,6 +854,11 @@ An item is listed when the metadata shows one of these:
   for which the proposer drafts a rerun only while `GITHUB_STARTS` is false,
   and its proposer drafts nothing when none holds;
 - it is a closed item that its author or any other account that cannot write commented on after it closed and after the crew's last reply;
+- it is a closed pull request labeled `accepted` and `closed by timer`:
+  the timer closed it on a silent author though the project wants the change.
+  Its proposer puts in the asks follow-up whether the crew finishes the change with its author credited;
+  the reply to a yes carries the mark `accepted` and to a no `declined`,
+  and either takes the label off and so the item off the list;
 - it is an open issue labeled `needs reproduce` or `needs maintainer`,
   until a live waiting task carries it:
   GitHub's side handed it over ("The hand-off");
@@ -890,6 +897,7 @@ never the list's or the fenced reader's ("The proposals");
 an issue with no news and no waiting task is checked only in a round that lists it for another reason.
 
 A version the crew pushed itself, the `to` of a crew-update mark ("Carrying it to the merge"), is not the author's push: the list may list it, its reader names it as the crew's update, and its proposer drafts nothing for it.
+The comment that asks for missing basics, and the one with which the timer gives a reviewed version back, count as the crew's reply too, though neither opens with the crewmate line ("Missing basics").
 Every other comment from GitHub's bot accounts never moves the clock: the check-file flag, the agreement and Careful review checks and the timer's reminder all leave it where it was.
 A bug's first reply is a crew reply,
 so the bug stays off the list while its reproduce step runs and comes back once the step finished;
@@ -938,9 +946,10 @@ It posts, closes, approves and merges nothing.
 3. The newest mark asks the author for something (`needs-info` or `changes-requested`): its author's, until something answers it, then ours.
    The author's comment, push, edit or reopening answers it, and so do an update the crew pushes and a pass of the checks the note had named before the request.
 4. The newest mark is `pr-welcome`: anyone's.
-5. Anything else is ours.
+5. Its author marks a pull request as a draft and did nothing on it for 14 days since the crew's last answer or update: its author's.
+6. Anything else is ours.
 
-A mark counts from an account that can write to the project or in a reply of GitHub's side that opens with the crewmate line.
+A mark counts from an account that can write to the project, in a reply of GitHub's side that opens with the crewmate line, or in the two comments its scripts write with no model ("Missing basics").
 The author's edit of their description or of a comment of theirs counts even when a maintainer edited the same words later; a maintainer's edit is no answer.
 A version arrived when GitHub made its first check suite, since a commit's own date is whatever its author's computer said.
 One GraphQL query reads 50 issues or 25 pull requests with all of that.
@@ -1499,11 +1508,53 @@ and its file list holds what the checks would fail without:
 a release note or exclusion under `release-notes/changes/` (`docs/release-notes.md`) and,
 where it changes English catalog files,
 the same files in every catalog language (`docs/i18n.md`).
-One whose file list lacks either gets `changes-requested` naming what to add, so no run is spent on a version its checks would fail.
+One whose file list lacks either gets `changes-requested` naming what to add, so no run is spent on a version its checks would fail;
+on an `accepted` pull request GitHub's script asks for that by itself, and the round drafts it only while `GITHUB_ASKS_BASICS` is false ("Missing basics").
 Editing check files holds no pull request back: its review reads each check file it edits, and one in `.github/` goes on a run card ("The review").
 
 These criteria decide which pull requests the crew reads; the review then decides which ones the project would likely merge.
 A review passes a version, or shows a run card for it, only when it would show the merge card for that version if its checks pass, so GitHub spends no run on a change nobody has read.
+
+## Missing basics
+
+`missing-basics.yml` asks the author of an `accepted` pull request for what its newest version still lacks before a review can go on.
+It has no model and no agent.
+It runs every 30 minutes and after each push, reads every open outside pull request, and looks for six things:
+
+| Missing | Found when |
+| --- | --- |
+| `main` | the version conflicts with `main`; the comment names the files |
+| a smaller size | it changes more than the 2,100 lines of "Which pull requests reach the review", counted the same way |
+| a release note | it adds no note or exclusion, or `main`'s check of the notes finds a problem in one it adds |
+| a language | merged with `main`, `main`'s check of the catalogs finds a language it left incomplete |
+| a commit's account | GitHub links one of its newest 100 commits to no account, or its address is one `creditable` (`src/shared/creditable.ts`) refuses |
+| edits by maintainers | `maintainer_can_modify` is off |
+
+`scripts/intake/basics.ts` merges the version with `main` in git's object store and runs `main`'s own checks over the merged files as text.
+It checks out, imports and runs no file of the change.
+What needs a reading or a run is not its to ask for: the need, the code, an English text reworded with its translations left as they were, and evaluation results.
+
+Its post job, the only one that may write, reads GitHub again and leaves one comment with a `changes-requested` mark (`scripts/intake/basics-post.mjs`), only while all of these hold:
+
+- the pull request is open, targets `main`, comes from another copy of the project that still exists, is labeled `accepted` and is no draft;
+- the version it read is still the newest, and neither the crew pushed it nor a maintainer approved it;
+- it is the crew's turn ("Whose turn it is"), and the author did not answer a request about this same version, which a person reads;
+- no such comment names this version yet, so a version never gets two.
+
+When a conflict is all that is left, the comment asks its author to bring `main` in.
+After the maintainer's merge click the crew still does that ("Carrying it to the merge").
+An author who answered a request about their commits' account is not asked for it again.
+A run writes at most 30 comments and leaves the rest to the next, half an hour later.
+
+The run's artifact, `missing-basics`, holds what each version lacks and, under `ready`, the versions that lack nothing and that no review passed yet.
+Setting `GITHUB_ASKS_BASICS` in `scripts/intake/sending.mjs` to false on `main` stops the comments, and the round asks again.
+Started by hand, it only shows what it would ask unless `dry_run` is turned off.
+
+**The silence timer** (`docs/public-ci.md`, "Intake") closes what its author leaves.
+A version that a review passed or a maintainer approved, and that lacks only `main`, it never closes:
+after 14 days it gives the pull request back with an `accepted` mark, and the crew brings `main` in ("A version that conflicts with main").
+That comment names the version, so the script does not ask about it again.
+`tests/missing-basics.bounded.test.ts` checks the comment and the timer over every order of up to four events.
 
 ## Check starts
 
@@ -1716,7 +1767,8 @@ so its review is asked for while they wait;
 asking only once every check passed would wait for checks that never run.
 A version that conflicts with `main` gets no run at all,
 so the proposer reads `mergeable_state` from `/repos/{owner}/{repo}/pulls/{number}` for an `accepted` pull request with no run on its newest version,
-and asks for its review when it is `dirty` ("A version that conflicts with main").
+and asks for its review when it is `dirty` ("A version that conflicts with main"),
+except while its author is asked for `main` and it carries `waiting on author` ("Missing basics").
 Before it asks,
 the proposer lists the tasks not yet closed that may be the pull request's review,
 `tasks` with `status` `live`,

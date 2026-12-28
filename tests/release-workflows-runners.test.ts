@@ -825,6 +825,10 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
     // The recheck of whose turn each outside item is, which holds a write
     // token on any issue or pull request (docs/outside-intake.md, "Whose turn it is").
     "whose-turn.yml:recheck",
+    // The check for missing basics, which reads strangers' files as text and
+    // holds a write token on any pull request (docs/outside-intake.md, "Missing basics").
+    "missing-basics.yml:read",
+    "missing-basics.yml:post",
     // The failed-check note, which holds a write token for an outside pull
     // request (docs/public-ci.md, "Outside contributors").
     "failed-checks.yml:note",

@@ -3,16 +3,20 @@
  * REST and GraphQL answers the intake label scripts read, built from what happened on the item.
  */
 
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { readMethodTemplates } from "../../scripts/intake/draft-check.mjs";
 import { REQUIRED } from "../../scripts/intake-labels.mjs";
 
+const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const MINUTE = 60_000;
 const START = Date.parse("2026-12-20T15:00:00Z");
 const PROJECT = { owner: "infinitary-labs", repo: "infinitary-apps" };
 export const NUMBER = 50;
 export const AUTHOR = { login: "octo-contributor", id: 98765432, type: "User" };
 export const MAINTAINER = { login: "infinitary-maintainer", id: 1001, type: "User" };
-const BOT = { login: "github-actions[bot]", id: 41898282, type: "Bot" };
+export const BOT = { login: "github-actions[bot]", id: 41898282, type: "Bot" };
 export const CREWMATE_LINE = readMethodTemplates().crewmateLine;
 
 type User = typeof AUTHOR;
@@ -23,11 +27,21 @@ type Params = Record<string, never> & { sha?: string; ref?: string; body?: strin
 /** Writes a run left for later, so the runs of two events overlap. */
 type LabelWrite = () => void;
 
+/** The events the timer reads, by the names GitHub's GraphQL and REST APIs give each. */
+const REST_EVENTS: Record<string, string> = {
+  ConvertToDraftEvent: "convert_to_draft",
+  ReadyForReviewEvent: "ready_for_review",
+  ReopenedEvent: "reopened",
+};
 /** GraphQL names a bot without the suffix REST gives its login. */
 const actor = (user: User) => ({
   __typename: user.type,
   login: user.login.replace(/\[bot\]$/, ""),
 });
+
+export const commentUrl = (id: number) =>
+  `https://github.com/infinitary-labs/infinitary-apps/pull/${NUMBER}#issuecomment-${id}`;
+export const STATUS_URL = "https://github.com/infinitary-labs/infinitary-apps/actions/runs/7";
 
 /** Whether a query asks for a kind of timeline event on this kind of item; one for a single item names both kinds' fields. */
 function asksFor(query: string, kind: "issue" | "pull", type: string) {
@@ -55,6 +69,15 @@ export class TurnWorld {
   readonly versions: { sha: string; arrived: string; states: string[]; runs: Run[] }[] = [];
   /** Edits of the description, oldest first. */
   readonly edits: Edit[] = [];
+  /** Whether its author marks it as a draft, which its timeline dates. */
+  draft = false;
+  state: "open" | "closed" = "open";
+  /** Whoever closed it last. */
+  closedBy: User | null = null;
+  /** Whether GitHub can open it again: not once its branch is gone. */
+  reopens = true;
+  /** Each label a run put on, as GitHub's timeline dates it. */
+  readonly labeled: { name: string; at: string }[] = [];
   labelWrites = 0;
   private minute = 0;
   private ids = 100;
@@ -71,8 +94,8 @@ export class TurnWorld {
   get now() {
     return new Date(START + this.minute * MINUTE).toISOString();
   }
-  tick() {
-    this.minute++;
+  tick(minutes = 1) {
+    this.minute += minutes;
   }
   get head() {
     return this.versions.at(-1)!;
@@ -87,6 +110,12 @@ export class TurnWorld {
       states: ["success", careful],
       runs: [],
     });
+  }
+  /** Someone marks it as a draft, or as ready for a review. */
+  draftedBy(by: User, draft: boolean) {
+    this.draft = draft;
+    const type = draft ? "ConvertToDraftEvent" : "ReadyForReviewEvent";
+    this.timeline.push({ type, at: this.now, by });
   }
   comment(user: User, body: string) {
     const made = { id: this.ids++, user, body, created_at: this.now, edits: [] as Edit[] };
@@ -114,10 +143,10 @@ export class TurnWorld {
   item() {
     return {
       number: NUMBER,
-      state: "open",
+      state: this.state,
       user: AUTHOR,
       labels: [...this.labels].map((name) => ({ name })),
-      ...(this.kind === "pull" ? { pull_request: { url: "pulls/50" } } : {}),
+      ...(this.kind === "pull" ? { pull_request: { url: "pulls/50" }, draft: this.draft } : {}),
     };
   }
   private pull() {
@@ -134,7 +163,7 @@ export class TurnWorld {
     return {
       __typename: this.kind === "pull" ? "PullRequest" : "Issue",
       id: "item",
-      closed: false,
+      closed: this.state === "closed",
       number: NUMBER,
       createdAt: new Date(START).toISOString(),
       authorAssociation: "NONE",
@@ -145,6 +174,7 @@ export class TurnWorld {
         pageInfo: { hasPreviousPage: false, startCursor: null },
         nodes: this.comments.map((each) => ({
           id: `comment-${each.id}`,
+          url: commentUrl(each.id),
           createdAt: each.created_at,
           ...newestEdit(each.edits),
           body: each.body,
@@ -158,6 +188,10 @@ export class TurnWorld {
       },
       ...(head && {
         isCrossRepository: true,
+        isDraft: this.draft,
+        maintainerCanModify: true,
+        headRepository: { owner: { __typename: "User" } },
+        reviews: { nodes: [] },
         baseRefName: "main",
         headRefOid: head.sha,
         commits: {
@@ -170,6 +204,7 @@ export class TurnWorld {
                   contexts: REQUIRED.map((context, at) => ({
                     context,
                     state: head.states[at]!.toUpperCase(),
+                    targetUrl: STATUS_URL,
                   })),
                 },
                 checkSuites: { nodes: [{ createdAt: head.arrived }] },
@@ -179,6 +214,30 @@ export class TurnWorld {
         },
       }),
     };
+  }
+
+  /** The item's timeline as GitHub's REST API lists the events the timer reads. */
+  private restTimeline() {
+    return [
+      ...this.labeled.map(({ name, at }) => ({
+        event: "labeled",
+        label: { name },
+        created_at: at,
+        actor: BOT,
+      })),
+      ...this.versions.map(({ arrived }) => ({ event: "committed", committer: { date: arrived } })),
+      ...this.timeline.flatMap(({ type, at, by }) =>
+        REST_EVENTS[type] ? [{ event: REST_EVENTS[type], actor: by, created_at: at }] : [],
+      ),
+      ...this.comments.map(({ user, body, created_at }) => ({
+        event: "commented",
+        actor: user,
+        body,
+        created_at,
+      })),
+    ].toSorted((a, b) =>
+      (a.created_at ?? a.committer!.date).localeCompare(b.created_at ?? b.committer!.date),
+    );
   }
 
   /** Every edit of a comment, or of the description, newest first and with the text as it was written, as GitHub keeps them. */
@@ -224,6 +283,10 @@ export class TurnWorld {
         (await list(params)).data,
       rest: {
         repos: {
+          // main's setting file as it stands in this checkout.
+          getContent: async ({ path }: { path: string }) => ({
+            data: { content: readFileSync(join(root, path)).toString("base64") },
+          }),
           getCollaboratorPermissionLevel: async ({ username }: { username: string }) => ({
             data: { permission: username === MAINTAINER.login ? "admin" : "read" },
           }),
@@ -236,7 +299,7 @@ export class TurnWorld {
         },
         pulls: {
           get: async () => ({ data: this.pull() }),
-          list: async () => ({ data: [this.pull()] }),
+          list: async () => ({ data: this.state === "open" ? [this.pull()] : [] }),
         },
         actions: {
           listWorkflowRunsForRepo: async ({ head_sha }: { head_sha: string }) => ({
@@ -255,6 +318,19 @@ export class TurnWorld {
           }),
         },
         issues: {
+          get: async () => ({ data: { ...this.item(), closed_by: this.closedBy } }),
+          listForRepo: async ({ labels }: { labels?: string }) => ({
+            data:
+              this.state === "open" && (!labels || this.labels.has(labels)) ? [this.item()] : [],
+          }),
+          listEventsForTimeline: async () => ({ data: this.restTimeline() }),
+          update: async ({ state }: { state: "open" | "closed" }) => {
+            if (state === "open" && !this.reopens)
+              throw Object.assign(new Error("Validation Failed"), { status: 422 });
+            this.state = state;
+            if (state === "closed") this.closedBy = BOT;
+            return { data: {} };
+          },
           listComments: async () => ({ data: this.comments.map((each) => ({ ...each })) }),
           createComment: async ({ body }: Params) => ({ data: this.comment(BOT, body!) }),
           updateComment: async ({ comment_id, body }: { comment_id: number; body: string }) => {
@@ -267,7 +343,10 @@ export class TurnWorld {
           addLabels: async ({ labels }: { labels: string[] }) =>
             label(() => {
               this.labelWrites++;
-              for (const name of labels) this.labels.add(name);
+              for (const name of labels) {
+                this.labels.add(name);
+                this.labeled.push({ name, at: this.now });
+              }
             }),
           removeLabel: async ({ name }: { name: string }) =>
             label(() => {

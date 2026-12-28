@@ -6,17 +6,17 @@
  * failed-check marks in comments as data and keeps no other words.
  */
 
-import { readUpdates, REQUIRED } from "../intake-labels.mjs";
+import { readPass, readUpdates, REQUIRED } from "../intake-labels.mjs";
 import { readNote } from "../failed-checks.mjs";
 import { readMark } from "../triage-mark.mjs";
 import { readMethodTemplates } from "./draft-check.mjs";
-import { isBotCrewReply, leftAlone, mayWrite, WORKFLOW_BOT, WRITES } from "./outside.mjs";
+import { isBotCrewReply, leftAlone, mayWrite, readScriptMark, WORKFLOW_BOT, WRITES } from "./outside.mjs";
 
 /** Items to a query: GitHub gives up on one after 10 seconds, and a pull request reads more than an issue. */
 export const PAGE = Object.freeze({ issues: 50, pullRequests: 25 });
 const FAILS = new Set(["FAILURE", "ERROR"]);
 
-const COMMENTS = "pageInfo { hasPreviousPage startCursor } nodes { id createdAt lastEditedAt body author { __typename login } editor { __typename login } }";
+const COMMENTS = "pageInfo { hasPreviousPage startCursor } nodes { id url createdAt lastEditedAt body author { __typename login } editor { __typename login } }";
 const commentsBefore = (cursor) => `comments(last: 100${cursor ? `, before: ${JSON.stringify(cursor)}` : ""}) { ${COMMENTS} }`;
 const EVENT = "createdAt actor { __typename login }";
 /** `types` are GitHub's names for the author's acts other than comments, pushes and description edits. */
@@ -33,12 +33,14 @@ const ISSUE = item(
 // `checkSuites` dates the version: GitHub makes one as the version arrives, while a commit's own
 // date is whatever its author's computer said.
 const PULL = `${item(
-  "REOPENED_EVENT, RENAMED_TITLE_EVENT, HEAD_REF_FORCE_PUSHED_EVENT",
-  `... on ReopenedEvent { ${EVENT} } ... on RenamedTitleEvent { ${EVENT} } ... on HeadRefForcePushedEvent { ${EVENT} }`,
+  "REOPENED_EVENT, RENAMED_TITLE_EVENT, HEAD_REF_FORCE_PUSHED_EVENT, CONVERT_TO_DRAFT_EVENT",
+  `... on ReopenedEvent { ${EVENT} } ... on RenamedTitleEvent { ${EVENT} } ... on HeadRefForcePushedEvent { ${EVENT} } ... on ConvertToDraftEvent { ${EVENT} }`,
 )}
-  isCrossRepository baseRefName headRefOid
+  isCrossRepository isDraft baseRefName headRefOid maintainerCanModify
+  headRepository { owner { __typename } }
+  reviews(last: 20, states: APPROVED) { nodes { author { __typename login } commit { oid } } }
   commits(last: 1) { nodes { commit { oid committedDate
-    status { contexts { context state } }
+    status { contexts { context state targetUrl } }
     checkSuites(first: 100) { nodes { createdAt } } } } }`;
 
 const repository = ({ owner, repo }, body) =>
@@ -119,6 +121,11 @@ async function factsOf(node, { canWrite, crewmateLine, comments, editsOf }) {
   const marks = [];
   const updates = [];
   const authorActs = [];
+  const authorWords = [];
+  /** The version a review passed, unless a later reply of someone who can write took it back. */
+  let passed = null;
+  /** What the two scripts' comments said of each version (./outside.mjs). */
+  const scripted = [];
   /** The author's edits of a text of theirs. GitHub names only its newest editor, so the edits before a maintainer's take a read of their own. */
   const edited = async (text) => {
     if (!text.lastEditedAt) return;
@@ -131,23 +138,35 @@ async function factsOf(node, { canWrite, crewmateLine, comments, editsOf }) {
     const disposition = readMark(comment.body);
     const marked = readUpdates(comment.body);
     const from = { ...account(comment.author), body: comment.body };
+    const pass = readPass(comment.body);
     const crew =
-      (disposition !== null || marked.length > 0) &&
+      (disposition !== null || marked.length > 0 || pass !== null) &&
       (from.user.type === "Bot" ? isBotCrewReply(from, crewmateLine) : await canWrite(from.user.login));
     if (!crew) {
       if (own(comment.author)) {
         authorActs.push(time(comment.createdAt));
+        authorWords.push(time(comment.createdAt));
         await edited(comment);
       }
       continue;
     }
     // A maintainer answers an item they filed with /feedback from the account that filed it, so a
     // marked reply is the crew's and never its author's.
-    if (disposition) marks.push({ disposition, at: time(comment.createdAt) });
+    if (disposition) marks.push({ disposition, at: time(comment.createdAt), url: comment.url });
+    const script = from.user.type === "Bot" ? readScriptMark(comment.body) : null;
+    if (script) scripted.push({ ...script, at: time(comment.createdAt) });
+    // As scripts/intake/start-checks.mjs reads a pass: a bot neither gives one nor takes one back.
+    if (from.user.type !== "Bot") {
+      if (disposition && disposition !== "accepted") passed = null;
+      else if (pass) passed = pass;
+    }
     updates.push(...marked.map(({ to }) => ({ to, at: time(comment.createdAt) })));
   }
   await edited(node);
-  for (const event of node.timelineItems.nodes) if (own(event?.actor)) authorActs.push(time(event.createdAt));
+  const drafted = node.timelineItems.nodes.filter((event) => event?.__typename === "ConvertToDraftEvent");
+  // Turning a pull request into a draft answers no request: it is how an author says they are still at work.
+  for (const event of node.timelineItems.nodes)
+    if (own(event?.actor) && !drafted.includes(event)) authorActs.push(time(event.createdAt));
   const facts = { kind: "issue", createdAt: time(node.createdAt), marks, authorActs };
   if (node.__typename !== "PullRequest") return { number: node.number, labels, head: null, facts };
 
@@ -158,15 +177,29 @@ async function factsOf(node, { canWrite, crewmateLine, comments, editsOf }) {
   const update = updates.findLast((each) => each.to === head);
   if (!update) authorActs.push(versionAt);
   const states = (commit?.status?.contexts ?? []).filter((each) => REQUIRED.includes(each.context));
+  const failing = states.find((each) => FAILS.has(each.state));
+  const approvals = (node.reviews?.nodes ?? []).filter((each) => each.commit?.oid === head).map((each) => loginIn(each.author));
+  let approved = false;
+  for (const login of approvals) approved ||= await canWrite(login);
   const noted = comments.findLast((each) => loginIn(each.author) === WORKFLOW_BOT && readNote(each.body, head));
   return {
     number: node.number,
     labels,
     head,
+    pull: {
+      base: node.baseRefName,
+      maintainerEdits: node.maintainerCanModify,
+      forkOwner: node.headRepository?.owner?.__typename ?? null,
+      requiredPass: REQUIRED.every((name) => states.some((each) => each.context === name && each.state === "SUCCESS")),
+      passed: passed === head,
+      approved,
+      scripted,
+    },
     facts: {
       ...facts,
       kind: "pull",
-      requiredFails: states.some((each) => FAILS.has(each.state)),
+      requiredFails: failing !== undefined,
+      requiredUrl: failing?.targetUrl ?? undefined,
       versionAt,
       crewUpdateAt: update ? update.at : null,
       note: noted
@@ -174,8 +207,11 @@ async function factsOf(node, { canWrite, crewmateLine, comments, editsOf }) {
             ...readNote(noted.body, head),
             at: time(noted.createdAt),
             editedAt: time(noted.lastEditedAt ?? noted.createdAt),
+            url: noted.url,
           }
         : null,
+      draftedAt: node.isDraft ? Math.max(facts.createdAt, ...drafted.map((event) => time(event.createdAt))) : null,
+      authorWords,
     },
   };
 }
@@ -194,12 +230,13 @@ export function turnReader({ github, owner, repo, crewmateLine = readMethodTempl
     /**
      * Every open item intake answers, oldest first, with the query points it took and those left this
      * hour. `failed` holds each item GitHub refused a read of, with why, so one never stops the rest.
+     * `pullsOnly` leaves the issues out.
      */
-    async open() {
+    async open({ pullsOnly = false } = {}) {
       const items = [];
       const failed = [];
       const points = { spent: 0, left: null };
-      for (const [list, fields] of [["issues", ISSUE], ["pullRequests", PULL]]) {
+      for (const [list, fields] of [...(pullsOnly ? [] : [["issues", ISSUE]]), ["pullRequests", PULL]]) {
         let after = null;
         do {
           const { rateLimit, repository: found } = await github.graphql(

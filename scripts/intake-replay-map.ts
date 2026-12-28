@@ -126,6 +126,8 @@ export const SECTION_TO_STEPS: Readonly<Record<string, readonly IntakeStep[]>> =
   "Measure first": ["proposer"],
   "After the evaluation": ["proposer"],
   "Which pull requests reach the review": ["reader", "proposer"],
+  // Scripts with no model ask and close; what a round does with it is the list's and the review's lines.
+  "Missing basics": [],
   "Check starts": ["proposer", "send"],
   "Once main passes": ["reader", "proposer"],
   "After the click": ["picks"],

@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { decode } from "@toon-format/toon";
 import { weekLine } from "./reproduce/week.mjs";
-import { HANDOFF_LABELS, isRegistryItem, PR_WELCOME } from "../intake-labels.mjs";
+import { CLOSED_BY_TIMER, HANDOFF_LABELS, isRegistryItem, PR_WELCOME } from "../intake-labels.mjs";
 import { readMethodTemplates } from "./draft-check.mjs";
 import { inFlightFrom, readTaskAnswers } from "./in-flight.mjs";
 import { isAutomation, isBotCrewReply, leftAlone, loginOf, mayWrite, WORKFLOW_BOT, WRITES } from "./outside.mjs";
@@ -78,6 +78,13 @@ function neverListed(item, canWrite, base) {
 }
 
 /**
+ * Whether an accepted pull request was closed by the waiting-on-author timer and still waits for the
+ * round's answer, which takes the label off.
+ */
+const closedByTimer = (item) =>
+  Boolean(item.pull_request) && [ACCEPTED_LABEL, CLOSED_BY_TIMER].every((name) => labelsOf(item).includes(name));
+
+/**
  * Labels under which every comment of the workflow account counts as the crew's, unread. On an open
  * issue that account writes only replies and the timer's reminder, which comes only after a crew
  * reply, so this never hides that a first reply is owed. `pr-welcome` stays on for as long as the
@@ -99,6 +106,8 @@ const repliedByLabel = (item) => labelsOf(item).some((name) => REPLIED_LABELS.in
  * until a waiting task carries it and again on news, on `unanswered` news whatever the crew replied
  * since, and, while GitHub hands over, an unlabeled one only once it left GitHub's list
  * (`onGitHubsList`); one labeled `pr-welcome`, which GitHub never takes, at once.
+ *
+ * An accepted pull request the timer closed is listed, and named in `timedOut`, until a marked reply answers it.
  *
  * `turns` is GitHub's newest index of whose turn each item is, or null: a pull request whose check
  * fails waits on its author through any reply the index read, and an edit or reopening that answered
@@ -149,8 +158,13 @@ export function owedItems({
   const follow = [];
   /** Since when each open item has been owed an answer, by number. */
   const owedSince = {};
+  const timedOut = [];
   const consider = (item, isClosed) => {
     const labels = labelsOf(item);
+    if (isClosed && closedByTimer(item) && !flying.has(item.number)) {
+      timedOut.push(item.number);
+      return follow.push({ number: item.number, key: at(item.closed_at), act: at(item.closed_at) });
+    }
     const never = neverListed(item, canWrite, baseOf.get(item.number));
     if (never) return skipped[never]++;
     if (flying.has(item.number)) return skipped.inFlight++;
@@ -220,7 +234,7 @@ export function owedItems({
   for (let i = 0; i < listed.length; i += batchSize) batches.push(listed.slice(i, i + batchSize));
   // `acts`: each listed item's newest outside act as an ISO time, or null where no act moves it.
   const acts = Object.fromEntries(entries.map((e) => [e.number, e.act === null ? null : new Date(e.act).toISOString()]));
-  return { since, listed: listed.length, noReply: fresh.length, fresh: fresh.map((entry) => entry.number), batches, skipped, acts, owedSince };
+  return { since, listed: listed.length, noReply: fresh.length, fresh: fresh.map((entry) => entry.number), batches, skipped, acts, owedSince, timedOut };
 }
 
 /**
@@ -633,6 +647,7 @@ function main() {
     );
     for (const digest of result.digests) console.log(`Digest batch, run ${digest.run}, artifact ${digest.artifact}, file ${digest.file}: ${digest.items.join(", ")}`);
     for (const line of labLines(lab, { now, firstToday: since === null })) console.log(line);
+    if (result.timedOut.length) console.log(`Accepted pull requests the waiting-on-author timer closed (${result.timedOut.length}): ${result.timedOut.join(", ")}`);
     if (flight.unheld.length) console.log(`Accepted items no open task holds (${flight.unheld.length}): ${flight.unheld.join(", ")}`);
     result.batches.forEach((batch, i) => console.log(`Batch ${i + 1}: ${batch.join(", ")}`));
   } catch (error) {

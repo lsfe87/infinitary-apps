@@ -1,0 +1,365 @@
+/**
+ * The comment that asks for missing basics, the silence timer beside it, and an author's way back
+ * (docs/outside-intake.md, "Missing basics"). The intent is INF-20364's approved plan, part 1: "a
+ * second run on the same version posts nothing", "only its post job holds a write", "a draft its
+ * author left for 14 days gets the same reminder and close; the reminder links the request; an
+ * author's reply reopens a pull request the timer closed, or says to open a new one if GitHub
+ * refuses". That these hold in every order of events is tests/missing-basics.bounded.test.ts's.
+ */
+
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import {
+  type Finding,
+  type Missing,
+  MOST_COMMENTS,
+  postBasics,
+  readFindings,
+} from "../scripts/intake/basics-post.mjs";
+import { SETTING_FILE } from "../scripts/intake/sending.mjs";
+import { applyMark } from "../scripts/triage-mark.mjs";
+import { tick } from "../scripts/waiting-on-author.mjs";
+import { loadYamlFile, workflowValue } from "./helpers/releaseWorkflows";
+import { scriptsReached } from "./helpers/scriptsReached";
+import {
+  AUTHOR,
+  BOT,
+  CREWMATE_LINE,
+  commentUrl,
+  MAINTAINER,
+  NUMBER,
+  TurnWorld,
+} from "./helpers/turnWorld";
+
+const DAY = 24 * 60;
+const repo = { owner: "infinitary-labs", repo: "infinitary-apps" };
+const mark = (disposition: string) =>
+  `${CREWMATE_LINE}\n\nRead.\n\n<!-- infinitary-triage v1 disposition=${disposition} -->`;
+const conflict: Missing = { conflict: { files: ["src/core/a.ts"] } };
+
+function log() {
+  const kept = { said: [] as string[], failed: [] as string[] };
+  const core = {
+    info: (text: string) => void kept.said.push(text),
+    setFailed: (why: string) => void kept.failed.push(why),
+    summary: { addRaw: (text: string) => void kept.said.push(text), write: async () => undefined },
+  };
+  return { ...kept, core };
+}
+/** The author or a maintainer comments, and the triage-mark workflow runs on it. */
+const says = async (world: TurnWorld, who: typeof AUTHOR, body: string) => {
+  world.tick();
+  const context = world.commentEvent(world.comment(who, body));
+  return applyMark({ github: world.client(), context, core: log().core });
+};
+async function accepted() {
+  const world = new TurnWorld("pull");
+  await says(world, MAINTAINER, mark("accepted"));
+  world.tick();
+  return world;
+}
+function post(
+  world: TurnWorld,
+  missing: Missing,
+  more: Partial<Parameters<typeof postBasics>[0]> = {},
+) {
+  const finding: Finding = { number: NUMBER, head: world.head.sha, askable: true, missing };
+  return postBasics({
+    github: world.client(),
+    context: { repo },
+    core: log().core,
+    findings: [finding],
+    crewmateLine: CREWMATE_LINE,
+    now: () => Date.parse(world.now),
+    pause: async () => undefined,
+    ...more,
+  });
+}
+const silence = (world: TurnWorld, days: number) => {
+  world.tick(days * DAY);
+  return tick({
+    github: world.client(),
+    context: { repo },
+    core: log().core,
+    now: () => new Date(world.now),
+  });
+};
+const byGitHub = (world: TurnWorld) =>
+  world.comments.filter(({ user }) => user === BOT).map(({ body }) => body);
+
+describe("asking for missing basics", () => {
+  it("posts one comment on a version and hands the turn to its author, and a second run posts nothing", async () => {
+    const world = await accepted();
+    expect(await post(world, conflict)).toEqual({
+      asked: [NUMBER],
+      passedOver: [],
+      failed: [],
+      left: 0,
+    });
+    expect([...world.labels].toSorted()).toEqual(["accepted", "waiting on author"]);
+    world.tick();
+    expect(await post(world, conflict)).toMatchObject({
+      asked: [],
+      passedOver: [{ number: NUMBER, why: "this version was already asked about or given back" }],
+    });
+    expect(byGitHub(world)).toHaveLength(1);
+  });
+
+  it("asks only to bring main in when a conflict is all that is left", async () => {
+    const world = await accepted();
+    await post(world, conflict);
+    const [body] = byGitHub(world);
+    expect(body).toContain(
+      "**Bring `main` in.** This version conflicts with it in `src/core/a.ts`.",
+    );
+    expect(body!.match(/^\d+\. /gm)).toEqual(["1. "]);
+  });
+
+  it("says that it leaves the author's newest words to a maintainer", async () => {
+    const world = await accepted();
+    await says(world, AUTHOR, "Should this also cover the menu?");
+    world.tick();
+    await post(world, conflict);
+    expect(byGitHub(world)[0]).toContain("This does not answer your newest comment");
+  });
+
+  it("asks once about a commit's account, and no more once the author answered", async () => {
+    const world = await accepted();
+    const unlinked: Missing = { commits: { shas: ["c".repeat(40)] } };
+    await post(world, unlinked);
+    await says(world, AUTHOR, "Please keep them unlinked.");
+    world.tick();
+    world.push("success");
+    world.tick();
+    expect(await post(world, unlinked)).toMatchObject({
+      asked: [],
+      passedOver: [{ why: "nothing is missing" }],
+    });
+  });
+
+  it("writes nothing in a run that only shows, or while main's setting is off", async () => {
+    const world = await accepted();
+    const shown = log();
+    expect(await post(world, conflict, { dryRun: true, core: shown.core })).toMatchObject({
+      asked: [NUMBER],
+    });
+    expect(shown.said.join("\n")).toContain("**Bring `main` in.**");
+
+    const github = world.client();
+    const setting = readFileSync(new URL(`../${SETTING_FILE}`, import.meta.url), "utf8");
+    const off = setting.replace("GITHUB_ASKS_BASICS = true", "GITHUB_ASKS_BASICS = false");
+    expect(off).not.toBe(setting);
+    github.rest.repos.getContent = async () => ({
+      data: { content: Buffer.from(off).toString("base64") },
+    });
+    expect(await post(world, conflict, { github })).toMatchObject({
+      asked: [],
+      passedOver: [{ why: "the setting is off" }],
+    });
+    expect(byGitHub(world)).toEqual([]);
+    expect(world.labels.has("waiting on author")).toBe(false);
+  });
+
+  it("stops at the most comments a run writes, and at GitHub's refusal, leaving the rest to the next run", async () => {
+    const world = await accepted();
+    const rows = Array.from({ length: MOST_COMMENTS + 2 }, () => ({
+      number: NUMBER,
+      head: world.head.sha,
+      askable: true,
+      missing: conflict,
+    }));
+    // Written comments never reach the item, so each row reads as a version not yet asked.
+    const github = world.client();
+    github.rest.issues.createComment = async ({ body }) => ({
+      data: { id: 1, user: BOT, body: body!, created_at: world.now, edits: [] },
+    });
+    github.rest.issues.addLabels = async () => ({ data: {} });
+    expect(await post(world, conflict, { github, findings: rows })).toMatchObject({
+      left: 2,
+      failed: [],
+    });
+
+    let tries = 0;
+    github.rest.issues.createComment = async () => {
+      tries++;
+      throw Object.assign(new Error("You have exceeded a secondary rate limit"), { status: 403 });
+    };
+    const refused = log();
+    expect(
+      await post(world, conflict, { github, findings: rows, core: refused.core }),
+    ).toMatchObject({
+      asked: [],
+      failed: [NUMBER],
+      left: MOST_COMMENTS + 1,
+    });
+    expect(tries).toBe(1);
+    expect(refused.failed).toHaveLength(1);
+  });
+});
+
+describe("the findings the job that writes takes", () => {
+  const row = { number: 7, head: "a".repeat(40), askable: true, missing: conflict };
+  const read = (more: Record<string, unknown>) =>
+    readFindings(JSON.stringify({ pulls: [{ ...row, ...more }] }));
+
+  it("are the shapes the reading job writes", () => {
+    const missing: Missing = {
+      conflict: { files: ["a.ts"] },
+      size: { lines: 2_101 },
+      releaseNote: { problems: [] },
+      languages: { problems: ["cs lacks attach.paste"] },
+      commits: { shas: ["b".repeat(40)] },
+      maintainerEdits: { organization: false },
+    };
+    expect(read({ missing })).toEqual([{ ...row, missing }]);
+  });
+
+  it.each([
+    ["a number that is text", { number: "7" }],
+    ["a head that is no commit", { head: "main" }],
+    ["a kind it does not know", { missing: { close: { files: ["a"] } } }],
+    ["a kind every object has", { missing: { constructor: { files: ["a"] } } }],
+    ["files that are no list", { missing: { conflict: { files: "a.ts" } } }],
+    ["a commit that is no commit", { missing: { commits: { shas: ["$(id)"] } } }],
+  ])("refuses %s", (_, more) => {
+    expect(() => read(more)).toThrow("a row of another shape");
+  });
+});
+
+describe("the silence timer", () => {
+  it("links the request in its reminder, closes 14 days later, and labels what it closed", async () => {
+    const world = await accepted();
+    await post(world, conflict);
+    const request = world.comments.at(-1)!;
+    expect(await silence(world, 13)).toMatchObject({ reminded: [], closed: [] });
+    expect(await silence(world, 1)).toMatchObject({ reminded: [NUMBER] });
+    expect(byGitHub(world).at(-1)).toContain(`[this request](${commentUrl(request.id)})`);
+    expect(await silence(world, 14)).toMatchObject({ closed: [NUMBER] });
+    expect(world.state).toBe("closed");
+    expect([...world.labels].toSorted()).toEqual([
+      "accepted",
+      "closed by timer",
+      "waiting on author",
+    ]);
+    expect(byGitHub(world).at(-1)).toContain(
+      "a maintainer may finish it in the meantime, with the credit yours",
+    );
+  });
+
+  it("reminds and closes a draft its author left, though it never got a request", async () => {
+    const world = new TurnWorld("pull");
+    world.tick();
+    world.draftedBy(AUTHOR, true);
+    expect(await silence(world, 13)).toMatchObject({ reminded: [] });
+    expect(await silence(world, 1)).toMatchObject({ reminded: [NUMBER] });
+    expect(byGitHub(world).at(-1)).toContain("has been a draft with no news from you for 14 days");
+    expect(await silence(world, 14)).toMatchObject({ closed: [NUMBER] });
+  });
+
+  it("gives a version that passed its review back to the maintainers instead of closing it over a conflict", async () => {
+    const world = await accepted();
+    await says(
+      world,
+      MAINTAINER,
+      `${CREWMATE_LINE}\n\n<!-- infinitary-review-pass v1 sha=${world.head.sha} -->`,
+    );
+    world.tick();
+    await post(world, conflict);
+    expect(await silence(world, 14)).toMatchObject({ reminded: [], handedBack: [NUMBER] });
+    expect(world.labels.has("waiting on author")).toBe(false);
+    expect(await silence(world, 60)).toMatchObject({ reminded: [], closed: [], handedBack: [] });
+  });
+});
+
+describe("an author's reply on a pull request the timer closed", () => {
+  async function closed() {
+    const world = await accepted();
+    await post(world, conflict);
+    await silence(world, 14);
+    await silence(world, 14);
+    expect(world.state).toBe("closed");
+    return world;
+  }
+
+  it("opens it again and puts it back in line", async () => {
+    const world = await closed();
+    expect(await says(world, AUTHOR, "I am back.")).toBe("opened again");
+    expect(world.state).toBe("open");
+    expect([...world.labels].toSorted()).toEqual(["accepted", "needs triage"]);
+  });
+
+  it("asks for a new pull request once where GitHub cannot open it again", async () => {
+    const world = await closed();
+    world.reopens = false;
+    const before = byGitHub(world).length;
+    await says(world, AUTHOR, "I am back.");
+    await says(world, AUTHOR, "Hello?");
+    expect(world.state).toBe("closed");
+    expect(byGitHub(world).slice(before)).toEqual([
+      expect.stringContaining(`open a new pull request that links #${NUMBER}`),
+    ]);
+  });
+
+  it("stays closed for anyone else's reply, and once a maintainer closed or answered it", async () => {
+    const world = await closed();
+    await says(world, { login: "passer-by", id: 5, type: "User" }, "Any news?");
+    expect(world.state).toBe("closed");
+
+    world.closedBy = MAINTAINER;
+    await says(world, AUTHOR, "I am back.");
+    expect(world.state).toBe("closed");
+
+    const answered = await closed();
+    await says(answered, MAINTAINER, mark("declined"));
+    await says(answered, AUTHOR, "I am back.");
+    expect(answered.state).toBe("closed");
+  });
+});
+
+describe("missing-basics.yml", () => {
+  type Step = { uses?: string; if?: string; run?: string; with?: Record<string, unknown> };
+  const workflow = loadYamlFile(".github/workflows/missing-basics.yml") as {
+    permissions: Record<string, string>;
+    jobs: Record<
+      string,
+      { "runs-on": string; if?: string; permissions: Record<string, string>; steps: Step[] }
+    >;
+  };
+  const { read, post: writer } = workflow.jobs;
+
+  it("writes in its post job alone, on main alone, from this project's own scripts", () => {
+    expect(Object.keys(workflow.jobs)).toEqual(["read", "post"]);
+    const writes = (permissions: Record<string, string>) =>
+      Object.entries(permissions).flatMap(([name, may]) => (may === "write" ? [name] : []));
+    expect(writes(workflow.permissions)).toEqual([]);
+    expect(writes(read!.permissions)).toEqual([]);
+    expect(writes(writer!.permissions)).toEqual(["issues", "pull-requests"]);
+    const runs = (ref: string, dry_run?: boolean) =>
+      Boolean(workflowValue(writer!.if, { github: { ref }, inputs: { dry_run } }));
+    expect(runs("refs/heads/main")).toBe(true);
+    expect(runs("refs/heads/main", false)).toBe(true);
+    expect(runs("refs/heads/main", true)).toBe(false);
+    expect(runs("refs/heads/inf/a-branch", false)).toBe(false);
+    for (const job of [read!, writer!]) {
+      expect(job["runs-on"]).toBe("ubuntu-24.04");
+      const checkouts = job.steps.filter((step) => step.uses?.startsWith("actions/checkout@"));
+      expect(checkouts).toHaveLength(1);
+      expect(checkouts[0]!.with).toMatchObject({ "persist-credentials": false });
+      expect(checkouts[0]!.with).not.toHaveProperty("ref");
+      expect(checkouts[0]!.with).not.toHaveProperty("repository");
+      for (const step of job.steps) expect(String(step.with?.script ?? "")).not.toContain("${{");
+    }
+    // Nothing is installed: the one command is the project's own reader.
+    expect([...read!.steps, ...writer!.steps].flatMap((step) => step.run ?? [])).toEqual([
+      'node scripts/intake/basics.ts --pulls "$RUNNER_TEMP/pulls.json" --out "$RUNNER_TEMP/basics.json"',
+    ]);
+  });
+
+  it("checks out every file its post job reads", () => {
+    const listed = String(writer!.steps[0]?.with?.["sparse-checkout"]).trim().split("\n");
+    // scripts/intake/draft-check.mjs reads the crew's line from the page.
+    expect(listed.toSorted()).toEqual(
+      ["docs/outside-intake.md", ...scriptsReached("scripts/intake/basics-post.mjs")].toSorted(),
+    );
+  });
+});

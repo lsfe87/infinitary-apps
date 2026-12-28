@@ -339,6 +339,28 @@ describe("owed-items.mjs, what a round lists", () => {
     expect(result.batches).toEqual([[30]]);
   });
 
+  // INF-20364's plan, part 1: "an accepted one it closes goes to the next round, whose usual card asks
+  // whether the crew finishes it".
+  it("lists an accepted pull request the timer closed until an answer takes its label off", () => {
+    const closed = "2026-12-04T01:00:00Z";
+    const timed = ["accepted", "waiting on author", "closed by timer"];
+    const list = (inFlight: number[] = []) =>
+      owedItems({
+        since: "2026-12-04T00:00:00Z",
+        closed: [
+          item(32, "2026-11-01T08:00:00Z", { closed, pull: true, comments: 3, labels: timed }),
+          // Never accepted, so nobody has said the change is wanted.
+          item(33, "2026-11-01T08:00:00Z", { closed, pull: true, labels: timed.slice(1) }),
+          // The answer took the label off.
+          item(34, "2026-11-01T08:00:00Z", { closed, pull: true, labels: ["accepted"] }),
+        ],
+        inFlight,
+        permissions: PERMISSIONS,
+      });
+    expect(list()).toMatchObject({ batches: [[32]], timedOut: [32] });
+    expect(list([32])).toMatchObject({ batches: [], timedOut: [] });
+  });
+
   it("refuses until each account that may write has its permission saved, and names them", () => {
     const saved = {
       open: [item(9, "2026-12-01T08:00:00Z", { comments: 1 })],

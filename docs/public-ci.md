@@ -280,16 +280,27 @@ GitHub sorts each new outside issue and pull request with no model, and a mainta
   A disposition that closes nothing opens an issue closed as not planned again,
   such as a declined idea whose author said what the answer missed (`docs/outside-intake.md`,
   "The reply that turns an idea down").
-  Every disposition also takes `needs reproduce` and `needs maintainer` off, the labels that hand an issue to the maintainers' own rounds (`docs/outside-intake.md`, "The hand-off").
+  Every disposition also takes `closed by timer` off, and `needs reproduce` and `needs maintainer`, the labels that hand an issue to the maintainers' own rounds (`docs/outside-intake.md`, "The hand-off").
   Every disposition but the two that wait on the author takes `waiting on author` off too, and a pull request closes with no reason, which GitHub keeps for issues.
   The same mark from anyone else changes nothing, and a name off the list is no mark.
   When an item's own author comments while it is labeled `waiting on author`, the label comes off and `needs triage` goes on, so the next answer reads the reply.
+  When its author comments on a pull request the timer closed, labeled `closed by timer`, the pull request opens again and `needs triage` goes on.
+  Where GitHub cannot open it again, such as when its branch is gone, one comment asks for a new pull request that links it.
+  One a person closed since stays closed.
 - **The timer.**
-  `waiting-on-author.yml` runs each day on hosted Ubuntu and reads only open items labeled `waiting on author` (`scripts/waiting-on-author.mjs`).
-  An item starts waiting at the later of the label's newest addition and its author's newest comment, reopening or push.
-  After 14 days it gets one reminder; 14 days after that reminder it closes, issues as not planned, with a note inviting a new one that links it.
+  `waiting-on-author.yml` runs each day on hosted Ubuntu and reads the open items labeled `waiting on author` and the open outside drafts (`scripts/waiting-on-author.mjs`).
+  An item starts waiting at the latest of the label's newest addition, the newest request and its author's newest comment, reopening, push or change of draft; a draft, when its author last did anything on it.
+  After 14 days it gets one reminder, which links the request.
+  14 days after that reminder it closes: an issue as not planned, with a note inviting a new one that links it, and a pull request with the label `closed by timer` and a note that a reply opens it again.
+  A pull request whose version passed its review and lacks only `main` gets neither: after 14 days it goes back to the maintainers (`docs/outside-intake.md`, "Missing basics").
   Just before either, it asks whose turn the item is from what happened on it (`docs/outside-intake.md`, "Whose turn it is").
   It leaves alone an item that no longer waits on its author, or that intake does not answer.
+- **Missing basics.**
+  `missing-basics.yml` runs every 30 minutes, after each push to a pull request and by hand, on hosted Ubuntu with no model (`docs/outside-intake.md`, "Missing basics").
+  One job, which only reads, finds what each open outside pull request's newest version lacks: its size, a conflict with `main`, a release note, a language, a commit's account or edits by maintainers.
+  It reads a pull request's files as text from git and never checks out, imports or runs one.
+  A second job, on `main` alone, holds the issue and pull request writes and takes only those findings, as data.
+  It posts one comment a version, on an `accepted` pull request only, and applies its `changes-requested` mark itself, since a bot's comment starts no workflow.
 - **Whose turn it is.**
   `whose-turn.yml` runs every 30 minutes on hosted Ubuntu and reads every open outside issue and pull request (`docs/outside-intake.md`, "Whose turn it is").
   It corrects the labels that say whose turn it is where a failed, late or overlapping run of the scripts above left them wrong or missing (`scripts/turn-labels.mjs`).
@@ -361,6 +372,7 @@ GitHub sorts each new outside issue and pull request with no model, and a mainta
 
 The labels are `needs triage`,
 `waiting on author`,
+`closed by timer`,
 `accepted`,
 `released`,
 `pr-welcome`,
