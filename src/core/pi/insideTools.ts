@@ -1,5 +1,5 @@
 import { access, readdir, readFile, stat } from "node:fs/promises";
-import { basename, matchesGlob, posix, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, matchesGlob, posix, resolve, sep } from "node:path";
 import { createInterface } from "node:readline";
 import type { Readable } from "node:stream";
 import { text } from "node:stream/consumers";
@@ -27,6 +27,8 @@ import {
   writeFileInside,
 } from "../../../worker-environments/lib/files.ts";
 import { EnvironmentError } from "../../../worker-environments/lib/protocol.ts";
+import { insidePath, pathHere, resolvedInside } from "../environments/insidePaths";
+import { hostPlatform } from "../platform";
 import { workingCopyPath } from "../session/fencedReads";
 import type { InsideFiles } from "../session/session";
 
@@ -35,6 +37,10 @@ import type { InsideFiles } from "../session/session";
  * each reads and writes there, over the driver's exec stream, and answers as
  * Pi's own does. Only the skills the session was served are read on the
  * computer (`served`), and nothing is written there.
+ *
+ * Pi resolves each path by the rules of the computer it runs on, so on Windows
+ * a path inside reaches an operation as `C:\home\x`, and `resolvedInside`
+ * reads it back.
  */
 export function insidePiTools(
   cwd: string,
@@ -43,14 +49,16 @@ export function insidePiTools(
 ): ToolDefinition[] {
   const here = (path: string) =>
     !isWithin(cwd, path) && served().some((folder) => workingCopyPath(folder, path) !== undefined);
+  const place = insidePath(cwd);
   // One call asks for a file's access, kind and bytes in turn, each a command inside otherwise.
   const held = new Map<string, Promise<Buffer>>();
   const bytesOf = async (path: string): Promise<Buffer> => {
-    const file = await readFileInside(start, path);
+    const from = resolvedInside(path);
+    const file = await readFileInside(start, from);
     if (typeof file !== "string") return file;
     // i18n-exempt: served to a crewmate's model in English
     throw new Error(
-      file === "missing" ? `File not found: ${path}` : `Not a readable file: ${path}`,
+      file === "missing" ? `File not found: ${from}` : `Not a readable file: ${from}`,
     );
   };
   const files = {
@@ -74,7 +82,7 @@ export function insidePiTools(
         ? detectSupportedImageMimeTypeFromFile(path)
         : sniffImageType(await (held.get(path) ?? bytesOf(path))),
     writeFile: async (path: string, content: string) => {
-      await writeFileInside(start, path, content);
+      await writeFileInside(start, resolvedInside(path), content);
     },
     // Writing a file makes the folders above it.
     mkdir: async () => {},
@@ -82,11 +90,11 @@ export function insidePiTools(
 
   const listings = new Map<string, Listing>();
   const listed = async (path: string) => {
-    const listing = await listInside(start, path);
+    const listing = await listInside(start, resolvedInside(path));
     listings.set(path, listing);
     return listing;
   };
-  const ls = createLsToolDefinition(cwd, {
+  const ls = createLsToolDefinition(place, {
     operations: {
       exists: async (path) =>
         here(path)
@@ -98,7 +106,7 @@ export function insidePiTools(
       stat: async (path) => {
         if (here(path)) return stat(path);
         const kind =
-          listings.get(posix.dirname(path))?.entries.get(basename(path)) ??
+          listings.get(dirname(path))?.entries.get(basename(path)) ??
           listings.get(path)?.kind ??
           (await listed(path)).kind;
         return { isDirectory: () => kind === "folder" };
@@ -109,7 +117,7 @@ export function insidePiTools(
           : [...(listings.get(path) ?? (await listed(path))).entries.keys()],
     },
   });
-  const find = createFindToolDefinition(cwd, {
+  const find = createFindToolDefinition(place, {
     operations: {
       exists: async (path) =>
         here(path)
@@ -117,12 +125,13 @@ export function insidePiTools(
               () => true,
               () => false,
             )
-          : (await listInside(start, path)).kind !== "missing",
+          : (await listInside(start, resolvedInside(path))).kind !== "missing",
       glob: async (pattern, path, { limit }) => {
+        const root = here(path) ? path.replaceAll(sep, "/") : resolvedInside(path);
         const names = here(path)
-          ? await readdir(path, { recursive: true })
-          : await namesInside(start, path);
-        return found(pattern, path, names, limit);
+          ? (await readdir(path, { recursive: true })).map((name) => name.replaceAll(sep, "/"))
+          : await namesInside(start, root);
+        return found(pattern, root, names, limit).map((name) => join(path, name));
       },
     },
   });
@@ -130,30 +139,40 @@ export function insidePiTools(
   const grep: typeof grepHere = {
     ...grepHere,
     execute: async (id, input, signal, onUpdate, context) => {
-      const path = resolve(cwd, input.path ?? ".");
+      const path = resolve(place, input.path ?? ".");
       if (here(path)) return grepHere.execute(id, input, signal, onUpdate, context);
-      return grepInside(start, path, input, signal);
+      return grepInside(start, resolvedInside(path), input, signal);
     },
   };
 
+  /** On Windows a model names a file in either system's form, and only a skill's is on the computer. */
+  const named = <T>(input: T): T => {
+    const { path } = input as { path?: unknown };
+    if (hostPlatform() !== "win32" || typeof path !== "string" || !isAbsolute(path)) return input;
+    const onComputer = /^[A-Za-z]:/.test(path) ? resolve(path) : pathHere(posix.normalize(path));
+    if (onComputer && here(onComputer)) return { ...input, path: onComputer };
+    return /^[A-Za-z]:/.test(path) ? { ...input, path: insidePath(path) } : input;
+  };
+
   const tools = [
-    createReadToolDefinition(cwd, { operations: files }),
-    createEditToolDefinition(cwd, {
+    createReadToolDefinition(place, { operations: files }),
+    createEditToolDefinition(place, {
       operations: {
         ...files,
         access: (path) => (here(path) ? Promise.reject(readOnly(path)) : files.access(path)),
       },
     }),
-    createWriteToolDefinition(cwd, { operations: files }),
+    createWriteToolDefinition(place, { operations: files }),
     ls,
     find,
     grep,
   ] as ToolDefinition[];
   return tools.map((tool) => ({
     ...tool,
-    execute: async (...given) => {
+    execute: async (id, input, signal, onUpdate, context) => {
       await give();
-      return tool.execute(...given);
+      const from = Object.create(context ?? null, { cwd: { value: place } });
+      return tool.execute(id, named(input), signal, onUpdate, from);
     },
   }));
 }
@@ -205,7 +224,7 @@ async function namesInside(start: Start, path: string): Promise<string[]> {
     .map((name) => name.replace(/^\.\//, ""));
 }
 
-/** Pi's own rules of a search by name: a pattern in small letters matches any, and one with no `/` a name at any depth. */
+/** Which of the names below `root` match, by Pi's own rules of a search by name: a pattern in small letters matches any, and one with no `/` a name at any depth. */
 function found(pattern: string, root: string, names: readonly string[], limit: number): string[] {
   const wanted = pattern.replace(/^(?:\.\/)+/, "");
   const anyCase = wanted === wanted.toLowerCase();
@@ -220,10 +239,7 @@ function found(pattern: string, root: string, names: readonly string[], limit: n
     const subject = below.includes("/") ? name : posix.basename(name);
     if (matchesGlob(anyCase ? subject.toLowerCase() : subject, below)) matched.push(name);
   }
-  return matched
-    .sort()
-    .slice(0, limit)
-    .map((name) => posix.join(root, name));
+  return matched.sort().slice(0, limit);
 }
 
 /**

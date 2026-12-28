@@ -1,17 +1,31 @@
 import { z } from "zod";
 
+/** The container apps of a Mac and of Linux: what a side from before `windows-linux.md` knows. */
+const containerAppSchema = z.enum(["docker", "podman", "container"]);
+/** What gives a Windows PC a Linux for each task: a WSL distribution, or a virtual machine of Hyper-V. */
+const windowsRuntimeSchema = z.enum(["wsl", "hyperv"]);
+
 /**
  * Where a project's crewmates run their commands (docs/worker-environments.md):
  * `null` is a working copy on the computer, the default, and each name is the
- * local container runtime that holds a container for each task.
+ * local runtime that holds a container, or on a Windows PC a Linux, for each task.
  */
-export const containerRuntimeSchema = z.enum(["docker", "podman", "container"]);
+export const containerRuntimeSchema = z.enum([
+  ...containerAppSchema.options,
+  ...windowsRuntimeSchema.options,
+]);
 export type ContainerRuntime = z.infer<typeof containerRuntimeSchema>;
+export type WindowsRuntime = z.infer<typeof windowsRuntimeSchema>;
 
 export const runsInSchema = containerRuntimeSchema.nullable();
 export type RunsIn = z.infer<typeof runsInSchema>;
 
+export const CONTAINER_APPS = containerAppSchema.options;
+export const WINDOWS_RUNTIMES = windowsRuntimeSchema.options;
 export const CONTAINER_RUNTIMES = containerRuntimeSchema.options;
+
+export const isWindowsRuntime = (runtime: ContainerRuntime): runtime is WindowsRuntime =>
+  windowsRuntimeSchema.safeParse(runtime).success;
 
 /** The runtimes' own names. */
 // i18n-exempt: product names, the same in every language
@@ -19,6 +33,8 @@ export const RUNTIME_NAMES: Readonly<Record<ContainerRuntime, string>> = {
   docker: "Docker",
   podman: "Podman",
   container: "Apple container",
+  wsl: "WSL",
+  hyperv: "Hyper-V",
 };
 
 /**
@@ -34,15 +50,32 @@ export function savedRunsIn(value: unknown): RunsIn {
 /** What a computer says of one runtime it could hold a task's container in. */
 export const runtimeFactSchema = z.object({
   runtime: containerRuntimeSchema,
-  /** `stopped`: installed, and its engine or service does not answer. `unsupported`: a Windows computer. */
-  state: z.enum(["ready", "stopped", "missing", "unsupported"]),
+  /**
+   * `stopped`: installed, and its engine or service does not answer.
+   * `needs-access`: Windows lets only a member of its Hyper-V Administrators use it.
+   * `unsupported`: this system cannot have it.
+   */
+  state: z.enum(["ready", "stopped", "missing", "needs-access", "unsupported"]),
 });
 export type RuntimeFact = z.infer<typeof runtimeFactSchema>;
 
-/** The order that asks a computer that runs work how its container apps are now (`container-app-states.md`). */
+/** The same of a container app alone, as a side from before `windows-linux.md` reads it. */
+export const containerAppFactSchema = z.object({
+  runtime: containerAppSchema,
+  state: z.enum(["ready", "stopped", "missing", "unsupported"]),
+});
+export type ContainerAppFact = z.infer<typeof containerAppFactSchema>;
+
+/** The orders that ask a computer that runs work how its runtimes are now (`container-app-states.md`, `windows-linux.md`). */
 export const CONTAINER_APPS_ORDER = "inf:computer:container-apps";
+export const RUNTIMES_ORDER = "inf:computer:runtimes";
 export const containerAppOrders = {
   [CONTAINER_APPS_ORDER]: {
+    effect: "read",
+    request: z.tuple([]),
+    response: z.array(containerAppFactSchema),
+  },
+  [RUNTIMES_ORDER]: {
     effect: "read",
     request: z.tuple([]),
     response: z.array(runtimeFactSchema),

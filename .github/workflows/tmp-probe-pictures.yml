@@ -1,0 +1,37 @@
+name: probe pictures
+on:
+  push:
+    branches: [tmp/probe-windows-pictures]
+concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
+permissions:
+  contents: read
+jobs:
+  pictures:
+    strategy: { fail-fast: false, matrix: { include: [{ which: before, ref: 33b069b7260259831b803577a43af1920357cb31 }, { which: after, ref: "" }] } }
+    name: pictures (${{ matrix.which }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: { persist-credentials: false, ref: "${{ matrix.ref || github.sha }}" }
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: { persist-credentials: false, path: probe-src, sparse-checkout: probe }
+      - run: cp probe-src/probe/pictures.spec.ts tests/containers/pictures.spec.ts
+      - uses: ./.github/actions/pnpm
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: { node-version: 24, cache: pnpm }
+      - uses: ./.github/actions/node-headers
+      - uses: ./.github/actions/electron-download
+      - run: pnpm install --frozen-lockfile
+        env: { NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: "${{ env.INFINITARY_NODE_HEADERS }}" }
+      - uses: ./.github/actions/linux-desktop
+      - run: sudo apt-get install -y ffmpeg | tail -1; pnpm build
+      - run: |
+          Xvfb :99 -screen 0 1920x1200x24 -ac -displayfd 1 > "$RUNNER_TEMP/xvfb-display" &
+          export DISPLAY=:99
+          for _ in $(seq 1 20); do [ -s "$RUNNER_TEMP/xvfb-display" ] && break; sleep 0.5; done
+          pnpm exec playwright test -c playwright.containers.config.ts pictures
+        env: { WHICH: "${{ matrix.which }}", INFINITARY_CONTAINER_RUNTIME: docker }
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: { name: "pictures-${{ matrix.which }}", path: pictures, retention-days: 3 }

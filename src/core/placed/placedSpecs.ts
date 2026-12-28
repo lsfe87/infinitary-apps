@@ -3,6 +3,7 @@ import type { CrewApproval } from "@shared/approvalMode";
 import type { HookRun } from "@shared/hooks";
 import { offeringKey } from "@shared/modelSlots";
 import { backendForProvider, type SpeedOffer, speedOfferFor } from "@shared/providers";
+import { type ContainerRuntime, isWindowsRuntime } from "@shared/runsIn";
 import { ROUTED_SEARCH } from "@shared/webSearch";
 import { type PlacedSpec, type PlacedState, placedSpecSchema, workOrders } from "@shared/work";
 import { APP_COMMAND_TOOL_NAME } from "../axi/names";
@@ -58,7 +59,12 @@ const BROWSER_POLICY = contractChange("task-browser-policy");
 /** A computer that builds an unsafe data reader's fence (`fenced-reader.md`). */
 export const FENCED_READER = contractChange("fenced-reader");
 /** A computer that opens a task's container for its commands (`project-runs-in.md`). */
-export const PROJECT_RUNS_IN = contractChange("project-runs-in");
+const PROJECT_RUNS_IN = contractChange("project-runs-in");
+/** A computer that knows the runtimes of a Windows PC (`windows-linux.md`). */
+export const WINDOWS_LINUX = contractChange("windows-linux");
+/** The change a computer has that can run a task's commands in this runtime. */
+export const runsInChange = (runtime: ContainerRuntime) =>
+  isWindowsRuntime(runtime) ? WINDOWS_LINUX : PROJECT_RUNS_IN;
 /** A computer that serves a crewmate the app's commands in its shell (`app-tool-commands.md`). */
 export const SERVES_APP_COMMANDS = contractChange("app-tool-commands");
 /** A computer that serves them through a command tool over the tools it holds (`app-command-tool.md`). */
@@ -264,11 +270,11 @@ export function askedSpec(backend: SessionBackend, spec: HeldSpec, there: OpenTh
       FENCED_READER,
     );
   // Sent without it, the task's commands would run on that computer itself.
-  if (spec.runsIn && !takes.listsChange(deviceId, PROJECT_RUNS_IN))
+  if (spec.runsIn && !takes.listsChange(deviceId, runsInChange(spec.runsIn)))
     throw new ComputerBehindError(
       "The computer must be updated before it can run this task's commands in a container.",
       deviceId,
-      PROJECT_RUNS_IN,
+      runsInChange(spec.runsIn),
     );
   return placedSpecSchema.parse({
     binding: {

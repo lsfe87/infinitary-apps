@@ -156,6 +156,9 @@ Trên trang của dự án trong **Cài đặt → Dự án**, **Chạy trong** 
 Trong container, lệnh truy cập được mạng cùng bản sao và thư mục riêng của tác vụ, không truy cập các tệp khác của máy tính của bạn.
 Hãy tự cài ứng dụng container và giữ nó chạy trên mỗi máy tính chạy tác vụ của dự án, nếu không các tác vụ đó sẽ không bắt đầu.
 Antigravity chạy các lệnh ngay trên máy tính, nên không nhận tác vụ trong dự án như vậy.
+Trên máy tính Windows, **WSL** và **Hyper-V** thay vào đó cho mỗi tác vụ một Linux riêng, với bản sao của tác vụ nằm bên trong.
+Nếu Windows chưa bật một trong hai, hoặc chưa cho tài khoản của bạn dùng Hyper-V, tác vụ sẽ không bắt đầu và cho biết lệnh cần chạy trong PowerShell.
+Claude cũng không nhận tác vụ ở đó, vì công cụ riêng của Claude làm việc với tệp trên máy tính.
 Tác vụ đã bắt đầu vẫn ở nguyên chỗ khi bạn thay đổi mục này.
 
 ## Tập trung vào một dự án {#focus-on-one-project}
