@@ -1623,7 +1623,8 @@ an outside report of eight cards whose unsent picks went when their author withd
 - A card that is put aside, off the stage or not seen since it opened stays only when it holds the captain's own unsent entries.
   One put aside stays put aside, marked ended, and comes back as any card put aside does.
   One without them leaves, as before.
-  A pick Recommend defaults made (`app:` rows) is not the captain's own and keeps nothing.
+  A pick Recommend defaults made (`app:` rows) is not the captain's own and keeps nothing,
+  and neither does a text they only opened to read (`answersQuestion`, `src/shared/cardAnswers.ts`).
 - Two endings still end what was entered with the card:
   the captain's own Drop task,
   whose confirm line named each question first,

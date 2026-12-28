@@ -6,9 +6,10 @@
  * through the supervisor a crewmate and the captain's window reach. The rule
  * over every order of steps is endedDraft.bounded.test.ts.
  */
-import { withAnythingElse } from "@shared/cardAnswers";
+import { OPENED_TEXT_ANSWER, withAnythingElse } from "@shared/cardAnswers";
 import { cardMoveLines } from "@shared/cardMoveActions";
 import type { FrameAnswer } from "@shared/plugins/bridge";
+import type { IntegrationAsk } from "@shared/writeAsk";
 import { describe, expect, it, vi } from "vitest";
 import {
   endTurn,
@@ -131,6 +132,50 @@ describe("what the captain left on a card its crewmate withdrew", () => {
     app.cardDrafts.prefill(app.id, app.cardDrafts.of(app.id).lifecycle, [recommended]);
     await app.withdraw();
     expect(app.cardDrafts.of(app.id)).toMatchObject({ answers: [recommended], unsentPicks: 0 });
+  });
+
+  // The page's rule for such a text, "never counted as one", on the card whose rows fold long values.
+  it.each([
+    { where: "stays with nothing to send", aside: false },
+    { where: "leaves the stack when put aside", aside: true },
+  ])("holds no pick for a long text they only opened to read, and $where", async ({ aside }) => {
+    const h = await surveyUp();
+    const ask: IntegrationAsk = {
+      id: "ia-mail-1",
+      kind: "integration",
+      integration: "mcp-mail",
+      connection: "mcp-mail#1",
+      place: "Studio mail",
+      action: "send_email",
+      label: "Send an email",
+      effect: "sends",
+      reason: "The guest asked for the recording details.",
+      signature: "send_email:sends",
+      input: JSON.stringify({
+        to: ["guest@example.com"],
+        body: "The boat leaves the north basin at nine, so please be at the gate by half past eight with a warm coat. ".repeat(
+          3,
+        ),
+      }),
+      at: 1,
+    };
+    h.tasks.delivery.keepWriteAsk(h.taskId, ask);
+    h.supervisor.integrationAsks.askIntegration(h.taskId, ask);
+    const id = `integration-ask-${ask.id}`;
+    const card = h.supervisor.cards.snapshot().find((entry) => entry.id === id);
+    const mark = card?.body.match(/data-inf-fold="([^"]+)"/)?.[1];
+    if (!card?.offerId || !card.lifecycleId || !mark) throw new Error("no folded text went up");
+    h.supervisor.cards.seen(id, card.offerId);
+    h.cardDrafts.change(id, {
+      since: 0,
+      lifecycle: card.lifecycleId,
+      answers: [{ name: OPENED_TEXT_ANSWER + mark, values: [], labels: [], changed: true }],
+    });
+    if (aside) h.supervisor.cards.setMinimized(id, true);
+    await h.spec.onCloseCard?.({ cardId: id, reason: REASON });
+    const ended = h.supervisor.cards.ended.stack().find((entry) => entry.id === id);
+    expect(ended === undefined).toBe(aside);
+    if (!aside) expect(h.cardDrafts.of(id).unsentPicks).toBe(0);
   });
 
   it("stays put aside, marked ended, across a restart, and comes forward when they bring it back", async () => {

@@ -1,3 +1,4 @@
+import { answersQuestion } from "@shared/cardAnswers";
 import {
   type CardDraft,
   type CardDraftChange,
@@ -84,7 +85,8 @@ const sameAnswer = (a: FrameAnswer, b: FrameAnswer) =>
  * sent to that question, or, for one never sent, while it holds a pick or
  * changes what the author wrote: the option the card recommends reads as
  * unchanged, though the captain picked it, and a pick taken back holds none.
- * A skipped question sent the card's own Default, never a pick of theirs.
+ * A skipped question sent the card's own Default, never a pick of theirs, and
+ * a text they only opened answers no question.
  * One its put-off keeps (`safe`) comes back with the card, so it is not left
  * here either.
  */
@@ -101,7 +103,8 @@ function unsentIn(
     else if (row.part === NOTES) field ||= (value as CardNote[]).length > 0;
     else if (row.part.startsWith(ANSWER)) {
       const answer = value as FrameAnswer;
-      if (answer.skipped || values.get(APP + answer.name) === row.value_json) continue;
+      if (!answersQuestion(answer) || answer.skipped) continue;
+      if (values.get(APP + answer.name) === row.value_json) continue;
       const kept = safe.get(answer.name);
       if (kept && sameAnswer(answer, kept)) continue;
       const before = sent.get(answer.name);
