@@ -1,3 +1,4 @@
+import { type CardAnswer, questionAnswers } from "@shared/cards";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { commands } from "vitest/browser";
 
@@ -45,11 +46,11 @@ beforeEach(async () => {
           const said = message as {
             type: string;
             view: View;
-            reading: { answers: { name: string; values: string[] }[] };
+            reading: { answers: CardAnswer[] };
           };
           if (said.type === "capture-view") view = said.view;
           if (said.type === "answers")
-            kept.push(...said.reading.answers.map(({ values }) => values));
+            kept.push(...questionAnswers(said.reading.answers).map(({ values }) => values));
           if (said.type === "press") {
             press.asked += 1;
             return press.stands;
