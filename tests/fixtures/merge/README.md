@@ -17,12 +17,17 @@ The questions have since been adjusted on misses from both sets, so a new claim 
 
 `reading-87` onward in `readings.jsonl` are directions that let a change merge in either of two cases, or that only look as if they did.
 Two cases have a reading of their own only when they are every dimension low, or none high with a passed Careful review.
-Each held-out row's `group` names what its words do: give those two cases (`two-rules`), ask one level and a review of every change, say one level twice, or allow medium on some other condition, which no reading states.
+Each held-out row's `group` names what its words do: give those two cases (`two-rules`), ask one level and a review of every change, say one level twice, give one kind of change one level, or allow medium on some other condition, which no reading states.
 A model wrote the held-out wordings from a description of those groups alone, without seeing the question, the code or the development rows.
-The question was tuned on the development rows only, but two faults the held-out rows showed told it what to tune for:
-"unless any dimension is high, or one is not assessed" read as unsure in some runs, though it is one rule,
-and a list where one kind of change merges by its level and the others at any rating read as that level, though no reading states it.
-`reading-181` onward are development rows written for those two shapes, and every held-out score was taken again with the wording they settled.
+The question was tuned on the development rows only, but four faults the held-out rows showed told it what to tune for:
+
+- "unless any dimension is high, or one is not assessed" read as unsure in some runs, though it is one rule;
+- a list where one kind of change merges by its level and the others at any rating read as that level, though no reading states it;
+- a reviewed change allowed medium on one named dimension read as allowed medium on every dimension;
+- one kind of change allowed anything short of high, beside all-low for the rest, read as no high for every change.
+
+`reading-181` to `reading-214` are development rows written for those shapes.
+`reading-215` onward are a second held-out set, written like the first and opened only once the question's wording was final, so they are the rows no tuning has seen.
 
 The `either-` rows of `eval.jsonl` offer real changes of this repository under such a direction beside unrelated ones, in a project that asks first.
 Each change is offered rated low throughout and rated medium with its Careful review passed, which merge,
