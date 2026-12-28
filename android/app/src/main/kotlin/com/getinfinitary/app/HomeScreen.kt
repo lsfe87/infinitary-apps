@@ -607,7 +607,7 @@ internal fun CardPage(
         card.isPast -> PhoneCardWords.panelLeave
         !ended -> PhoneMessages.`phoneRecordCardAside`()
         sendsAnswers -> PhoneMessages.`cardLeaveAside`()
-        else -> card.noteDoneLabel ?: PhoneMessages.`cardEndedClose`()
+        else -> card.noteDoneLabel ?: PhoneMessages.`cardLeaveAside`()
     }
     val takesAttachments by session.homeTakesChoiceAttachments.collectAsState()
     val sets by session.homeTakesPictureSets.collectAsState()
