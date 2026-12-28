@@ -64,15 +64,22 @@ test("a sentence that leaves names out opens every one as a row and folds them a
 });
 
 test("a connection file's models show their count and open to one per row", async () => {
-  const connection = {
+  const connection: CustomFileConnection = {
     name: "team",
     warnings: [],
     definition: {
       label: "Team gateway",
       baseUrl: "https://gateway.example.test/v1",
-      models: MODELS.map((id) => ({ id })),
+      protocol: "openai-completions",
+      headers: [],
+      models: MODELS.map((id) => ({
+        id,
+        context: 65536,
+        output: 1024,
+        input: ["text"],
+      })),
     },
-  } satisfies CustomFileConnection;
+  };
   const done = mount(<FileConnectionRow connection={connection} onSaved={() => {}} />);
   try {
     const fold = await shown("[data-names-fold]");

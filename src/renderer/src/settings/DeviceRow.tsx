@@ -55,7 +55,7 @@ import { WorkHoursLine } from "./WorkHoursLine";
 /** One thing on a row that needs the captain: its sentence, and the one button that answers it. */
 type Notice = {
   id: string;
-  text: string;
+  text: React.ReactNode;
   tone?: "warn" | undefined;
   act?: React.ReactNode;
   /** The strip's own data hooks, kept from the lines it replaced. */
