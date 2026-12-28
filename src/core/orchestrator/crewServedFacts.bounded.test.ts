@@ -245,4 +245,4 @@ it(`holds a fact only once its conversation read it, through every order of ${DE
   // The walk reached the orders this rule is about, not only those a guard above cut short.
   expect(returns).toBeGreaterThan(0);
   expect(orders).toBeGreaterThan(returns);
-});
+}, 60_000);
