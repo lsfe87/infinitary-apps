@@ -31,7 +31,8 @@ Say share, listing and take back to the captain; never say registry, plugin or e
 
 ### Draw a panel's pictures
 
-Everyone who looks for a panel meets it as its picture, so every shared panel carries two, drawn by the app from answers you make up.
+Everyone who looks for a panel meets it as its picture, so a panel, and each new version of one, is shared only with two, drawn by the app from answers you make up.
+The check and the draft refuse one without both. A runbook needs none, and neither does taking a listing back.
 Never put a capture of the captain's own panel in the copy, or any other picture in place of these two.
 
 1. Read the panel's code for what it asks: each `useCore` or `readCore` read, each key of its store, and each call of an integration.
@@ -54,7 +55,7 @@ Never put a capture of the captain's own panel in the copy, or any other picture
 5. Look at both. When it names an ask with no answer, or the panel looks empty, broken or cut in an odd place, fix the samples and draw again.
 
 Draw them again whenever you change the panel's files.
-When it cannot draw here, say so in a line on your card and share without pictures; Community then shows the panel's name in place of one.
+When it cannot be drawn, share nothing: "What cannot be fixed by words" says what your card says.
 
 ## What cannot be fixed by words
 
@@ -62,9 +63,12 @@ Some things cannot be fixed by editing words. Say in plain words on a card what 
 
 - **Code that runs in the background** (`server.ts`): a panel others add brings none, a choice made when adding panels began, because that code would run on their computer with nobody watching.
   Offer to rework the copy so it reads what it needs through one of Infinitary's integrations, which each person connects themselves, and say what the panel would lose.
+- **A panel that cannot be drawn**: the answer to the drawing says why. When it is the samples or the copy, fix them and draw again.
+  Otherwise say on the card that a panel is shared only with its pictures and why these could not be drawn.
+  Offer to rework the copy only when that would let it be drawn, and say what the panel would lose; when nothing here would, state it with no choice to rework.
 - **Anything else the check calls unfit for others**: say what the panel does that needs it and what a version without it would show.
 
-End that card with a choice to rework it, the default, and one to leave it unshared.
+When a rework would help, end that card with a choice to rework it, the default, and one to leave it unshared.
 Never weaken what it does without that answer.
 
 ## Draft
@@ -107,7 +111,7 @@ After the click you hear once what came of it.
 
 ## A new version, or taking it back
 
-A new version is the same steps with a higher `version`; the card marks each file new, changed or unchanged.
+A new version is the same steps with a higher `version`, a panel's pictures drawn again among them; the card marks each file new, changed or unchanged.
 To take a listing back, run `infinitary-share-axi withdraw <id>` and ask on a card titled "Take <name> back?" the same way.
 People who added it keep their copy, and the captain's repository stays; say both.
 On Not now, report that nothing was sent and finish.

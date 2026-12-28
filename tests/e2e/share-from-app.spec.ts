@@ -540,6 +540,13 @@ test("asking the first mate in words starts the same share, up to its card", asy
 for (const [what, clock, reason] of [
   ["code that runs in the background", { "server.ts": "export default () => {};\n" }, "server.ts"],
   ["a planted secret", { "notes.md": `key ${PLANTED}\n` }, "secret key"],
+  // "we need to make sure picture is always required for all panel submissions": code that stops as it
+  // opens leaves nothing to draw, so the copy the draft reads has neither picture.
+  [
+    "nothing to draw",
+    { "panel.tsx": 'throw new Error("no clock on this computer");\n' },
+    "no preview-dark.png and no preview-light.png",
+  ],
 ] as const)
   test(`a panel with ${what} is stopped before any share card, with the reason`, async () => {
     test.setTimeout(120_000);

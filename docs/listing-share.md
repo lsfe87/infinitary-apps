@@ -59,7 +59,8 @@ Without a github.com sign-in, `draft`, `withdraw` and a `status` that asks GitHu
 
 ## A panel's pictures
 
-Every shared panel carries two pictures of itself, `preview-dark.png` and `preview-light.png`, which Community shows (`docs/personal-panels.md`, "A panel's picture").
+A panel, and each new version of one, is shared only with two pictures of itself, `preview-dark.png` and `preview-light.png`, which Community shows (`docs/personal-panels.md`, "A panel's picture").
+A runbook needs none, and neither does taking a listing back.
 The app draws both from answers the crewmate makes up, so no picture is a capture of the person's own data.
 
 `capture_panel` with `folder` and `samples` makes them (`savePanelPreviews`, `src/core/listings/panelPreview.ts`):
@@ -87,7 +88,7 @@ The keys inside an answer are searched, since a key can carry a real name, so a 
 A read's `args`, or a call's `input`, keeps an entry to that exact ask.
 
 On the first mate's computer, a task in no project has this side of `capture_panel`, and so does one on the person's own panels.
-Where the app opens no window, as on a computer with no screen, the panel is shared without pictures.
+A panel that cannot be drawn, for its own code or where the app opens no window, is not shared: the crewmate's card says why.
 
 ## What stops a share
 
@@ -95,7 +96,9 @@ Where the app opens no window, as on a computer with no screen, the panel is sha
 
 - whatever the registry refuses, by the registry's own code (`checkListing`, `src/core/plugins/listingCheck.ts`): keys, home-folder paths, a missing license and what the installer would refuse;
 - more files than a review can read, by the registry's own limits (`scripts/registry/rules.mjs`);
-- a panel's `preview-dark.png` or `preview-light.png` the registry would refuse, by the registry's own check (`scripts/registry/inside.mjs`);
+- a panel, or a new version of one, that lacks `preview-dark.png` or `preview-light.png` at its top (`missingPreviews`, `scripts/registry/inside.mjs`);
+  the refusal says how the crewmate draws them, and is named once the registry's own check passes, since only then is the folder known to be a panel;
+- a `preview-dark.png` or `preview-light.png` the registry would refuse, by the registry's own check (`previewRefusals`, the same file);
 - a picture the card cannot draw, or one that carries hidden details such as where it was taken (`src/core/listings/pictureDetails.ts`);
 - the personal details the app holds,
   by the feedback guard's own list (`docs/feedback.md`,
@@ -105,6 +108,8 @@ Where the app opens no window, as on a computer with no screen, the panel is sha
   the listing's words,
   the item's id or the repository's name,
   except the login the share goes under.
+
+The registry's own check does not ask for the pictures (`docs/public-ci.md`, "The registry"), so a panel listed without them stays listed.
 
 A word the person means to be public passes once named with `--public`, and the card lists it.
 A key never passes, and no answer quotes one.
@@ -174,6 +179,11 @@ Integration, with GitHub played by `tests/helpers/shareGitHub.ts`: real bare rep
   It also covers a repository's other files, a new version, sharing again after a refused review, taking back, and what is refused at the draft.
   Nothing is pushed while drafting, or once the listing, the repository or the agreement changed since the card.
 - `src/core/listings/shareStopped.bounded.integration.test.ts`: every write of a first share stopped before and after it lands, once and twice in a row, then finished.
+- `src/core/listings/sharePictures.bounded.integration.test.ts`:
+  every mix of what may stand for each of a panel's two pictures,
+  checked and drafted as a first share and as a new version,
+  and a runbook and a take-back,
+  which need none.
 - `src/core/listings/shareCommand.integration.test.ts`: what stops a share, the card's strip, the click, following and finishing.
 
 - `src/core/listings/panelPreview.integration.test.ts`: what a panel is drawn from, what is refused before it is drawn, and that both pictures are saved or neither.
@@ -188,4 +198,4 @@ Unit:
 
 Journey: `tests/e2e/share-from-app.spec.ts` walks Share on a panel's and a runbook's row to the live notice, and Mine's states, Share and Take back.
 The panel's walk draws its pictures in the real hidden window, while the panel's own data holds a private title no picture may show.
-It also covers a window controlling another computer, asking the first mate, background code and a planted key stopped before any share card, and no sign-in.
+It also covers a window controlling another computer, asking the first mate, and no sign-in, and background code, a planted key and a panel that cannot be drawn, each stopped before any share card.
