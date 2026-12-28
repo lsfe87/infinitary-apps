@@ -127,17 +127,14 @@ test("a card its author withdraws keeps the picks and words entered on it until 
       await cardReply(page).field.pressSequentially(BEFORE);
       await withdraw(page, SURVEY);
       const { field } = cardReply(page);
-      await field.press("End");
-      // One key at a time until the card has ended, so keys land on both sides of its end.
-      let typed = 0;
-      while (typed < WHILE.length - 5) {
-        if (typed < 5 || (await listed(page, SURVEY))?.ended) {
-          await field.pressSequentially(WHILE.charAt(typed), { delay: 40 });
-          typed += 1;
-        }
-      }
-      await field.pressSequentially(WHILE.slice(typed));
+      await expect.poll(() => provider.heldThreadAnswers()).toBe(1);
+      // Keys land before the card ends, as it ends and after it, with the caret never set again:
+      // the field moves beside the card then, and takes the caret with it.
+      await field.pressSequentially(WHILE.slice(0, 5));
+      provider.releaseThreadAnswer();
+      await field.pressSequentially(WHILE.slice(5, -5), { delay: 40 });
       await expectEndedCard(page, SURVEY.title, { timeout: 30_000 });
+      await field.pressSequentially(WHILE.slice(-5));
       await expectKept(page);
       await windowShot(page, evidence("ended-window.png"));
       await heroShot(launched.app, page, {

@@ -336,7 +336,7 @@ extension PhoneCardPane {
                     .pastesPhotos(when: !host.changing) { pictures in Task { await pastePhotos(pictures) } }
                     .tabReachesPhotos(photos, $look) { replyFocus = nil }
                 // INF-3746: the message box's own 32-point send circle, in a 44-point touch area.
-                Button(action: sendReply) {
+                Button { sendReply() } label: {
                     Image(systemName: "arrow.up").font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(PhoneTheme.onAccent)
                         .frame(width: 32, height: 32)

@@ -78,8 +78,6 @@ public struct PhoneDraftLocal: Equatable, Sendable {
 @MainActor public struct PhoneDraftDeps {
     public var local: @MainActor (String) -> PhoneDraftLocal
     public var opening: @MainActor (String) -> PhoneDraftOpening
-    /// Whether the card ended and the phone still holds it.
-    public var ended: @MainActor (String) -> Bool
     public var apply: @MainActor (String, PhoneDraftParts) -> Void
     /// The picks not sent of the draft the phone just took; nil for an open card's.
     public var unsentPicks: @MainActor (String, Int?) -> Void
@@ -92,10 +90,10 @@ public struct PhoneDraftLocal: Equatable, Sendable {
     public var later: @MainActor (@escaping @MainActor () -> Void) -> PhoneDraftTimer
 
     public init(local: @escaping @MainActor (String) -> PhoneDraftLocal, opening: @escaping @MainActor (String) -> PhoneDraftOpening,
-                ended: @escaping @MainActor (String) -> Bool, apply: @escaping @MainActor (String, PhoneDraftParts) -> Void,
+                apply: @escaping @MainActor (String, PhoneDraftParts) -> Void,
                 unsentPicks: @escaping @MainActor (String, Int?) -> Void, send: @escaping @MainActor (String, PhoneJSON) async throws -> PhoneJSON,
                 canSend: @escaping @MainActor () -> Bool, later: @escaping @MainActor (@escaping @MainActor () -> Void) -> PhoneDraftTimer) {
-        self.local = local; self.opening = opening; self.ended = ended; self.apply = apply
+        self.local = local; self.opening = opening; self.apply = apply
         self.unsentPicks = unsentPicks; self.send = send; self.canSend = canSend
         self.later = later
     }
@@ -176,9 +174,6 @@ public struct PhoneDraftLocal: Equatable, Sendable {
             if deps.opening(cardID) == .unknown { continue }
             let read = byCard[cardID]
             if let read, !current(read) { continue }
-            // A computer that keeps no ended card's draft reads none, and one that does reads what the captain left there:
-            // none read says nothing of what the phone shows, so it stays, and what was typed as the card ended still goes.
-            if read == nil && deps.ended(cardID) { flush(cardID); continue }
             // A card with no draft has an empty one.
             adopt(read ?? PhoneCardDraft(cardID: cardID))
             flush(cardID)

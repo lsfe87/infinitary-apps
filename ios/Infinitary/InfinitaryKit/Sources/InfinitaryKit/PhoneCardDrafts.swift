@@ -29,8 +29,6 @@ import Observation
     @ObservationIgnored private var waitingWords: [String: (words: String, over: String?)] = [:]
     /// The opening each card's draft here belongs to, as the computer's cards last said.
     @ObservationIgnored private var openings: [String: String?] = [:]
-    /// The cards that ended and still show, as the computer's cards last said.
-    @ObservationIgnored private var ended = Set<String>()
     @ObservationIgnored private var sync: PhoneDraftSync!
 
     /// `send` sends one change to the computer, `canSend` says whether one can reach it now, and `later` runs a closure
@@ -41,7 +39,6 @@ import Observation
         sync = PhoneDraftSync(PhoneDraftDeps(
             local: local,
             opening: { [unowned self] in self.openings[$0].map(PhoneDraftOpening.known) ?? .unknown },
-            ended: { [unowned self] in self.ended.contains($0) },
             apply: { [unowned self] in self.apply($0, $1) },
             unsentPicks: { [unowned self] in self.set(\.unsentPicks, $0, $1) },
             send: send, canSend: canSend, later: later))
@@ -121,7 +118,6 @@ import Observation
     /// did not hold before, whose draft is then read.
     @discardableResult public func cards(_ cards: [PhoneCard]) -> Bool {
         let present = Dictionary(cards.map { ($0.id, $0.lifecycleID) }, uniquingKeysWith: { $1 })
-        ended = Set(cards.filter { $0.value["ended"] != .null }.map(\.id))
         var arrived = false
         for (cardID, opening) in openings where present[cardID].map({ $0 != opening }) ?? true { drop(cardID) }
         for (cardID, opening) in present where openings[cardID].map({ $0 != opening }) ?? true {

@@ -77,8 +77,6 @@ fun interface PhoneDraftTimer { fun cancel() }
 class PhoneDraftDeps(
     val local: (String) -> PhoneDraftLocal,
     val opening: (String) -> PhoneDraftOpening,
-    /** Whether the card ended and the phone still holds it. */
-    val ended: (String) -> Boolean,
     val apply: (String, PhoneDraftParts) -> Unit,
     /** The picks not sent of the draft the phone just took; null for an open card's. */
     val unsentPicks: (String, Int?) -> Unit,
@@ -135,9 +133,6 @@ class PhoneDraftSync(private val deps: PhoneDraftDeps) {
             if (deps.opening(cardId) == PhoneDraftOpening.Unknown) continue
             val read = byCard[cardId]
             if (read != null && !current(read)) continue
-            // A computer that keeps no ended card's draft reads none, and one that does reads what the person left there:
-            // none read says nothing of what the phone shows, so it stays, and what was typed as the card ended still goes.
-            if (read == null && deps.ended(cardId)) { flush(cardId); continue }
             adopt(read ?: PhoneCardDraft(cardId))
             flush(cardId)
         }
@@ -417,12 +412,10 @@ class PhoneCardDrafts(
     private val typing = mutableSetOf<String>()
     private val waitingWords = mutableMapOf<String, Pair<String, String?>>()
     private val openings = mutableMapOf<String, String?>()
-    /** The cards that ended and still show, as the computer's cards last said. */
-    private var ended = emptySet<String>()
     private val sync = PhoneDraftSync(PhoneDraftDeps(
         local = ::local,
         opening = { if (it in openings) PhoneDraftOpening.Known(openings[it]) else PhoneDraftOpening.Unknown },
-        ended = { it in ended }, apply = ::apply,
+        apply = ::apply,
         unsentPicks = { cardId, picks -> _unsentPicks.value = _unsentPicks.value.with(cardId, picks) }, send = send, canSend = canSend, later = later, scope = scope,
     ))
 
@@ -501,7 +494,6 @@ class PhoneCardDrafts(
     /** The computer's cards: a card that left lets its draft go; true when a card or opening arrived whose draft is read. */
     fun cards(cards: List<PhoneCard>): Boolean {
         val present = cards.associate { it.id to it.lifecycleId }
-        ended = cards.filterNot { it.value["ended"].isNull }.mapTo(mutableSetOf()) { it.id }
         var arrived = false
         for ((cardId, opening) in openings.toMap()) if (cardId !in present || present[cardId] != opening) drop(cardId)
         for ((cardId, opening) in present) if (cardId !in openings || openings[cardId] != opening) {

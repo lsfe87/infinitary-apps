@@ -1579,6 +1579,7 @@ an outside report of eight cards whose unsent picks went when their author withd
   In the write that resolves the card it puts the card's `card_drafts` rows back as they were, so every window reads them under the same revision and opening, and a restart keeps them.
   They go when the captain closes the ended card, when the card's row goes and when its id opens anew.
 - While the ended card is up, `CardDrafts` takes changes to it as it does for an open card, so words typed as the card ends are kept.
+  The field moves beside the card as its thread opens there, and takes its focus and caret with it (`src/renderer/src/cards/CardThread.tsx`).
   A window never blanks what it holds for an ended card because the draft was refused or missing:
   a first mate's computer from before this rule keeps no such draft,
   and the window then keeps its own picks and shows Close alone,

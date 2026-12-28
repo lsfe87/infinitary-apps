@@ -4,7 +4,9 @@ import type { Scenario } from "../mockProvider";
  * A first mate that withdraws cards it put up while the captain still had
  * unsent picks on them (an outside report of eight cards whose picks went
  * with them). Each of the captain's messages names the card by its marker,
- * and the stand-in withdraws exactly that card through the real tool.
+ * and the stand-in withdraws exactly that card through the real tool. The
+ * survey's withdrawal waits for `releaseThreadAnswer`, so the spec places it
+ * between two keys the captain types.
  */
 export const WITHDRAW_PROMPT = "withdraw the card about the";
 
@@ -34,10 +36,9 @@ export const endedCardPicks: Scenario =
       latestUserTail.includes(`${WITHDRAW_PROMPT} ${card.subject}`),
     );
     if (named.length === 0) return undefined;
-    return {
-      calls: named.map((card) => ({
-        name: "close_card",
-        args: { card_id: card.id, reason: WITHDRAW_REASON },
-      })),
-    };
+    const calls = named.map((card) => ({
+      name: "close_card",
+      args: { card_id: card.id, reason: WITHDRAW_REASON },
+    }));
+    return named.includes(SURVEY) ? { threadHeld: calls } : { calls };
   };
