@@ -10,6 +10,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  basicsPulls,
   type Finding,
   type Missing,
   MOST_COMMENTS,
@@ -75,6 +76,19 @@ function post(
     ...more,
   });
 }
+/** The pull request as the reading job hands it to the check of git. */
+const listed = async (world: TurnWorld) => {
+  const { pulls } = await basicsPulls({
+    github: world.client(),
+    context: { repo },
+    core: log().core,
+    crewmateLine: CREWMATE_LINE,
+    now: () => Date.parse(world.now),
+  });
+  expect(pulls).toHaveLength(1);
+  return pulls[0]!;
+};
+const STRANGER = { login: "passer-by", id: 5, type: "User" };
 const silence = (world: TurnWorld, days: number) => {
   world.tick(days * DAY);
   return tick({
@@ -197,6 +211,54 @@ describe("asking for missing basics", () => {
   });
 });
 
+describe("the versions a review can read next", () => {
+  it("are listed with what only GitHub knows of them", async () => {
+    const world = await accepted();
+    world.unlinked = [world.head.sha];
+    expect(await listed(world)).toEqual({
+      number: NUMBER,
+      head: world.head.sha,
+      lines: 10,
+      unlinked: [world.head.sha],
+      maintainerEdits: true,
+      forkOwner: "User",
+      commitsSettled: false,
+      reviewable: true,
+      askable: true,
+    });
+  });
+
+  // The review of this change: the list left out a version whose author had settled its commits, so
+  // it was neither asked about nor listed.
+  it("hold one whose author answered about its commits' account, as the comment does", async () => {
+    const world = await accepted();
+    await post(world, { commits: { shas: [world.head.sha] } });
+    expect(await listed(world)).toMatchObject({ commitsSettled: false, reviewable: false });
+    await says(world, AUTHOR, "Please keep them unlinked.");
+    world.tick();
+    world.push("success");
+    expect(await listed(world)).toMatchObject({ commitsSettled: true, reviewable: true });
+  });
+
+  // The review of this change: a version a maintainer approved was listed, and no test held an approval.
+  it("leave out a version a maintainer approved, which is not asked about either", async () => {
+    const world = await accepted();
+    world.approvedBy(STRANGER);
+    expect(await listed(world)).toMatchObject({ reviewable: true, askable: true });
+    world.approvedBy(MAINTAINER);
+    expect(await listed(world)).toMatchObject({ reviewable: false, askable: false });
+    expect(await post(world, conflict)).toMatchObject({
+      asked: [],
+      passedOver: [{ why: "a maintainer approved this version, so they bring main in" }],
+    });
+    // An approval says nothing of a version its author pushed after it.
+    world.tick();
+    world.push("success");
+    expect(await listed(world)).toMatchObject({ reviewable: true, askable: true });
+    expect(await post(world, conflict)).toMatchObject({ asked: [NUMBER] });
+  });
+});
+
 describe("the findings the job that writes takes", () => {
   const row = { number: 7, head: "a".repeat(40), askable: true, missing: conflict };
   const read = (more: Record<string, unknown>) =>
@@ -269,6 +331,17 @@ describe("the silence timer", () => {
     expect(world.labels.has("waiting on author")).toBe(false);
     expect(await silence(world, 60)).toMatchObject({ reminded: [], closed: [], handedBack: [] });
   });
+
+  it("gives back a version a maintainer approved, and reminds the author of one a stranger did", async () => {
+    const approvedBy = async (by: typeof AUTHOR) => {
+      const world = await accepted();
+      await post(world, conflict);
+      world.approvedBy(by);
+      return silence(world, 14);
+    };
+    expect(await approvedBy(MAINTAINER)).toMatchObject({ reminded: [], handedBack: [NUMBER] });
+    expect(await approvedBy(STRANGER)).toMatchObject({ reminded: [NUMBER], handedBack: [] });
+  });
 });
 
 describe("an author's reply on a pull request the timer closed", () => {
@@ -302,7 +375,7 @@ describe("an author's reply on a pull request the timer closed", () => {
 
   it("stays closed for anyone else's reply, and once a maintainer closed or answered it", async () => {
     const world = await closed();
-    await says(world, { login: "passer-by", id: 5, type: "User" }, "Any news?");
+    await says(world, STRANGER, "Any news?");
     expect(world.state).toBe("closed");
 
     world.closedBy = MAINTAINER;

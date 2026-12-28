@@ -76,9 +76,9 @@ and `tests/intake-replay-set.test.ts` fails without one.
 | After the click | rounds only | | GitHub has no card to click. |
 | The outside request first | rounds only | | GitHub files no work. |
 | The line in the commit | shared | `scripts/intake/outside-issue.mjs` | Every builder writes the line, and GitHub and the rounds read it with one script. |
-| The review | rounds only | | GitHub's side answers no pull request. |
-| A version that conflicts with main | rounds only | | GitHub's side answers no pull request. |
-| Carrying it to the merge | rounds only | | GitHub's side answers no pull request. |
+| The review | rounds only | | A review reads and runs the change, which no script on GitHub does. |
+| A version that conflicts with main | rounds only | | GitHub asks the author to bring `main` in; only the crew pushes it. |
+| Carrying it to the merge | rounds only | | It starts from the maintainer's click on a card. |
 | The send task | shared | `checker`, `scripts/intake/shadow/gate.mjs` | A draft passes the same checks on both sides. |
 | What is odd | shared | `reader`, `drafter`, `judge`, `checker` | GitHub holds odd drafts; local picks reserve a card for unclear, costly choices. |
 | When the work ends | shared | `.github/workflows/intake-thank-yous.yml` | GitHub thanks for work that shipped; a waiting task and stopped work are the rounds' alone. |
@@ -416,6 +416,7 @@ It reads GitHub only through `infinitary-forge-axi read` in its shell, each read
 | --- | --- | --- |
 | `open-N` | `/repos/{owner}/{repo}/issues?state=open&sort=created&direction=asc&per_page=100&page=N`, from page 1 until a page holds fewer than 100 items | `number`, `created_at`, `updated_at`, `comments`, `user.login`, `user.type`, `author_association`, `labels.name`, `pull_request.url` |
 | `closed-1` | `/repos/{owner}/{repo}/issues?state=closed&sort=updated&direction=desc&per_page=100` | the same and `closed_at` |
+| `closed-timer-N` | `/repos/{owner}/{repo}/issues?state=closed&labels=accepted,closed%20by%20timer&sort=created&direction=asc&per_page=100&page=N`, until a page holds fewer than 100, since one the timer closed waits for its answer however many others changed since | the same and `closed_at` |
 | `comments-N` | `/repos/{owner}/{repo}/issues/comments?since=SINCE&sort=created&direction=asc&per_page=100&page=N`, until a page holds fewer than 100 | `issue_url`, `created_at`, `user.login`, `user.type`, `author_association`, `id` |
 | `pulls-N` | `/repos/{owner}/{repo}/pulls?state=open&per_page=100&page=N`, until a page holds fewer than 100 | `number`, `head.sha`, `base.ref` |
 | `pushes-N` | `/repos/{owner}/{repo}/actions/workflows/check-file-flag.yml/runs?created=%3E%3DSINCE&per_page=100&page=N`, until a page holds fewer than 100 | `workflow_runs.head_sha`, `workflow_runs.created_at` |
@@ -1546,7 +1547,8 @@ After the maintainer's merge click the crew still does that ("Carrying it to the
 An author who answered a request about their commits' account is not asked for it again.
 A run writes at most 30 comments and leaves the rest to the next, half an hour later.
 
-The run's artifact, `missing-basics`, holds what each version lacks and, under `ready`, the versions that lack nothing and that no review passed yet.
+The run's artifact, `missing-basics`, holds what each version lacks and, under `ready`, the versions a review can read next:
+they lack nothing the script would ask for, no review passed them and no maintainer approved them.
 Setting `GITHUB_ASKS_BASICS` in `scripts/intake/sending.mjs` to false on `main` stops the comments, and the round asks again.
 Started by hand, it only shows what it would ask unless `dry_run` is turned off.
 

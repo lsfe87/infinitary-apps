@@ -102,11 +102,14 @@ export function basicsComment({ head, missing, project, passed = false, unanswer
   ].join("\n");
 }
 
-/** What of a version's missing basics its author is still to be asked: an author who answered a request about their commits has settled that. */
-export function stillAsked(missing, item) {
-  const words = item.facts.authorWords ?? [];
-  const settled = item.pull.scripted.some((said) => said.asks.includes("commits") && words.some((at) => at >= said.at));
-  return Object.fromEntries(Object.entries(missing).filter(([kind]) => !(kind === "commits" && settled)));
+/** Whether an author answered a request about their commits' account, which settles it for every later version. */
+const commitsSettled = ({ facts, pull }) =>
+  pull.scripted.some((said) => said.asks.includes("commits") && facts.authorWords.some((at) => at >= said.at));
+
+/** The findings without what the author settled after they were read. */
+function stillAsked(missing, item) {
+  const { commits, ...others } = missing;
+  return commits && !commitsSettled(item) ? missing : others;
 }
 
 /** What GitHub says of a pull request now, as `askVerdict` judges it, about the version `head`. */
@@ -158,6 +161,7 @@ const reviewable = (item, now) =>
   item.facts.draftedAt === null &&
   item.pull.requiredPass &&
   !item.pull.passed &&
+  !item.pull.approved &&
   whoseTurn(item.facts, now).turn === "us";
 
 /** The commits of each pull request whose author GitHub links to no account, twenty-five to a query. */
@@ -196,6 +200,7 @@ export async function basicsPulls({ github, context, core, crewmateLine, now = D
       ...more.get(item.number),
       maintainerEdits: item.pull.maintainerEdits,
       forkOwner: item.pull.forkOwner,
+      commitsSettled: commitsSettled(item),
       reviewable: reviewable(item, readAt),
       askable: askVerdict({ ...askFacts({ on: true, item, head: item.head, missing: {}, now: readAt }), lacks: true }) === null,
     })),

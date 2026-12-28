@@ -30,7 +30,7 @@ import {
 } from "../../src/core/releaseNotes/catalog.ts";
 import { creditable } from "../../src/shared/creditable.ts";
 import { FINGERPRINTS, languageProblems, type SiteLanguages } from "../docs-site-languages.ts";
-import { type CatalogFiles, compileCatalogs, joinCatalogFiles, layoutProblems } from "../generate-messages.ts";
+import { byAnyName, type CatalogFiles, compileCatalogs, joinCatalogFiles, layoutProblems } from "../generate-messages.ts";
 import type { Findings, Missing, SavedPull } from "./basics-post.mjs";
 
 /** The most lines a pull request may change ("Which pull requests reach the review"). */
@@ -40,6 +40,8 @@ const CHANGES = "release-notes/changes/";
 const SITE_WORDS = "docs-site/words/";
 /** The most a file read as text may hold; main's own largest is a twentieth of it. */
 const MOST_BYTES = 8 * 1024 * 1024;
+/** The most one read of files may hold together, so no change's files end the run for the others; main's own are a quarter of it. */
+const MOST_READ = 128 * 1024 * 1024;
 const AT_ONCE = 8;
 
 type Change = { path: string; mode: string; oid: string; status: string };
@@ -103,10 +105,21 @@ export class Objects {
     });
   }
 
-  /** The bytes of each object, in one read of git; one past MOST_BYTES is left out. */
-  blobs(oids: readonly string[]): Promise<Map<string, Buffer>> {
-    const wanted = [...new Set(oids)];
-    if (wanted.length === 0) return Promise.resolve(new Map());
+  /** The bytes of each object; one past MOST_BYTES is left out, by its size and before it is read. */
+  async blobs(oids: readonly string[]): Promise<Map<string, Buffer>> {
+    if (oids.length === 0) return new Map();
+    const { out } = await this.run(["cat-file", "--batch-check=%(objectname) %(objecttype) %(objectsize)"], `${[...new Set(oids)].join("\n")}\n`);
+    const wanted: string[] = [];
+    let total = 0;
+    for (const line of out.trimEnd().split("\n")) {
+      const [oid = "", type, size] = line.split(" ");
+      if (type !== "blob") throw new Error(`git cannot read ${oid}`);
+      if (Number(size) > MOST_BYTES) continue;
+      wanted.push(oid);
+      total += Number(size);
+    }
+    if (total > MOST_READ) throw new Error(`its files hold ${total} bytes, more than this reads`);
+    if (wanted.length === 0) return new Map();
     return new Promise((resolve, reject) => {
       const child = spawn("git", ["cat-file", "--batch"], { cwd: this.folder, stdio: ["pipe", "pipe", "ignore"] });
       const chunks: Buffer[] = [];
@@ -119,11 +132,10 @@ export class Objects {
         let at = 0;
         while (at < all.length) {
           const end = all.indexOf(10, at);
-          const [oid = "", type, size] = all.toString("utf8", at, end).split(" ");
-          if (type !== "blob") return reject(new Error(`git cannot read ${oid}`));
+          const [oid = "", , size] = all.toString("utf8", at, end).split(" ");
           const from = end + 1;
           const to = from + Number(size);
-          if (Number(size) <= MOST_BYTES) found.set(oid, all.subarray(from, to));
+          found.set(oid, all.subarray(from, to));
           at = to + 1;
         }
         resolve(found);
@@ -181,11 +193,11 @@ function parsed(text: string | undefined): unknown {
 
 /** The catalogs' area files among `files`, by language, as main's compiler reads them. */
 function catalogFiles(files: Files): CatalogFiles {
-  const found: CatalogFiles = {};
+  const found: CatalogFiles = byAnyName();
   for (const [path, text] of files) {
     const [, tag, area] = /^src\/shared\/i18n\/messages\/([^/]+)\/([^/]+)\.json$/.exec(path) ?? [];
     if (!tag || !area) continue;
-    found[tag] ??= {};
+    found[tag] ??= byAnyName();
     found[tag][area] = text;
   }
   return found;
@@ -438,7 +450,7 @@ export async function missingFrom(objects: Objects, main: Main, pull: SavedPull)
     const space = line.indexOf(" ");
     if (!creditable(line.slice(space + 1))) uncredited.add(line.slice(0, space));
   }
-  if (uncredited.size > 0) missing.commits = { shas: [...uncredited] };
+  if (uncredited.size > 0 && !pull.commitsSettled) missing.commits = { shas: [...uncredited] };
   if (!pull.maintainerEdits) missing.maintainerEdits = { organization: pull.forkOwner === "Organization" };
   return missing;
 }

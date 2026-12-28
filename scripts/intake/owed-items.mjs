@@ -224,8 +224,13 @@ export function owedItems({
     }
   };
   for (const item of open) consider(item, false);
-  const openNumbers = new Set(open.map((item) => item.number));
-  for (const item of closed) if (!openNumbers.has(item.number)) consider(item, true);
+  // Two reads can both hold a closed item, and one that reopened between reads is in the open list too.
+  const considered = new Set(open.map((item) => item.number));
+  for (const item of closed) {
+    if (considered.has(item.number)) continue;
+    considered.add(item.number);
+    consider(item, true);
+  }
 
   const order = (a, b) => a.key - b.key || a.number - b.number;
   const entries = [...fresh.sort(order), ...follow.sort(order)];
@@ -444,6 +449,13 @@ export function readsToSave(saved, { repo, since = null, now = Date.now(), pageS
     ...ITEM_FIELDS,
     "closed_at",
   ]);
+  // A closed pull request the timer closed waits for its answer however many others changed since.
+  const timedDone = paged(
+    "closed-timer",
+    (page) =>
+      `${base}/issues?state=closed&labels=${encodeURIComponent(ACCEPTED_LABEL)},${encodeURIComponent(CLOSED_BY_TIMER)}&sort=created&direction=asc&per_page=${pageSize}&page=${page}`,
+    [...ITEM_FIELDS, "closed_at"],
+  );
   const dayBefore = utc(Math.floor((now - 24 * HOUR) / HOUR) * HOUR);
   let commentsFrom = since === null ? undefined : utc(since);
   if (commentsFrom === undefined && "open-1" in pages) {
@@ -466,7 +478,7 @@ export function readsToSave(saved, { repo, since = null, now = Date.now(), pageS
       `${base}/actions/workflows/check-file-flag.yml/runs?created=%3E%3D${pushesFrom}&per_page=${pageSize}&page=${page}`,
     PUSH_FIELDS,
   );
-  if (openDone && "closed-1" in pages && commentsDone) {
+  if (openDone && "closed-1" in pages && timedDone && commentsDone) {
     const logins = loginsToRead(saved);
     for (const login of logins) want(`permission-${login}`, `${base}/collaborators/${login}/permission`, ["permission"]);
     if (!logins.length) for (const id of botCommentsToRead(saved)) want(`botcomment-${id}`, `${base}/issues/comments/${id}`, ["body"]);

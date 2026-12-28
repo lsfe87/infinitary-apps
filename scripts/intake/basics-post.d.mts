@@ -38,6 +38,8 @@ export type SavedPull = {
   unlinked: string[];
   maintainerEdits: boolean;
   forkOwner: string | null;
+  /** Whether its author answered a request about its commits' account, so they are asked for nothing more. */
+  commitsSettled: boolean;
   /** Whether a review may read it once it lacks no basic. */
   reviewable: boolean;
   /** Whether its author may be asked for what it lacks. */
@@ -72,7 +74,6 @@ export function basicsComment(ask: {
   passed?: boolean;
   unanswered?: boolean;
 }): string;
-export function stillAsked(missing: Missing, item: TurnItem): Missing;
 export function askFacts(read: { on: boolean; item: TurnItem | null; head: string; missing: Missing; now: number }): AskFacts;
 export function askVerdict(facts: AskFacts): string | null;
 export function basicsPulls(script: {

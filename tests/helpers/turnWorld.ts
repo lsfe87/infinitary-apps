@@ -67,6 +67,8 @@ export class TurnWorld {
   readonly timeline: { type: string; at: string; by: User }[] = [];
   /** Each version's required statuses, its checks' runs and when it arrived. */
   readonly versions: { sha: string; arrived: string; states: string[]; runs: Run[] }[] = [];
+  /** Who approved it, each on the version that was newest then. */
+  readonly approvals: { by: User; sha: string }[] = [];
   /** Edits of the description, oldest first. */
   readonly edits: Edit[] = [];
   /** Whether its author marks it as a draft, which its timeline dates. */
@@ -78,6 +80,8 @@ export class TurnWorld {
   reopens = true;
   /** Each label a run put on, as GitHub's timeline dates it. */
   readonly labeled: { name: string; at: string }[] = [];
+  /** The commits GitHub links to no account. */
+  unlinked: string[] = [];
   labelWrites = 0;
   private minute = 0;
   private ids = 100;
@@ -116,6 +120,9 @@ export class TurnWorld {
     this.draft = draft;
     const type = draft ? "ConvertToDraftEvent" : "ReadyForReviewEvent";
     this.timeline.push({ type, at: this.now, by });
+  }
+  approvedBy(by: User) {
+    this.approvals.push({ by, sha: this.head.sha });
   }
   comment(user: User, body: string) {
     const made = { id: this.ids++, user, body, created_at: this.now, edits: [] as Edit[] };
@@ -191,7 +198,12 @@ export class TurnWorld {
         isDraft: this.draft,
         maintainerCanModify: true,
         headRepository: { owner: { __typename: "User" } },
-        reviews: { nodes: [] },
+        reviews: {
+          nodes: this.approvals.map(({ by, sha }) => ({
+            author: actor(by),
+            commit: { oid: sha },
+          })),
+        },
         baseRefName: "main",
         headRefOid: head.sha,
         commits: {
@@ -264,6 +276,17 @@ export class TurnWorld {
     const graphql = async (query: string) => {
       const text = query.match(/node\(id: "(?:comment-(\d+)|item)"\)/);
       if (text) return { node: { userContentEdits: this.history(text[1]) } };
+      // The list of missing basics asks for its pull requests' commits, each under a name of its own.
+      if (query.includes(`p${NUMBER}: pullRequest`)) {
+        const nodes = this.versions.map(({ sha }) => ({
+          commit: {
+            oid: sha,
+            author: { user: this.unlinked.includes(sha) ? null : { login: AUTHOR.login } },
+          },
+        }));
+        const counts = { number: NUMBER, additions: 8, deletions: 2 };
+        return { repository: { [`p${NUMBER}`]: { ...counts, commits: { nodes } } } };
+      }
       const found = {
         pageInfo: { hasNextPage: false, endCursor: null },
         nodes: [this.node(query)],

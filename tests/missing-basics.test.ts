@@ -18,6 +18,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { deflateSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { findBasics, type Main, Objects, readMain } from "../scripts/intake/basics";
 import { basicsComment, type Missing, type SavedPull } from "../scripts/intake/basics-post.mjs";
@@ -89,6 +90,7 @@ async function missing(head: string, pull: Partial<SavedPull> = {}): Promise<Mis
     unlinked: [],
     maintainerEdits: true,
     forkOwner: "User",
+    commitsSettled: false,
     reviewable: true,
     askable: true,
     ...pull,
@@ -219,6 +221,8 @@ describe("what a version lacks", () => {
     expect(await missing(second, { unlinked: [second] })).toEqual({
       commits: { shas: [second, local] },
     });
+    // Its author answered an earlier request about them, so a review may read it as it stands.
+    expect(await missing(second, { commitsSettled: true })).toEqual({});
   });
 
   it("asks for edits by maintainers, which an organization's copy cannot give", async () => {
@@ -240,6 +244,7 @@ describe("what a version lacks", () => {
       unlinked: [],
       maintainerEdits: true,
       forkOwner: "User",
+      commitsSettled: false,
       reviewable: true,
       askable: true,
     });
@@ -255,6 +260,32 @@ describe("what a version lacks", () => {
 });
 
 describe("reading git", () => {
+  /** An object whose first bytes name its size and whose content is not there, so reading it ends git. */
+  const claims = (oid: string, bytes: number) => {
+    const at = join(folder, ".git/objects", oid.slice(0, 2));
+    mkdirSync(at, { recursive: true });
+    writeFileSync(join(at, oid.slice(2)), deflateSync(`blob ${bytes}\0`));
+    return oid;
+  };
+
+  // The review of this change: a huge file was held whole before it was dropped, so one pull request
+  // could end the run for every other.
+  it("leaves out a file past 8 MB by its size, without reading it", async () => {
+    const small = git("rev-parse", `${main.sha}:docs/reader.md`);
+    const huge = claims("e".repeat(40), 8 * 1024 * 1024 + 1);
+    const read = await new Objects(folder).blobs([huge, small]);
+    expect([...read].map(([oid, bytes]) => [oid, bytes.toString()])).toEqual([
+      [small, "One read.\n"],
+    ]);
+  });
+
+  it("refuses files that hold too much together before it reads one", async () => {
+    const many = Array.from({ length: 17 }, (_, at) =>
+      claims(String(at).padStart(40, "f"), 8 * 1024 * 1024),
+    );
+    await expect(new Objects(folder).blobs(many)).rejects.toThrow("more than this reads");
+  });
+
   // Found by this file's own break checks: one such pipe ended the whole run.
   it("outlives a git that ends before it reads its input", async () => {
     const read = new Objects(folder).run(["rev-parse", "HEAD"], "x".repeat(4 * 1024 * 1024));
@@ -278,6 +309,10 @@ describe("a pull request's files", () => {
         ...attach("en", { [evil]: "Paste {name}" }),
         [`${CATALOG}/cs/attach.json`]: "{ not json",
         [`release-notes/changes/${evil.replaceAll("/", "")}.json`]: "{",
+        // Names every object of JavaScript has, one of which its other objects inherit from.
+        [`${CATALOG}/__proto__/covers.json`]: "{}",
+        [`${CATALOG}/constructor/entries.json`]: "{}",
+        [`${CATALOG}/en/constructor.json`]: '{ "constructor.assign": "x", "__proto__": "x" }',
         // One byte past the most a file is read as.
         [`${CATALOG}/en/huge.json`]: `"${"x".repeat(8 * 1024 * 1024)}"`,
       },
@@ -310,5 +345,10 @@ describe("a pull request's files", () => {
     // Outside a code span, where GitHub would mention, link or draw it, none of its words is left.
     const spoken = body.replace(/(`+)(?!`)[\s\S]*?[^`]\1(?!`)/g, "");
     expect(spoken).not.toMatch(/everyone|evil|<img/);
+
+    // The next pull request of the same run is judged as if this one had not been there.
+    expect(await missing(commit(main.sha, exclusion("after-it")))).toEqual({});
+    expect(Object.keys(Object.prototype)).toEqual([]);
+    expect(Object.keys(Object)).toEqual([]);
   });
 });
