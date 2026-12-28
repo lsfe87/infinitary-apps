@@ -159,8 +159,11 @@ describe("what the captain left on a card its crewmate withdrew", () => {
       }),
       at: 1,
     };
-    h.tasks.delivery.keepWriteAsk(h.taskId, ask);
-    h.supervisor.integrationAsks.askIntegration(h.taskId, ask);
+    const reply = { ...ask, id: "ia-mail-2", action: "send_reply", signature: "send_reply:sends" };
+    for (const each of [ask, reply]) {
+      h.tasks.delivery.keepWriteAsk(h.taskId, each);
+      h.supervisor.integrationAsks.askIntegration(h.taskId, each);
+    }
     const id = `integration-ask-${ask.id}`;
     const card = h.supervisor.cards.snapshot().find((entry) => entry.id === id);
     const mark = card?.body.match(/data-inf-fold="([^"]+)"/)?.[1];

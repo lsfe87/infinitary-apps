@@ -422,7 +422,7 @@ class PhoneCardDraftsTest {
     /** Intent (the same section): such a computer refuses words typed after the card ended, and the phone keeps them. */
     @Test fun wordsTypedAfterACardEndedStayWhenTheComputerKeepsNoDraftForIt() = runTest {
         val (home, kept) = typedIn("Bring the chart")
-        home.drafts.cards(listOf(card(ended = true)))
+        home.drafts.cards(listOf(open(CARD, ended = true)))
         kept.closed = true
         home.drafts.type(CARD, "After the morning tide")
         home.quiet()
@@ -440,7 +440,7 @@ class PhoneCardDraftsTest {
      */
     @Test fun anEndedCardsMinusPutsItAsideWhileAPickJustMadeIsUnsentAndClosesItOnceNothingIs() = runTest {
         val (home, kept) = typedIn("Bring the chart")
-        home.drafts.cards(listOf(card(ended = true)))
+        home.drafts.cards(listOf(open(CARD, ended = true)))
         kept.draft = kept.draft.copy(unsentPicks = 1)
         home.drafts.read(CARD, JsonArray(listOf(NORTH, crewNote("Bring the chart"))))
         assertEquals(emptyList<JsonElement>(), home.sent)
