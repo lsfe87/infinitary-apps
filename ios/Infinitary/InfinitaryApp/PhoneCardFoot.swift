@@ -136,6 +136,10 @@ extension PhoneCardPane {
     @ViewBuilder func ordinaryChoices(back: Bool) -> some View {
             // INF-2794: every live note's one button, Done or Got it, where a decision's default sits.
             if card.actions.isEmpty, !card.isPast, let noteDone = card.noteDone {
+                if sendsAnswers && unsentPicks > 0 {
+                    Text(PhoneMessages.cardEndedUnsentPicks(count: unsentPicks))
+                        .font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary).accessibilityIdentifier("card-unsent-picks")
+                }
                 PhoneChoiceRow {
                     Button { if !endsTypingInstead() { pressNote() } } label: {
                         HStack(spacing: 6) {
@@ -143,10 +147,16 @@ extension PhoneCardPane {
                             if pending == Self.noteDoneID { ProgressView().controlSize(.mini).accessibilityLabel(PhoneMessages.phoneCommonSending()) }
                         }
                     }
-                    .buttonStyle(PhoneChoiceStyle(replyTyping ? .muted : .primary))
+                    .buttonStyle(PhoneChoiceStyle(replyTyping ? .muted : sendsAnswers ? .secondary : .primary))
                     .disabled(host.changing || !session.canChange || !host.cardReady || carry.holds)
                     .accessibilityHint(rest(noteDone.rest))
                     .accessibilityIdentifier("note-done")
+                    if sendsAnswers {
+                        Button { if !endsTypingInstead() { sendReply(answers: true) } } label: { Text(PhoneMessages.cardEndedSendAnswers()) }
+                            .buttonStyle(PhoneChoiceStyle(replyTyping ? .muted : .primary))
+                            .disabled(host.changing || !session.canChange || !host.cardReady)
+                            .accessibilityIdentifier("card-send-answers")
+                    }
                 }
             }
             if !card.isPast, let secrets, let use = secrets.use(card: card.id, answers: host.reading["answers"].list) {

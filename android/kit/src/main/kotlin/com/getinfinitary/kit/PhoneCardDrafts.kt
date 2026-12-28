@@ -12,7 +12,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * An open card's unsent draft as the first mate's computer keeps it for every screen that shows the card
+ * A shown card's unsent draft as the first mate's computer keeps it for every screen that shows the card
  * (docs/card-authoring.md, "Unsent picks follow you"): the body's answers by question, the words in the card's own field,
  * the notes waiting to go with them and the model picked on its review button.
  */
@@ -26,6 +26,11 @@ data class PhoneCardDraft(
     val notes: List<JsonElement> = emptyList(),
     /** The model picked on the card's review button ([PhoneReviewPick]), as the computer keeps it; JSON's null is Auto. */
     val reviewModel: JsonElement = JsonNull,
+    /**
+     * On an ended card, how many picks the person has not sent, as the computer counts them; null on an open card, and
+     * from a computer that keeps no ended card's draft.
+     */
+    val unsentPicks: Int? = null,
 ) {
     companion object {
         /** A draft as the computer sent it; null for anything else in its place. */
@@ -39,7 +44,8 @@ data class PhoneCardDraft(
             if (!answers.all { it["name"].text != null }) return null
             val lifecycle = value["lifecycle"]
             if (lifecycle != null && lifecycle !is JsonNull && lifecycle.text == null) return null
-            return PhoneCardDraft(cardId, lifecycle.text, revision.toInt(), answers, words, notes, value["reviewModel"] ?: JsonNull)
+            return PhoneCardDraft(cardId, lifecycle.text, revision.toInt(), answers, words, notes, value["reviewModel"] ?: JsonNull,
+                value["unsentPicks"].numeric?.toInt())
         }
     }
 }
@@ -71,7 +77,11 @@ fun interface PhoneDraftTimer { fun cancel() }
 class PhoneDraftDeps(
     val local: (String) -> PhoneDraftLocal,
     val opening: (String) -> PhoneDraftOpening,
+    /** Whether the card ended and the phone still holds it. */
+    val ended: (String) -> Boolean,
     val apply: (String, PhoneDraftParts) -> Unit,
+    /** The picks not sent of the draft the phone just took; null for an open card's. */
+    val unsentPicks: (String, Int?) -> Unit,
     /** Sends one change (`inf:cards:draft`) and returns the computer's answer; throws when it did not go or was lost. */
     val send: suspend (String, JsonElement) -> JsonElement,
     val canSend: () -> Boolean,
@@ -125,6 +135,9 @@ class PhoneDraftSync(private val deps: PhoneDraftDeps) {
             if (deps.opening(cardId) == PhoneDraftOpening.Unknown) continue
             val read = byCard[cardId]
             if (read != null && !current(read)) continue
+            // A computer that keeps no ended card's draft reads none, and one that does reads what the person left there:
+            // none read says nothing of what the phone shows, so it stays, and what was typed as the card ended still goes.
+            if (read == null && deps.ended(cardId)) { flush(cardId); continue }
             adopt(read ?: PhoneCardDraft(cardId))
             flush(cardId)
         }
@@ -271,7 +284,7 @@ class PhoneDraftSync(private val deps: PhoneDraftDeps) {
             if (was == null && local[part] == value) continue
             take[part] = value
         }
-        if (!stale) heard[cardId] = draft
+        if (!stale) { heard[cardId] = draft; deps.unsentPicks(cardId, draft.unsentPicks) }
         if (take.isEmpty()) return
         deps.apply(cardId, draftParts(take))
         notePlaced(cardId, take, local)
@@ -368,7 +381,7 @@ class PhoneDraftSync(private val deps: PhoneDraftDeps) {
 }
 
 /**
- * Each open card's unsent draft on the phone, kept in memory while the app runs and shared with every other screen
+ * Each shown card's unsent draft on the phone, kept in memory while the app runs and shared with every other screen
  * through the first mate's computer. Nothing here is saved on the phone, and nothing is sent to anyone until the person
  * presses a button or sends a reply. Used on one thread, the session's.
  */
@@ -394,14 +407,23 @@ class PhoneCardDrafts(
      * is refused whole by a computer that does not.
      */
     val takesReviewModels: StateFlow<Boolean> = _takesReviewModels.asStateFlow()
+    private val _unsentPicks = MutableStateFlow<Map<String, Int>>(emptyMap())
+    /**
+     * How many picks each ended card's draft still holds unsent, as the computer counts them; no entry for an open card, or
+     * from a computer that keeps no ended card's draft.
+     */
+    val unsentPicks: StateFlow<Map<String, Int>> = _unsentPicks.asStateFlow()
     private val bodies = mutableMapOf<String, MutableMap<Any, (JsonElement) -> Boolean>>()
     private val typing = mutableSetOf<String>()
     private val waitingWords = mutableMapOf<String, Pair<String, String?>>()
     private val openings = mutableMapOf<String, String?>()
+    /** The cards that ended and still show, as the computer's cards last said. */
+    private var ended = emptySet<String>()
     private val sync = PhoneDraftSync(PhoneDraftDeps(
         local = ::local,
         opening = { if (it in openings) PhoneDraftOpening.Known(openings[it]) else PhoneDraftOpening.Unknown },
-        apply = ::apply, send = send, canSend = canSend, later = later, scope = scope,
+        ended = { it in ended }, apply = ::apply,
+        unsentPicks = { cardId, picks -> _unsentPicks.value = _unsentPicks.value.with(cardId, picks) }, send = send, canSend = canSend, later = later, scope = scope,
     ))
 
     /** Whether the computer keeps drafts, as a welcome's reading said. */
@@ -418,6 +440,15 @@ class PhoneCardDrafts(
         val before = local(cardId)
         if (_answers.value[cardId] != reading) _answers.value = _answers.value + (cardId to reading)
         sync.changed(cardId, before, local(cardId), read = true)
+    }
+
+    /**
+     * Whether an ended card holds something the person has not sent, which its Send my answers sends. Words and notes count
+     * as they stand here, before the computer has them.
+     */
+    fun sendsAnswers(cardId: String): Boolean {
+        val picks = _unsentPicks.value[cardId] ?: return false
+        return picks > 0 || _words.value[cardId]?.isNotBlank() == true || cardId in _notes.value
     }
 
     fun type(cardId: String, typed: String) {
@@ -470,6 +501,7 @@ class PhoneCardDrafts(
     /** The computer's cards: a card that left lets its draft go; true when a card or opening arrived whose draft is read. */
     fun cards(cards: List<PhoneCard>): Boolean {
         val present = cards.associate { it.id to it.lifecycleId }
+        ended = cards.filterNot { it.value["ended"].isNull }.mapTo(mutableSetOf()) { it.id }
         var arrived = false
         for ((cardId, opening) in openings.toMap()) if (cardId !in present || present[cardId] != opening) drop(cardId)
         for ((cardId, opening) in present) if (cardId !in openings || openings[cardId] != opening) {
@@ -489,7 +521,7 @@ class PhoneCardDrafts(
     private fun drop(cardId: String) {
         sync.forget(cardId)
         openings.remove(cardId)
-        _answers.value -= cardId; _words.value -= cardId; _notes.value -= cardId; _reviewModels.value -= cardId
+        _answers.value -= cardId; _words.value -= cardId; _notes.value -= cardId; _reviewModels.value -= cardId; _unsentPicks.value -= cardId
         waitingWords.remove(cardId); typing -= cardId
     }
 

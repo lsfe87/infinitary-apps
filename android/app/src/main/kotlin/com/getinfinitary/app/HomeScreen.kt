@@ -597,6 +597,10 @@ internal fun CardPage(
     val queuedNotes by drafts.notes.collectPart(card.id) { it[card.id].orEmpty() }
     val reviewModel by drafts.reviewModels.collectPart(card.id) { it[card.id] }
     val takesReviewModels by drafts.takesReviewModels.collectAsState()
+    val unsentPicks by drafts.unsentPicks.collectPart(card.id) { it[card.id] }
+    // An ended card keeps what the person entered until they send or close it: Send my answers leads while anything waits.
+    val ended = !card.isPast && !card.value["ended"].isNull
+    val sendsAnswers = ended && remember(unsentPicks, reply, queuedNotes) { drafts.sendsAnswers(card.id) }
     val takesAttachments by session.homeTakesChoiceAttachments.collectAsState()
     val sets by session.homeTakesPictureSets.collectAsState()
     val thread by session.threads.collectPart(card.id) { it[card.id] }
@@ -1050,12 +1054,15 @@ internal fun CardPage(
     /** A live note's one button, Done or Got it: words, photos and notes in the field go with it, as on the iPhone. */
     fun noteDone() { prepareNoteDone()?.let(::pressNow) }
 
-    /** Sends the field as one reply: its words, its photos and every queued note, which leave the field at the tap. */
-    fun send() {
+    /**
+     * Sends the field as one reply: its words, its photos and every queued note, which leave the field at the tap.
+     * `answers` sends the card's picks even with nothing in the field (Send my answers).
+     */
+    fun send(answers: Boolean = false) {
         val text = replyNow().trim()
         // A reply takes photos and notes on every computer that takes replies, so it is the way out of a held choice.
         val held = fieldNow()
-        if (!PhoneCard.canSendReply(text, !held.isEmpty) || addingPhotos || unread()) return
+        if (!PhoneCard.canSendReply(text, answers || !held.isEmpty) || addingPhotos || unread()) return
         deck?.flush?.invoke()
         val before = PhoneIntentLedger.captainMessages(session.threads.value[card.id])
         // The field's words are the reply itself, never an answer beside it, as the Mac and the iPhone send a reply: the
@@ -1124,7 +1131,7 @@ internal fun CardPage(
                 PhoneSwipeCardState(
                     canChange = canChange, changing = busy || discard != null, revealed = draw.ready, showsBack = showsBack,
                     requiredUnanswered = card.waitsOnAnswers(reading), carryHolds = carryOf(fieldNow()).holds,
-                    isSecretsApproval = use != null,
+                    isSecretsApproval = use != null, unsentAnswers = ended && drafts.sendsAnswers(card.id),
                 )
             }
             deck.prepare = { outcome ->
@@ -1196,6 +1203,7 @@ internal fun CardPage(
             CardChoices(
                 card, reading, enabled = enabled && draw.ready && !carry.holds,
                 onChoose = { if (replyTyping) keyboardDown() else choose(it) }, onNoteDone = { if (replyTyping) keyboardDown() else noteDone() },
+                unsentPicks = unsentPicks.takeIf { sendsAnswers }, onSendAnswers = { if (replyTyping) keyboardDown() else send(answers = true) },
                 quiet = replyTyping,
                 waiting = if (bring != null && ticks.isEmpty()) card.actions.filter(PhoneSecretBring::isBring).mapNotNull { it["id"].text }.toSet() else emptySet(),
                 // Chat turns an ask to its back with the caret in the back's field, as Chat opens the Mac's thread.
@@ -1481,6 +1489,9 @@ internal fun CardChoices(
     enabled: Boolean,
     onChoose: (JsonElement) -> Unit,
     onNoteDone: () -> Unit,
+    /** An ended card's picks not sent, while Send my answers leads its foot; null where it does not. */
+    unsentPicks: Int? = null,
+    onSendAnswers: () -> Unit = {},
     /** The reply is typing, so every choice draws muted in its place. */
     quiet: Boolean = false,
     /** Choices that wait for something on the card first, such as Bring into Secrets for a tick. */
@@ -1501,6 +1512,12 @@ internal fun CardChoices(
     if (actions.isEmpty() && noteLabel == null) return
     val waits = card.waitsOnAnswers(reading)
     val chosen = pastChosen(card)
+    if (noteLabel != null && unsentPicks != null && unsentPicks > 0) {
+        Text(
+            PhoneMessages.`cardEndedUnsentPicks`(`count` = unsentPicks), style = PhoneFonts.caption, color = LocalPalette.current.secondary,
+            modifier = Modifier.padding(horizontal = PhoneTheme.space4).testTag("card-unsent-picks"),
+        )
+    }
     // Choices that do not fit one line wrap onto the next, each line at the trailing edge, as the iPhone's row does.
     FlowRow(
         Modifier.fillMaxWidth().padding(horizontal = PhoneTheme.space3, vertical = PhoneTheme.space2),
@@ -1510,7 +1527,10 @@ internal fun CardChoices(
         // The count takes the rest of its line, so it starts the line at the leading edge and the choices after it keep the
         // trailing edge, as the iPhone's `PhoneChoiceRow.Leading` places it.
         if (actions.isNotEmpty() && CardAnswers.counts(card, reading)) CardAnswersCount(reading, onStep, Modifier.weight(1f))
-        noteLabel?.let { label -> PhoneButton(label, primary = true, muted = quiet, enabled = enabled, tag = "note-done", onClick = onNoteDone) }
+        noteLabel?.let { label -> PhoneButton(label, primary = unsentPicks == null, muted = quiet, enabled = enabled, tag = "note-done", onClick = onNoteDone) }
+        if (noteLabel != null && unsentPicks != null) {
+            PhoneButton(PhoneMessages.`cardEndedSendAnswers`(), primary = true, muted = quiet, enabled = enabled, tag = "card-send-answers", onClick = onSendAnswers)
+        }
         // The iPhone's footer order (`PhoneSwipeDecision.footerOrder`): quiet choices such as the app's Decline lead, and
         // the default goes last, at the trailing edge.
         for (action in actions.sortedBy { if (it["variant"].text == "ghost") 0 else if (it["default"].flag) 2 else 1 }) {

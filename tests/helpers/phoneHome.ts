@@ -1935,6 +1935,27 @@ export async function startPhoneHome(
           result = { title, part, cardId: draftCardId };
           break;
         }
+        // Its author withdraws the draft card after the captain saw it, so it stays on Home, ended, with what they entered.
+        case "POST draft-withdraw": {
+          const { supervisor } = core.services;
+          supervisor.cards.seen(draftCardId, supervisor.cards.shown(draftCardId)!.offerId!);
+          supervisor.closeCard(
+            draftCardId,
+            { kind: "firstmate" },
+            "The harbour office moved the survey, so I will ask again",
+          );
+          supervisor.cards.flushBroadcast();
+          result = { cardId: draftCardId };
+          break;
+        }
+        // The replies the captain sent under the draft card.
+        case "GET draft-replies":
+          result = {
+            replies: core.services.supervisor.cards
+              .thread(draftCardId)
+              .messages.filter((message) => message.who === "captain"),
+          };
+          break;
         case "GET draft-state": {
           const draft =
             core.services.cardDrafts.read().find((one) => one.cardId === draftCardId) ?? null;

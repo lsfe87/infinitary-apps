@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// INF-5445 piece 2: each open card's unsent draft on the phone - the body's answers as it last read them, the words in
+/// INF-5445 piece 2: each shown card's unsent draft on the phone - the body's answers as it last read them, the words in
 /// the card's field, its queued notes and the model picked on its review button - kept in memory while the app runs and shared with every other screen through
 /// the first mate's computer (docs/ios.md, "Unsent picks on the phone"; `PhoneDraftSync` holds the rules). Nothing here
 /// is written to the phone's saved connection file, and nothing is sent to anyone until the captain presses a button or
@@ -18,6 +18,9 @@ import Observation
     /// Whether the computer reads a model pick (`review-model-menu`), as its welcome said: a draft or a press carrying one
     /// is refused whole by a computer that does not.
     public internal(set) var takesReviewModels = false
+    /// How many picks each ended card's draft still holds unsent, as the computer counts them; no entry for an open card, or
+    /// from a computer that keeps no ended card's draft.
+    public private(set) var unsentPicks: [String: Int] = [:]
     /// The bodies on screen for each card, which take another screen's answers at once (the bridge's `fill`).
     @ObservationIgnored private var bodies: [String: [UUID: @MainActor (PhoneJSON) -> Bool]] = [:]
     /// The cards whose field holds the keyboard: another screen's words wait until it lets go.
@@ -26,6 +29,8 @@ import Observation
     @ObservationIgnored private var waitingWords: [String: (words: String, over: String?)] = [:]
     /// The opening each card's draft here belongs to, as the computer's cards last said.
     @ObservationIgnored private var openings: [String: String?] = [:]
+    /// The cards that ended and still show, as the computer's cards last said.
+    @ObservationIgnored private var ended = Set<String>()
     @ObservationIgnored private var sync: PhoneDraftSync!
 
     /// `send` sends one change to the computer, `canSend` says whether one can reach it now, and `later` runs a closure
@@ -36,7 +41,9 @@ import Observation
         sync = PhoneDraftSync(PhoneDraftDeps(
             local: local,
             opening: { [unowned self] in self.openings[$0].map(PhoneDraftOpening.known) ?? .unknown },
+            ended: { [unowned self] in self.ended.contains($0) },
             apply: { [unowned self] in self.apply($0, $1) },
+            unsentPicks: { [unowned self] in self.set(\.unsentPicks, $0, $1) },
             send: send, canSend: canSend, later: later))
     }
 
@@ -52,6 +59,14 @@ import Observation
         let before = local(cardID)
         if answers[cardID] != reading { answers[cardID] = reading }
         sync.changed(cardID, before: before, after: local(cardID), read: true)
+    }
+
+    /// Whether an ended card holds something the captain has not sent, which its Send my answers sends. Words and notes
+    /// count as they stand here, before the computer has them.
+    public func sendsAnswers(_ cardID: String) -> Bool {
+        guard let picks = unsentPicks[cardID] else { return false }
+        return picks > 0 || notes[cardID] != nil
+            || words[cardID]?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
     }
 
     /// The captain changed the words in the card's field.
@@ -106,6 +121,7 @@ import Observation
     /// did not hold before, whose draft is then read.
     @discardableResult public func cards(_ cards: [PhoneCard]) -> Bool {
         let present = Dictionary(cards.map { ($0.id, $0.lifecycleID) }, uniquingKeysWith: { $1 })
+        ended = Set(cards.filter { $0.value["ended"] != .null }.map(\.id))
         var arrived = false
         for (cardID, opening) in openings where present[cardID].map({ $0 != opening }) ?? true { drop(cardID) }
         for (cardID, opening) in present where openings[cardID].map({ $0 != opening }) ?? true {
@@ -128,6 +144,7 @@ import Observation
         sync.forget(cardID)
         openings[cardID] = nil
         answers[cardID] = nil; words[cardID] = nil; notes[cardID] = nil; reviewModels[cardID] = nil
+        unsentPicks[cardID] = nil
         waitingWords[cardID] = nil; typing.remove(cardID)
     }
 

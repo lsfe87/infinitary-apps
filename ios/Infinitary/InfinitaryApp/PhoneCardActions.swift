@@ -101,10 +101,11 @@ extension PhoneCardPane {
         }
     }
 
-    func sendReply() {
+    /// `answers` sends the card's picks even with no words, photos or notes beside them (Send my answers).
+    func sendReply(answers: Bool = false) {
         perform {
             let text = reply, held = PhoneCardHeld(photos: photos, notes: notes)
-            guard replyFits else { return }
+            guard replyFits || answers && text.utf16.count <= PhoneLimits.reply else { return }
             let snapshot = try await host.submissionReading()
             let reading = snapshot.value
             var payload: [String: PhoneJSON] = ["text": .string(text), "answers": .array(sendable(reading["answers"].list))]
@@ -306,7 +307,8 @@ extension PhoneCardPane {
                 showsBack: showsBack,
                 requiredUnanswered: unanswered,
                 carryHolds: carry.holds,
-                isSecretsApproval: !card.isPast && secrets?.use(card: card.id) != nil
+                isSecretsApproval: !card.isPast && secrets?.use(card: card.id) != nil,
+                unsentAnswers: sendsAnswers
             )
         }
         deckBridge.stepToUnanswered = { stepQuestion(1, unpicked: true, keyboard: false) }
