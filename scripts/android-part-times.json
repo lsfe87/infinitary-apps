@@ -30,7 +30,7 @@
     "cards-merge": 239710,
     "cards-swipe": 209841,
     "cards-revise": 48550,
-    "cards-drafts": 100586,
+    "cards-drafts": 115313,
     "cards-reader": 36466,
     "cards-edges": 42466,
     "cards-new": 82578,
@@ -116,6 +116,7 @@
     "settings-pages": 271101,
     "call": 86561,
     "big-home": 193353,
-    "panels-folded": 196496
+    "panels-folded": 196496,
+    "cards-drafts": 387569
   }
 }

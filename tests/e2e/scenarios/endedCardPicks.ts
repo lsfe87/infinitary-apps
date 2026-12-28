@@ -1,4 +1,4 @@
-import type { Scenario } from "../mockProvider";
+import type { Scenario, ScenarioAnswer } from "../mockProvider";
 
 /**
  * A first mate that withdraws cards it put up while the captain still had
@@ -30,7 +30,7 @@ export const WITHDRAW_REASON = "The harbour office moved the survey, so I will a
 
 export const endedCardPicks: Scenario =
   () =>
-  ({ isFirstmate, wantsStream, latestUserTail, hasToolResults }) => {
+  ({ isFirstmate, wantsStream, latestUserTail, hasToolResults }): ScenarioAnswer | undefined => {
     if (!isFirstmate || !wantsStream || hasToolResults) return undefined;
     const named = [SURVEY, TIDES, BUOYS].filter((card) =>
       latestUserTail.includes(`${WITHDRAW_PROMPT} ${card.subject}`),

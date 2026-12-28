@@ -140,8 +140,11 @@ extension PhoneJourney {
         XCTAssertEqual(replies.count, 1, "Send my answers sent \(replies.count) replies")
         XCTAssertEqual(replies.first?["text"] as? String, typed)
         XCTAssertEqual(Self.picked(replies.first ?? [:], "day"), ["tuesday"])
+        // A sent reply turns the card to its thread. Both faces hold Close until the card has turned back.
         let back = app.buttons["thread-return"]
-        if back.exists { tapOnPhone(back) }
+        XCTAssertTrue(back.waitForPresence(timeout: 10), app.debugDescription)
+        tapOnPhone(back)
+        XCTAssertTrue(back.waitForAbsence(timeout: 10), app.debugDescription)
         waitUntilEnabled(close)
         picture("card-drafts-withdrawn-sent")
         reveal(close); tapOnPhone(close)
